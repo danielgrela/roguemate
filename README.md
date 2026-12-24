@@ -1,0 +1,95 @@
+# RogueMate
+
+Ajedrez de verdad con progresión de roguelike. Juegas contra Stockfish ajustado al ELO que quieras, ganas puntos por jugar bien y los gastas en poder rebobinar, recibir avisos antes de meter la pata o leerle la mente al rival.
+
+Todo funciona en tu dispositivo: sin cuentas, sin servidor y, una vez cargado, sin conexión.
+
+![Escalada: ocho filas de rivales y elección de reliquia](docs/escalada.jpg)
+
+## Qué tiene
+
+- **Escalada.** Llevas un peón de la primera a la octava fila. En cada una eliges rival: el tranquilo o el que trae condiciones (contrarreloj, sin ayudas, con un caballo menos) y más puntos. Ganar da una reliquia; perder, una vida menos. Hay jefes en las filas 4 y 8.
+- **Partida libre.** Rival de 250 a 3190 de ELO, con o sin reloj.
+- **Mejoras permanentes.** Rebobinar, Sexto sentido, Pista, Telepatía, Rayos X, barra de evaluación, vidas extra… Cada compra encarece las siguientes.
+- **Análisis.** Precisión, gráfica de ventaja, variantes del motor y clasificación de cada jugada: brillante, genial, mejor, libro, imprecisión, error, omisión, error grave… Puedes probar tus propias variantes e importar un PGN o una posición FEN.
+- **Entrenar.** Tus errores vuelven como ejercicios hasta que encuentras la jugada buena.
+
+![Análisis de una partida](docs/analisis.jpg)
+
+## Instalación
+
+Necesitas [Node.js](https://nodejs.org) 22.18 o posterior.
+
+```bash
+git clone https://github.com/danielgrela/roguemate.git
+cd roguemate
+npm install
+npm run dev
+```
+
+Abre la dirección que aparece en la terminal. El motor no está en el repositorio: llega con `npm install` (paquete [`stockfish`](https://www.npmjs.com/package/stockfish)) y se copia solo a `public/engine`. La descarga ronda los 200 MB porque el paquete trae todas las variantes; el juego usa solo la ligera, de 2 MB.
+
+Para una versión de producción:
+
+```bash
+npm run build
+npm run preview
+```
+
+`dist/` es una web estática que puedes subir a cualquier hosting, también a una subcarpeta.
+
+## En el móvil
+
+<img src="docs/movil.jpg" alt="Partida en Android" width="260">
+
+**Como web instalable.** Publica `dist/` con HTTPS, ábrela en el móvil y elige «Añadir a pantalla de inicio». El flujo `Publicar en GitHub Pages` lo hace por ti: activa Pages con origen «GitHub Actions» en los ajustes del repositorio y lánzalo desde la pestaña Actions.
+
+**Como app de Android.** Con el SDK de Android y JDK 21 o posterior:
+
+```bash
+npm run build
+npx cap add android
+npx cap sync android
+cd android
+./gradlew assembleDebug
+```
+
+El APK queda en `android/app/build/outputs/apk/debug/`. Si no tienes el SDK, el flujo `APK de Android` lo compila en GitHub y lo deja como artefacto.
+
+**En iOS** debería funcionar con `@capacitor/ios` y un Mac con Xcode, pero no está probado.
+
+## Cómo se calculan las cosas
+
+**Clasificación de jugadas.** Cada evaluación se convierte en probabilidad de ganar y se mide cuánta pierde la jugada: menos de 2 puntos es excelente, hasta 5 buena, hasta 10 imprecisión, hasta 20 error y, a partir de ahí, error grave. Es *genial* si era la única buena, y *brillante* si además entrega una pieza sin que la partida estuviera ya ganada. Son criterios propios: no coinciden siempre con los de otras webs.
+
+**Puntos.** Se suman los de cada jugada (25 una brillante, 10 una genial, 3 la mejor…) y los del resultado, y se multiplican según el ELO del rival y lo lejos que esté del tuyo. Con la partida decidida solo puntúan las jugadas geniales y brillantes, y una jugada soplada por la pista no da nada.
+
+**ELO del rival.** Desde 1320 se usa el limitador de Stockfish. Por debajo no existe, así que el juego baja la profundidad, elige entre varias jugadas con cierto azar y a veces se despista. Es una aproximación; `npm run calibrate` enfrenta unos niveles con otros para comprobar que la escala se sostiene.
+
+## Desarrollo
+
+```bash
+npm test
+npm run typecheck
+npm run calibrate -- 40
+```
+
+| Carpeta | Contenido |
+| --- | --- |
+| `src/lib` | Reglas sin interfaz: motor, clasificación, aperturas, puntos y escalada |
+| `src/store` | Partida en curso y progreso, guardados en `localStorage` |
+| `src/screens`, `src/components` | Interfaz en React |
+| `scripts` | Copia del motor y calibración |
+
+Las mejoras, reliquias, condiciones y rivales están en `src/lib/rogue.ts`; añadir una reliquia nueva empieza ahí.
+
+## Licencia y créditos
+
+[GPL-3.0](LICENSE), la misma de las piezas principales que usa:
+
+- [Stockfish](https://stockfishchess.org) y su versión para navegador, [stockfish.js](https://github.com/nmrugg/stockfish.js)
+- [Chessground](https://github.com/lichess-org/chessground), el tablero de Lichess, con las piezas de Colin M. L. Burnett
+- [chess.js](https://github.com/jhlywa/chess.js) para las reglas (BSD-2-Clause)
+- [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) (OFL)
+
+RogueMate no tiene relación con Chess.com ni con Lichess.

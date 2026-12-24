@@ -1,0 +1,15 @@
+node_modules/
+dist/
+dev-dist/
+public/engine/
+android/
+ios/
+*.log
+*.local
+.DS_Store
+
+# Archivos locales
+AGENTS.md
+CLAUDE.md
+.claude/
+ROADMAP.md
