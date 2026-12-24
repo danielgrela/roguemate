@@ -1,4 +1,4 @@
-import { Engine, type Transport } from './uci.ts'
+import { Engine, type Analysis, type Transport } from './uci.ts'
 
 function workerTransport(): Transport {
   const worker = new Worker(`${import.meta.env.BASE_URL}engine/stockfish.js`)
@@ -10,12 +10,16 @@ function workerTransport(): Transport {
   }
 }
 
+const sharedCache = new Map<string, Analysis>()
 let analystEngine: Engine | undefined
 let botEngine: Engine | undefined
 
-// Dos instancias: el analista evalúa mientras el rival piensa, y la limitación de fuerza
-// del rival no contamina las evaluaciones.
-export const analyst = () => (analystEngine ??= new Engine(workerTransport()))
-export const botPlayer = () => (botEngine ??= new Engine(workerTransport()))
+// Dos instancias que comparten caché de evaluaciones: el analista evalúa mientras el rival piensa,
+// y la limitación de fuerza del rival no contamina las evaluaciones.
+export const analyst = () => (analystEngine ??= new Engine(workerTransport(), sharedCache))
+export const botPlayer = () => (botEngine ??= new Engine(workerTransport(), sharedCache))
+
+/** Reutiliza ambos workers ya existentes para acelerar el análisis post-partida ~2× sin duplicar memoria. */
+export const reviewWorkers = (): Engine[] => [analyst(), botPlayer()]
 
 export const LIVE_SEARCH = { depth: 14, movetime: 700, multipv: 2 } as const

@@ -98,13 +98,14 @@ export function classifyMove({ uci, before, after, previousLoss = 0, isBook }: M
   const verdict = (cls: MoveClass): Verdict => ({ cls, loss, winBefore, winAfter })
 
   if (isBook) return verdict('libro')
-  if (new Chess(before.fen).moves().length === 1) return verdict('forzada')
+  const chess = new Chess(before.fen)
+  if (chess.moves().length === 1) return verdict('forzada')
 
   if (loss < 2) {
     const second = before.lines[1] ? winPercent(before.lines[1]) : winBefore
     // Sacrificar cuando ya se gana de todas formas no tiene mérito.
     if (winAfter >= 45 && second < 97 && isSacrifice(before.fen, uci)) return verdict('brillante')
-    const recapture = new Chess(before.fen).get(uci.slice(2, 4) as never) && previousLoss < 5
+    const recapture = chess.get(uci.slice(2, 4) as never) && previousLoss < 5
     if (isBest && winBefore - second >= 12 && winBefore > 30 && !recapture) return verdict('genial')
     return verdict(isBest ? 'mejor' : 'excelente')
   }

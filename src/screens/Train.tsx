@@ -1,6 +1,7 @@
 import { Chess } from 'chess.js'
 import { useState } from 'react'
 import { Board } from '../components/Board.tsx'
+import { Icon } from '../components/Icon.tsx'
 import { Points } from '../components/ui.tsx'
 import { figurine, sanOf, uciParts } from '../lib/chess.ts'
 import { classifyMove } from '../lib/classify.ts'
@@ -46,30 +47,29 @@ function Exercise({ puzzle, onNext }: { puzzle: Puzzle; onNext: () => void }) {
   const done = phase.name === 'right' || phase.name === 'shown'
 
   return (
-    <div className="table">
-      <div className="table-board">
-        <div className="board-row">
-          <Board fen={chess.fen()} orientation={color} lastMove={shown}
-            onMove={phase.name === 'try' ? (uci) => void attempt(uci) : undefined}
-            badge={phase.name === 'right' ? { square: uciParts(phase.move!).to, cls: 'mejor' } : phase.name === 'wrong' ? { square: uciParts(phase.move!).to, cls: 'error' } : undefined} />
-        </div>
-      </div>
-      <aside className="panel">
-        <h1>Tus errores, otra vez</h1>
-        <p>En esta posición jugaste {figurine(sanOf(puzzle.fen, puzzle.played))} y te costó caro. Juegan {color === 'w' ? 'blancas' : 'negras'}: encuentra algo mejor.</p>
-        <div aria-live="polite">
-          {phase.error && <p className="alert">{phase.error}</p>}
-          {phase.name === 'checking' && <p className="note">Comprobando…</p>}
-          {phase.name === 'wrong' && <p className="note">{figurine(sanOf(puzzle.fen, phase.move!))} tampoco es buena.</p>}
-          {phase.name === 'right' && <p className="note">Bien visto. {!failed && <Points value={SOLVE_POINTS} />}</p>}
-          {phase.name === 'shown' && <p className="note">La mejor era {figurine(sanOf(puzzle.fen, puzzle.best))}. Volverá a salir más adelante.</p>}
-        </div>
-        <div className="actions">
-          {phase.name === 'wrong' && <button className="btn primary" onClick={() => setPhase({ name: 'try' })}>Probar otra</button>}
+    <div className="game">
+      <header className="game-top">
+        <button className="round" aria-label="Volver al perfil" onClick={() => go('perfil')}><Icon name="left" /></button>
+        <p className="rival-name"><strong>{color === 'w' ? 'Juegan blancas' : 'Juegan negras'}</strong></p>
+      </header>
+      <Board fen={chess.fen()} orientation={color} lastMove={shown}
+        onMove={phase.name === 'try' ? (uci) => void attempt(uci) : undefined}
+        badge={phase.name === 'right' ? { square: uciParts(phase.move!).to, cls: 'mejor' } : phase.name === 'wrong' ? { square: uciParts(phase.move!).to, cls: 'error' } : undefined} />
+      <footer className="game-bottom">
+        <div className="ask">
+          <p aria-live="polite">
+            {phase.error}
+            {phase.name === 'try' && !phase.error && <>Aquí fallaste con <strong>{figurine(sanOf(puzzle.fen, puzzle.played))}</strong>. Busca algo mejor.</>}
+            {phase.name === 'checking' && 'Comprobando…'}
+            {phase.name === 'wrong' && <><strong>{figurine(sanOf(puzzle.fen, phase.move!))}</strong> tampoco.</>}
+            {phase.name === 'right' && <>Bien visto. {!failed && <Points value={SOLVE_POINTS} />}</>}
+            {phase.name === 'shown' && <>Era <strong>{figurine(sanOf(puzzle.fen, puzzle.best))}</strong>.</>}
+          </p>
+          {phase.name === 'wrong' && <button className="btn primary" onClick={() => setPhase({ name: 'try' })}>Otra vez</button>}
           {done && <button className="btn primary" onClick={onNext}>Siguiente</button>}
-          {!done && phase.name !== 'checking' && <button className="btn" onClick={() => { setFailed(true); setPhase({ name: 'shown' }) }}>Ver la solución</button>}
+          {!done && phase.name !== 'checking' && <button className="btn" onClick={() => { setFailed(true); setPhase({ name: 'shown' }) }}>Solución</button>}
         </div>
-      </aside>
+      </footer>
     </div>
   )
 }
@@ -83,9 +83,9 @@ export function TrainScreen() {
   if (puzzle) return <Exercise key={puzzle.id} puzzle={puzzle} onNext={() => setIndex(index + 1)} />
   return (
     <div className="empty">
-      <h1>{queue.length ? 'No queda nada por repasar' : 'Aún no hay ejercicios'}</h1>
-      <p>Cada error que cometas en una partida aparecerá aquí como ejercicio.</p>
-      <button className="btn primary" onClick={() => go('escalada')}>Jugar</button>
+      <h1>{queue.length ? 'Todo repasado' : 'Nada que repasar'}</h1>
+      <p>Tus próximos errores aparecerán aquí.</p>
+      <button className="btn primary big" onClick={() => go('perfil')}>Volver</button>
     </div>
   )
 }

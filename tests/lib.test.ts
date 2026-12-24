@@ -1,14 +1,27 @@
 import { Chess } from 'chess.js'
 import { describe, expect, it } from 'vitest'
+import { applyBoardPower } from '../src/lib/boardPowers.ts'
 import { botPlan, pickMove } from '../src/lib/bot.ts'
+import {
+  CALIBRATION_MAX_ELO, calibrationMoveDelta, eloPresets, finalizeCalibrationElo, nextCalibrationElo, recommendedElo,
+} from '../src/lib/calibration.ts'
+import { FEN_MOVE_PREFIX, legalDests, materialDiff, PASS_MOVE, replay, toPgn } from '../src/lib/chess.ts'
 import { classifyMove, gameAccuracy, isSacrifice, winPercent } from '../src/lib/classify.ts'
 import { isBookPosition, openingName, OPENINGS } from '../src/lib/openings.ts'
 import { computeReward, eloMultiplier, movePoints } from '../src/lib/points.ts'
+import { positions } from '../src/lib/review.ts'
 import {
-  advanceRun, gameCharges, LAST_RANK, newRun, NO_UPGRADES, relicOffers, START_FEN, startFen, takeRelic, UPGRADES, upgradeCost,
+  advanceRun, defaultEquipped, gameCharges, LAST_RANK, MAX_EQUIPPED, newRun, NO_UPGRADES, relicOffers,
+  sanitizeEquipped, START_FEN, startFen, takeRelic, UPGRADES, upgradeCost,
 } from '../src/lib/rogue.ts'
+import {
+  activeSynergies, advanceRoguelikeRun, checkRogueTrigger, DEFAULT_UNLOCKED_ROGUE_ITEMS, evaluateMoveMissions,
+  evaluateProfileMissions, foggedFen, isBossRound, matchOpeningMissions, missionForOpening, newRoguelikeRun,
+  nextRoguelikeRound, ROGUE_ITEMS, rogueItemById, roguelikeRoundMultiplier, roguelikeStartFen, rollRogueOffers,
+  sanitizeUnlockedRogueItems, seededRng, visibleSquares,
+} from '../src/lib/roguelike.ts'
 import { exchangeGain, hangingPieces } from '../src/lib/see.ts'
-import { parseInfo, type Analysis, type Line } from '../src/lib/uci.ts'
+import { Engine, parseInfo, type Analysis, type Line } from '../src/lib/uci.ts'
 
 const analysis = (fen: string, ...lines: Line[]): Analysis => ({ fen, depth: 14, lines })
 const after = (fen: string, move: string) => {
@@ -147,5 +160,297 @@ describe('rival', () => {
     expect(parseInfo('info depth 9 seldepth 14 multipv 2 score mate -3 nodes 1 nps 1 time 1 pv e2e4 e7e5'))
       .toMatchObject({ depth: 9, multipv: 2, mate: -3, pv: ['e2e4', 'e7e5'] })
     expect(parseInfo('info depth 9 multipv 1 score cp 20 lowerbound nodes 1 pv e2e4')).toBeNull()
+  })
+  it('calcula diferencia de material y destinos legales correctamente', () => {
+    const { diff, taken } = materialDiff('4k3/8/8/8/8/8/8/3QK3 w - - 0 1')
+    expect(diff).toBe(9)
+    expect(taken.w).toContain('q')
+    const dests = legalDests(new Chess())
+    expect(dests.get('e2')).toEqual(['e3', 'e4'])
+  })
+  it('reutiliza la caché compartida del motor sin volver a buscar', async () => {
+    const sent: string[] = []
+    let onLine: (l: string) => void = () => {}
+    const engine = new Engine({
+      send: (cmd) => {
+        sent.push(cmd)
+        if (cmd === 'uci') queueMicrotask(() => onLine('uciok'))
+        if (cmd.startsWith('go ')) {
+          queueMicrotask(() => {
+            onLine('info depth 10 multipv 1 score cp 35 pv e2e4 e7e5')
+            onLine('bestmove e2e4')
+          })
+        }
+      },
+      onLine: (cb) => { onLine = cb },
+      onError: () => {},
+    })
+    const opts = { depth: 10, movetime: 500, multipv: 1 }
+    const a = await engine.analyze(START_FEN, opts)
+    const b = await engine.analyze(START_FEN, opts)
+    expect(b).toBe(a)
+    expect(sent.filter((c) => c.startsWith('go '))).toHaveLength(1)
+  })
+})
+
+describe('loadout de 3 mejoras', () => {
+  it('solo aplica cargas de las mejoras equipadas, respetando reliquias', () => {
+    const owned = { ...NO_UPGRADES, rewind: 2, warn: 3, hint: 2, intent: 1, oracle: 2, brilliant: 1 }
+    const charges = gameCharges(owned, ['lens'], [], ['rewind', 'oracle', 'brilliant'])
+    expect(charges).toEqual({
+      rewind: 2, warn: 0, hint: 1, intent: 0, oracle: 2, hourglass: 0, blunder: 0, brilliant: 1,
+    })
+  })
+  it('migra perfiles antiguos equipando hasta 3 mejoras compradas y filtra pasivas', () => {
+    const owned = { ...NO_UPGRADES, rewind: 1, warn: 1, hint: 1, intent: 1, greed: 3, heart: 1 }
+    expect(defaultEquipped(owned)).toHaveLength(MAX_EQUIPPED)
+    expect(defaultEquipped(owned)).toEqual(['rewind', 'warn', 'hint'])
+    expect(sanitizeEquipped(undefined, owned)).toEqual(['rewind', 'warn', 'hint'])
+    expect(sanitizeEquipped(['greed', 'rewind', 'rewind', 'xray', 'warn'], owned)).toEqual(['rewind', 'warn'])
+  })
+})
+
+describe('modo roguelike', () => {
+  it('ofrece cartas sin duplicados y respeta la calidad mínima', () => {
+    const allIds = ROGUE_ITEMS.map((i) => i.id)
+    for (let i = 0; i < 30; i++) {
+      const offers = rollRogueOffers(allIds, 3, 2)
+      expect(offers).toHaveLength(3)
+      expect(new Set(offers).size).toBe(3)
+      for (const id of offers) expect(rogueItemById(id).quality).toBeGreaterThanOrEqual(2)
+    }
+  })
+  it('las calidades más altas son más raras independientemente de cuántos objetos haya', () => {
+    const allIds = ROGUE_ITEMS.map((i) => i.id)
+    const counts = [0, 0, 0, 0, 0]
+    let seed = 42
+    const rng = () => {
+      seed = (seed * 1664525 + 1013904223) % 4294967296
+      return seed / 4294967296
+    }
+    for (let i = 0; i < 2000; i++) {
+      for (const id of rollRogueOffers(allIds, 1, 0, rng)) counts[rogueItemById(id).quality]++
+    }
+    expect(counts[0]).toBeGreaterThan(counts[1])
+    expect(counts[1]).toBeGreaterThan(counts[2])
+    expect(counts[2]).toBeGreaterThan(counts[3])
+    expect(counts[3]).toBeGreaterThan(counts[4])
+  })
+  it('avanza a hoguera al ganar, sube ronda al salir, mantiene vidas en tablas y termina al agotar vidas', () => {
+    let run = newRoguelikeRun(800, { ...NO_UPGRADES, heart: 1 })
+    expect(run.lives).toBe(3)
+    expect(run.round).toBe(1)
+    run = advanceRoguelikeRun({ ...run, stage: 'playing' }, 'win', 60)
+    expect(run.stage).toBe('shop')
+    expect(run.gold).toBeGreaterThan(0)
+    expect(run.roundsWon).toBe(1)
+    run = nextRoguelikeRound(run)
+    expect(run.round).toBe(2)
+    expect(run.rival.elo).toBeGreaterThan(800)
+    run = advanceRoguelikeRun({ ...run, stage: 'playing' }, 'draw', 40)
+    expect(run.lives).toBe(3)
+    expect(run.round).toBe(2)
+    for (let i = 0; i < 3; i++) run = advanceRoguelikeRun({ ...run, stage: 'playing' }, 'loss', 0)
+    expect(run.stage).toBe('lost')
+    expect(roguelikeRoundMultiplier(1)).toBe(1)
+    expect(roguelikeRoundMultiplier(5)).toBeGreaterThan(1.4)
+  })
+  it('genera FEN legales para maldiciones (Caos 960, Niebla, Sin enroque, Sin caballo) y sinergias', () => {
+    const rng = seededRng('daily-2026-12-24')
+    const shuffled = roguelikeStartFen('shuffled', 'w', false, rng)
+    expect(() => new Chess(shuffled)).not.toThrow()
+    expect(shuffled.split(' ')[2]).toBe('-')
+    const headless = roguelikeStartFen('headless', 'w', true, rng)
+    expect(new Chess(headless).get('b1')).toBeUndefined()
+    expect(new Chess(headless).get('f2')).toBeUndefined()
+    const vis = visibleSquares(START_FEN, 'w')
+    expect(vis.has('e2')).toBe(true)
+    expect(vis.has('e8')).toBe(false)
+    const fogged = foggedFen(START_FEN, 'w')
+    expect(new Chess(fogged).get('a8')).toBeUndefined()
+    expect(new Chess(fogged).get('e8')?.type).toBe('k')
+    expect(activeSynergies(['d6', 'dado_astillado'])).toContain('fortuna')
+    expect(isBossRound(3)).toBe(true)
+    expect(isBossRound(2)).toBe(false)
+  })
+  it('dispara como máximo 3 drafts por partida con cooldown de 6 jugadas', () => {
+    expect(checkRogueTrigger({ playerMoves: 5, lastDraftMove: 0, draftsCount: 0, promoted: true })?.minQuality).toBe(2)
+    expect(checkRogueTrigger({ playerMoves: 4, lastDraftMove: 0, draftsCount: 0, captured: 'n' })).not.toBeNull()
+    expect(checkRogueTrigger({ playerMoves: 8, lastDraftMove: 4, draftsCount: 1, captured: 'r' })).toBeNull()
+    expect(checkRogueTrigger({ playerMoves: 10, lastDraftMove: 4, draftsCount: 1, captured: 'r' })).not.toBeNull()
+    expect(checkRogueTrigger({ playerMoves: 8, lastDraftMove: 0, draftsCount: 0 })).not.toBeNull()
+    expect(checkRogueTrigger({ playerMoves: 16, lastDraftMove: 0, draftsCount: 3, promoted: true })).toBeNull()
+  })
+  it('mantiene siempre el pool base desbloqueado, El D6, dados y catálogo consistente', () => {
+    const clean = sanitizeUnlockedRogueItems(undefined)
+    for (const id of DEFAULT_UNLOCKED_ROGUE_ITEMS) expect(clean).toContain(id)
+    expect(ROGUE_ITEMS.length).toBe(308)
+    expect(DEFAULT_UNLOCKED_ROGUE_ITEMS.length).toBe(33)
+    expect(rogueItemById('d6').quality).toBe(4)
+    expect(rogueItemById('d6').effect.runD6).toBe(true)
+    expect(rogueItemById('dado_astillado').effect.rerolls).toBe(1)
+    expect(rogueItemById('dado_hueso').effect.rerolls).toBe(2)
+    expect(rogueItemById('dado_casino').effect.rerolls).toBe(3)
+    const ids = new Set(ROGUE_ITEMS.map((i) => i.id))
+    expect(ids.size).toBe(ROGUE_ITEMS.length)
+    ROGUE_ITEMS.forEach((item, idx) => {
+      expect(item.numId).toBe(idx + 1)
+      if (!item.unlockedByDefault) expect(item.mission).toBeDefined()
+    })
+    // Los poderes de resurrección completa y conversión de pieza rival son Q4.
+    const resurrects = ROGUE_ITEMS.filter((i) => i.effect.boardPower === 'resurrect_any')
+    const converts = ROGUE_ITEMS.filter((i) => i.effect.boardPower === 'convert_any' || i.effect.boardPower === 'convert_minor')
+    expect(resurrects.length).toBeGreaterThan(0)
+    expect(converts.length).toBeGreaterThan(0)
+    for (const i of [...resurrects, ...converts]) expect(i.quality).toBe(4)
+  })
+  it('todas las misiones de apertura coinciden con el libro y detectan el desbloqueo en vivo', () => {
+    const openingNames = new Set(OPENINGS.map(([name]) => name))
+    const openingMissions = ROGUE_ITEMS.filter((i) => i.mission?.check.type === 'opening')
+    expect(openingMissions.length).toBeGreaterThanOrEqual(90)
+    for (const item of openingMissions) {
+      expect(openingNames.has(item.mission!.param!), item.id).toBe(true)
+      expect(matchOpeningMissions(item.mission!.param!, [])).toContain(item.id)
+    }
+    expect(matchOpeningMissions('Italiana: Giuoco Piano', [])).toContain('aire_italiano')
+    expect(missionForOpening('Apertura Italiana', [])?.id).toBe('aire_italiano')
+    expect(missionForOpening('Apertura Italiana', ['aire_italiano', 'ext_q0_italiana'])).toBeUndefined()
+  })
+  it('evalúa misiones de técnicas en vivo y de perfil correctamente', () => {
+    const chess = new Chess('r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1')
+    const castle = chess.move('O-O')
+    const hit = evaluateMoveMissions(
+      {
+        mine: true, playerColor: 'w', move: castle, opening: null,
+        playerMoveCount: 5, playerCaptures: 0, playerChecks: 0, bookMoves: 0, isCheckmate: false,
+      },
+      [],
+    )
+    expect(hit).toContain('reloj_favor')
+    expect(hit).toContain('tec_enroque_rapido')
+    expect(hit).toContain('tec_enroque_relampago')
+
+    const profHits = evaluateProfileMissions(
+      { puzzlesSolved: 3, rogueRound: 3, climbRank: 4, totalWins: 5, totalGames: 10, totalBrilliants: 2 },
+      [],
+    )
+    expect(profHits).toContain('ojo_clinico')
+    expect(profHits).toContain('clarividencia')
+    expect(profHits).toContain('esc_rank_4')
+    expect(profHits).toContain('bri_2')
+  })
+  it('los poderes de tablero (resucitar y convertir) producen FEN legales y reproducibles', () => {
+    // Blancas han perdido su dama y tienen hueco libre en su campo.
+    const fenLostQueen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNB1KBNR w KQkq - 0 1'
+    const res = applyBoardPower(fenLostQueen, 'w', 'resurrect_any')
+    expect('fen' in res).toBe(true)
+    if ('fen' in res) {
+      expect(materialDiff(res.fen).diff).toBe(0)
+      const replayed = replay(fenLostQueen, [`${FEN_MOVE_PREFIX}${res.fen}`])
+      expect(replayed.fen()).toBe(res.fen)
+    }
+
+    // Convertir un peón o pieza menor rival en propia manteniendo legalidad.
+    const fenConvert = '4k3/8/8/3n4/8/8/8/4K3 w - - 0 1'
+    const conv = applyBoardPower(fenConvert, 'w', 'convert_minor')
+    expect('fen' in conv).toBe(true)
+    if ('fen' in conv) {
+      const board = new Chess(conv.fen)
+      expect(board.get('d5')).toEqual({ type: 'n', color: 'w' })
+    }
+  })
+})
+
+describe('saltos de turno en historial y análisis', () => {
+  it('reproduce jugadas con salto de turno y exporta PGN válido sin fallar', () => {
+    const moves = ['e2e4', PASS_MOVE, 'd2d4', 'e7e5']
+    const chess = replay(START_FEN, moves)
+    expect(chess.get('e4')?.type).toBe('p')
+    expect(chess.get('d4')?.type).toBe('p')
+    expect(chess.get('e5')?.type).toBe('p')
+    expect(chess.turn()).toBe('w')
+
+    const { fens, sans } = positions({ startFen: START_FEN, moves })
+    expect(fens).toHaveLength(moves.length + 1)
+    expect(sans).toEqual(['e4', '—', 'd4', 'e5'])
+
+    const pgn = toPgn({ white: 'Tú', black: 'Centinela', date: Date.now(), result: '*', startFen: START_FEN, moves }, START_FEN)
+    expect(pgn).toContain('{Salto de turno}')
+    expect(pgn).toContain('e4')
+    expect(pgn).toContain('d4')
+  })
+})
+
+describe('recomendaciones de ELO y calibración dinámica', () => {
+  it('calcula el ELO recomendado y los atajos por modo según tu ELO actual', () => {
+    expect(recommendedElo('run', 1200)).toBe(1050)
+    expect(recommendedElo('roguelike', 1200)).toBe(1100)
+    expect(recommendedElo('free', 1200)).toBe(1200)
+    expect(recommendedElo('run', 300)).toBe(250)
+
+    const presets = eloPresets('run', 1200)
+    expect(presets.map((p) => p.elo)).toEqual([900, 1050, 1200])
+  })
+
+  it('ajusta el ELO jugada a jugada según la calidad y respeta libro/forzadas y límites', () => {
+    expect(calibrationMoveDelta('libro', 1)).toBe(0)
+    expect(calibrationMoveDelta('forzada', 3)).toBe(0)
+    expect(calibrationMoveDelta('mejor', 2)).toBeGreaterThan(0)
+    expect(calibrationMoveDelta('grave', 2)).toBeLessThan(0)
+    expect(calibrationMoveDelta('mejor', 2)).toBeGreaterThan(calibrationMoveDelta('mejor', 20))
+
+    expect(nextCalibrationElo(800, 'brillante', 2)).toBeGreaterThan(800)
+    expect(nextCalibrationElo(800, 'grave', 2)).toBeLessThan(800)
+    expect(nextCalibrationElo(250, 'grave', 1)).toBe(250)
+    expect(nextCalibrationElo(CALIBRATION_MAX_ELO, 'brillante', 1)).toBe(CALIBRATION_MAX_ELO)
+  })
+
+  it('calcula el ELO final combinando evolución en vivo, precisión y resultado', () => {
+    const strongWin = finalizeCalibrationElo({
+      initialElo: 800,
+      liveElo: 1150,
+      losses: [0, 0.5, 1, 0, 1.5, 0, 0.5, 0, 1, 0],
+      outcome: 'win',
+      playerMoves: 12,
+    })
+    expect(strongWin).toBeGreaterThan(1200)
+
+    const weakLoss = finalizeCalibrationElo({
+      initialElo: 1200,
+      liveElo: 800,
+      losses: [15, 25, 30, 12, 20, 18, 25, 15, 30, 20],
+      outcome: 'loss',
+      playerMoves: 12,
+    })
+    expect(weakLoss).toBeLessThan(850)
+
+    // Abandono inmediato mantiene el nivel orientativo elegido.
+    const instantQuit = finalizeCalibrationElo({
+      initialElo: 1200,
+      liveElo: 1200,
+      losses: [],
+      outcome: 'loss',
+      playerMoves: 1,
+    })
+    expect(instantQuit).toBe(1200)
+
+    // Finalización manual tras 10 jugadas tiene en cuenta la ventaja actual.
+    const advantageFinish = finalizeCalibrationElo({
+      initialElo: 1000,
+      liveElo: 1100,
+      losses: [1, 1, 2, 1, 0, 1, 2, 1, 1, 0],
+      outcome: 'finished',
+      playerMoves: 10,
+      playerWinPercent: 80,
+    })
+    const disadvantageFinish = finalizeCalibrationElo({
+      initialElo: 1000,
+      liveElo: 1100,
+      losses: [1, 1, 2, 1, 0, 1, 2, 1, 1, 0],
+      outcome: 'finished',
+      playerMoves: 10,
+      playerWinPercent: 20,
+    })
+    expect(advantageFinish).toBeGreaterThan(disadvantageFinish)
   })
 })

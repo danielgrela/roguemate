@@ -28,12 +28,15 @@ export interface Transport {
   onError(cb: (error: Error) => void): void
 }
 
+const INFO_RE = / depth (\d+).*? score (cp|mate) (-?\d+).*? pv (.+)$/
+const MULTIPV_RE = / multipv (\d+)/
+
 export function parseInfo(line: string): (Line & { multipv: number; depth: number }) | null {
   // Las cotas (upperbound/lowerbound) son puntuaciones provisionales de la ventana de aspiración.
   if (!line.startsWith('info ') || line.includes('bound')) return null
-  const m = line.match(/ depth (\d+).*? score (cp|mate) (-?\d+).*? pv (.+)$/)
+  const m = INFO_RE.exec(line)
   if (!m) return null
-  const multipv = Number(line.match(/ multipv (\d+)/)?.[1] ?? 1)
+  const multipv = Number(MULTIPV_RE.exec(line)?.[1] ?? 1)
   return { depth: Number(m[1]), multipv, [m[2]]: Number(m[3]), pv: m[4].trim().split(' ') }
 }
 
@@ -49,12 +52,13 @@ export class Engine {
   private listener: ((line: string) => void) | null = null
   private fail: ((e: Error) => void) | null = null
   private error: Error | null = null
-  private cache = new Map<string, Analysis>()
+  private cache: Map<string, Analysis>
   private options = new Map<string, string>()
   private transport: Transport
 
-  constructor(transport: Transport) {
+  constructor(transport: Transport, sharedCache?: Map<string, Analysis>) {
     this.transport = transport
+    this.cache = sharedCache ?? new Map()
     transport.onLine((l) => this.listener?.(l))
     transport.onError((e) => {
       this.error = e
@@ -67,23 +71,38 @@ export class Engine {
   }
 
   analyze(fen: string, opts: SearchOptions, signal?: AbortSignal): Promise<Analysis> {
-    const terminal = terminalAnalysis(fen)
-    if (terminal) return Promise.resolve(terminal)
+    if (signal?.aborted) {
+      return Promise.reject(signal.reason ?? new DOMException('Aborted', 'AbortError'))
+    }
     const key = `${fen}|${opts.depth}|${opts.movetime}|${opts.multipv}`
     // Con fuerza limitada el motor elige al azar: cachear lo volvería repetitivo.
     const cacheable = opts.uciElo === undefined
+    if (cacheable) {
+      const hit = this.cache.get(key)
+      if (hit) return Promise.resolve(hit)
+    }
+    const terminal = terminalAnalysis(fen)
+    if (terminal) {
+      if (cacheable) this.remember(key, terminal)
+      return Promise.resolve(terminal)
+    }
     return this.enqueue(async () => {
       const hit = cacheable && this.cache.get(key)
       if (hit) return hit
       signal?.throwIfAborted()
       const result = await this.search(fen, opts, signal)
       signal?.throwIfAborted()
-      if (cacheable) {
-        if (this.cache.size > 1500) this.cache.clear()
-        this.cache.set(key, result)
-      }
+      if (cacheable) this.remember(key, result)
       return result
     })
+  }
+
+  private remember(key: string, result: Analysis) {
+    if (this.cache.size >= 1500) {
+      const oldest = this.cache.keys().next().value
+      if (oldest !== undefined) this.cache.delete(oldest)
+    }
+    this.cache.set(key, result)
   }
 
   private async search(fen: string, opts: SearchOptions, signal?: AbortSignal): Promise<Analysis> {

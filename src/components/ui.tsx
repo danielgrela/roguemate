@@ -1,55 +1,42 @@
-import type { ReactNode } from 'react'
+import type { Color, PieceSymbol } from 'chess.js'
+import { memo, useMemo, type ReactNode } from 'react'
 import { CLASS_INFO, type MoveClass } from '../lib/classify.ts'
-import type { Rival } from '../lib/rogue.ts'
+import { pieceSvg, silhouetteSvg } from '../lib/pieces.ts'
 
-const ROLES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' } as const
+export const Piece = memo(function Piece({ type, color = 'b', size = 40 }: { type: PieceSymbol; color?: Color | 'flat'; size?: number }) {
+  const html = useMemo(() => ({ __html: color === 'flat' ? silhouetteSvg(type) : pieceSvg(type, color) }), [type, color])
+  return <span className="piece-art" style={{ width: size, height: size }} aria-hidden="true" dangerouslySetInnerHTML={html} />
+})
 
-export function Piece({ type, color = 'b', size = 40 }: { type: Rival['piece']; color?: 'w' | 'b'; size?: number }) {
-  return (
-    // Los estilos de las piezas apuntan a la etiqueta <piece> de Chessground, que React no reconoce.
-    <span
-      className="cg-wrap piece-icon"
-      style={{ width: size, height: size }}
-      aria-hidden="true"
-      dangerouslySetInnerHTML={{ __html: `<piece class="${ROLES[type]} ${color === 'w' ? 'white' : 'black'}"></piece>` }}
-    />
-  )
-}
-
-export function Points({ value, big }: { value: number; big?: boolean }) {
+export const Points = memo(function Points({ value, big }: { value: number; big?: boolean }) {
   return (
     <span className={big ? 'points points-big' : 'points'}>
-      <span className="points-coin" aria-hidden="true">!!</span>
+      <span className="coin" aria-hidden="true">!!</span>
       {value.toLocaleString('es-ES')}
-      <span className="sr-only"> puntos</span>
+      <span className="sr-only"> fichas</span>
     </span>
   )
-}
+})
 
-export function ClassBadge({ cls }: { cls: MoveClass }) {
+export const ClassBadge = memo(function ClassBadge({ cls }: { cls: MoveClass }) {
   const info = CLASS_INFO[cls]
-  return (
-    <span className="class-badge" style={{ background: info.color }} title={info.label} aria-label={info.label}>
-      {info.symbol}
-    </span>
-  )
-}
+  return <span className="class-badge" style={{ background: info.color }} title={info.label} aria-label={info.label}>{info.symbol}</span>
+})
 
-export function EvalBar({ white, label, flipped }: { white: number; label: string; flipped: boolean }) {
-  const whiteLeads = white >= 50
+/** Barra fina sobre el tablero: la parte clara es la probabilidad de ganar de las blancas. */
+export const EvalBar = memo(function EvalBar({ white, label, flipped }: { white: number; label: string; flipped: boolean }) {
   return (
-    <div className={`eval-bar${flipped ? ' flipped' : ''}`} role="img" aria-label={`Evaluación ${label}`}>
-      <div className="eval-white" style={{ '--white': `${Math.min(97, Math.max(3, white))}%` } as React.CSSProperties} />
-      <span className={whiteLeads ? 'eval-label on-white' : 'eval-label on-black'}>{label}</span>
+    <div className={flipped ? 'eval flipped' : 'eval'} role="img" aria-label={`Evaluación ${label}`}>
+      <i style={{ width: `${white}%` }} />
     </div>
   )
-}
+})
 
-export function Dialog({ title, children }: { title: string; children: ReactNode }) {
+export function Sheet({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="overlay">
-      <div className="dialog" role="dialog" aria-modal="true" aria-label={title}>
-        <h2>{title}</h2>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={title}>
+        <h1>{title}</h1>
         {children}
       </div>
     </div>

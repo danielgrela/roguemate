@@ -5,6 +5,9 @@ import { VitePWA } from 'vite-plugin-pwa'
 export default defineConfig({
   // Rutas relativas: el mismo build sirve en la raíz, en /repo/ de GitHub Pages y dentro de Capacitor.
   base: './',
+  build: {
+    target: 'es2022',
+  },
   plugins: [
     react(),
     VitePWA({
@@ -14,13 +17,13 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
       },
       manifest: {
-        name: 'RogueMate',
-        short_name: 'RogueMate',
+        name: 'ChessRun',
+        short_name: 'ChessRun',
         description: 'Ajedrez roguelike contra Stockfish, sin conexión.',
         lang: 'es',
         display: 'standalone',
-        background_color: '#302e2b',
-        theme_color: '#262522',
+        background_color: '#e2eeeb',
+        theme_color: '#e2eeeb',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },

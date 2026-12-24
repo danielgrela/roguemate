@@ -1,16 +1,19 @@
 import type { DrawShape } from '@lichess-org/chessground/draw'
 import { Chess } from 'chess.js'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { Board } from '../components/Board.tsx'
+import { Icon } from '../components/Icon.tsx'
 import { MoveList } from '../components/MoveList.tsx'
 import { ClassBadge, EvalBar } from '../components/ui.tsx'
-import { figurine, formatScore, sanLine, sanOf, toPgn, toWhite, uciParts } from '../lib/chess.ts'
+import { figurine, formatScore, isFenMove, isSpecialMove, PASS_MOVE, sanLine, sanOf, toPgn, toWhite, uciParts } from '../lib/chess.ts'
 import { BAD_CLASSES, CLASS_INFO, CLASS_ORDER, gameAccuracy, winPercent } from '../lib/classify.ts'
 import { analyst } from '../lib/engine.ts'
 import { positions, reviewGame } from '../lib/review.ts'
 import { START_FEN } from '../lib/rogue.ts'
 import { go } from '../lib/router.ts'
 import type { Analysis } from '../lib/uci.ts'
+import { buildConfig, useGame } from '../store/game.ts'
 import { useProfile, type MoveReview, type SavedGame } from '../store/profile.ts'
 
 function EvalGraph({ review, current, onSelect }: { review: MoveReview[]; current: number; onSelect: (i: number) => void }) {
@@ -23,7 +26,7 @@ function EvalGraph({ review, current, onSelect }: { review: MoveReview[]; curren
   return (
     <div className="graph">
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" onClick={pick} role="img" aria-label="Evolución de la ventaja">
-        <polygon points={`0,100 ${line} 100,100`} fill="#e8e6e3" />
+        <polygon points={`0,100 ${line} 100,100`} className="graph-white" />
         <line x1="0" x2="100" y1="50" y2="50" className="graph-mid" />
         {current >= 0 && <line x1={x(current)} x2={x(current)} y1="0" y2="100" className="graph-now" />}
       </svg>
@@ -34,28 +37,41 @@ function EvalGraph({ review, current, onSelect }: { review: MoveReview[]; curren
   )
 }
 
-function Summary({ game, review, blackStarts }: { game: SavedGame; review: MoveReview[]; blackStarts: boolean }) {
-  const side = (i: number) => ((i + (blackStarts ? 1 : 0)) % 2 === 0 ? 'w' : 'b')
-  const of = (c: 'w' | 'b') => review.filter((_, i) => side(i) === c)
-  const [white, black] = [of('w'), of('b')]
-  const accuracy = (r: MoveReview[]) => gameAccuracy(r.map((m) => m.loss))?.toLocaleString('es-ES', { maximumFractionDigits: 1 }) ?? '–'
+const sideAt = (fens: string[], i: number) => (fens[i]?.split(' ')[1] === 'b' ? 'b' : 'w')
+
+const Accuracy = memo(function Accuracy({ game, review, fens }: { game: SavedGame; review: MoveReview[]; fens: string[] }) {
+  const of = (c: 'w' | 'b') =>
+    gameAccuracy(review.filter((_, i) => !isSpecialMove(game.moves[i]) && sideAt(fens, i) === c).map((m) => m.loss))
+  const text = (n: number | null) => (n === null ? '–' : Math.round(n))
   return (
-    <table className="summary">
-      <thead><tr><th scope="col" className="sr-only">Tipo</th><th scope="col">{game.white}</th><th /><th scope="col">{game.black}</th></tr></thead>
+    <dl className="accuracy">
+      {([[game.white, of('w')], [game.black, of('b')]] as const).map(([name, n], i) => (
+        <div key={i}><dt>{name}</dt><dd>{text(n)}</dd></div>
+      ))}
+      <span>Precisión sobre 100</span>
+    </dl>
+  )
+})
+
+const Counts = memo(function Counts({ game, review, fens }: { game: SavedGame; review: MoveReview[]; fens: string[] }) {
+  const count = (cls: string, c: 'w' | 'b') =>
+    review.filter((m, i) => !isSpecialMove(game.moves[i]) && m.cls === cls && sideAt(fens, i) === c).length
+  return (
+    <table className="counts">
+      <thead><tr><th scope="col"><span className="sr-only">Tipo</span></th><th scope="col">Blancas</th><th scope="col">Negras</th></tr></thead>
       <tbody>
-        <tr className="accuracy"><th scope="row">Precisión</th><td>{accuracy(white)}</td><td /><td>{accuracy(black)}</td></tr>
-        {CLASS_ORDER.map((c) => {
-          const [w, b] = [white, black].map((r) => r.filter((m) => m.cls === c).length)
-          if (!w && !b) return null
-          return <tr key={c}><th scope="row">{CLASS_INFO[c].label}</th><td style={{ color: CLASS_INFO[c].color }}>{w}</td><td><ClassBadge cls={c} /></td><td style={{ color: CLASS_INFO[c].color }}>{b}</td></tr>
-        })}
+        {CLASS_ORDER.filter((c) => review.some((m, i) => !isSpecialMove(game.moves[i]) && m.cls === c)).map((c) => (
+          <tr key={c}><th scope="row"><ClassBadge cls={c} /> {CLASS_INFO[c].label}</th><td>{count(c, 'w')}</td><td>{count(c, 'b')}</td></tr>
+        ))}
       </tbody>
     </table>
   )
-}
+})
 
 function ReviewGame({ game }: { game: SavedGame }) {
-  const { saveReview, settings } = useProfile()
+  const { saveReview, deleteGame, settings } = useProfile(
+    useShallow((p) => ({ saveReview: p.saveReview, deleteGame: p.deleteGame, settings: p.settings })),
+  )
   const { fens, sans } = useMemo(() => positions(game), [game.id])
   const [index, setIndex] = useState(game.moves.length ? 0 : -1)
   const [variation, setVariation] = useState<string[]>([])
@@ -76,10 +92,10 @@ function ReviewGame({ game }: { game: SavedGame }) {
     return () => abort.abort()
   }, [game.id])
 
-  const select = (i: number) => {
+  const select = useCallback((i: number) => {
     setVariation([])
     setIndex(Math.max(-1, Math.min(game.moves.length - 1, i)))
-  }
+  }, [game.moves.length])
   const selectRef = useRef(select)
   selectRef.current = select
   const indexRef = useRef(index)
@@ -96,11 +112,16 @@ function ReviewGame({ game }: { game: SavedGame }) {
     return () => removeEventListener('keydown', onKey)
   }, [])
 
-  const variationSans: string[] = []
-  const chess = new Chess(fens[index + 1])
-  for (const uci of variation) variationSans.push(chess.move(uciParts(uci)).san)
-  const fen = chess.fen()
+  const { fen, variationSans } = useMemo(() => {
+    if (!variation.length) return { fen: fens[index + 1], variationSans: [] as string[] }
+    const out: string[] = []
+    const chess = new Chess(fens[index + 1])
+    for (const uci of variation) out.push(chess.move(uciParts(uci)).san)
+    return { fen: chess.fen(), variationSans: out }
+  }, [fens, index, variation])
   const exploring = variation.length > 0
+  const reviewClasses = useMemo(() => review?.map((m) => m.cls), [review])
+  const handleMove = useCallback((uci: string) => setVariation((v) => [...v, uci]), [])
 
   // El análisis en vivo espera a que acabe la revisión: comparten motor.
   const ready = !!review || !game.moves.length
@@ -114,7 +135,10 @@ function ReviewGame({ game }: { game: SavedGame }) {
     return () => abort.abort()
   }, [fen, ready])
 
-  const move = !exploring && index >= 0 ? review?.[index] : undefined
+  const isPass = index >= 0 && game.moves[index] === PASS_MOVE
+  const isFen = index >= 0 && isFenMove(game.moves[index])
+  const isSpecial = isPass || isFen
+  const move = !exploring && index >= 0 && !isSpecial ? review?.[index] : undefined
   const liveScore = live && toWhite(live.lines[0], fen)
   const score = liveScore ?? move?.score ?? { cp: 0 }
   const liveWin = live && winPercent(live.lines[0])
@@ -124,10 +148,11 @@ function ReviewGame({ game }: { game: SavedGame }) {
   if (exploring || index === -1) {
     const best = live?.lines[0].pv[0]
     if (best) shapes.push({ orig: uciParts(best).from, dest: uciParts(best).to, brush: 'green' })
-  } else if (move && move.best !== game.moves[index]) {
+  } else if (move && move.best && move.best !== game.moves[index]) {
     shapes.push({ orig: uciParts(move.best).from, dest: uciParts(move.best).to, brush: 'green' })
   }
-  const showBetter = move && move.best !== game.moves[index] && !['libro', 'excelente', 'buena'].includes(move.cls)
+  const showBetter = move && move.best && move.best !== game.moves[index] && !['libro', 'excelente', 'buena'].includes(move.cls)
+  const boardLastMove = variation.at(-1) ?? (isSpecial ? undefined : game.moves[index])
 
   const copyPgn = async () => {
     await navigator.clipboard.writeText(toPgn(game, START_FEN))
@@ -135,60 +160,84 @@ function ReviewGame({ game }: { game: SavedGame }) {
     setTimeout(() => setCopied(false), 2000)
   }
 
+  const practiceHere = () => {
+    const rating = useProfile.getState().rating
+    const turnColor = (fen.split(' ')[1] === 'b' ? 'b' : 'w') as 'w' | 'b'
+    const config = buildConfig({
+      mode: 'free',
+      rival: { name: 'Práctica', piece: 'q', elo: game.rivalElo ?? rating, mods: [] },
+      color: turnColor,
+      customFen: fen,
+    })
+    useGame.getState().start(config)
+    go('partida')
+  }
+
   return (
-    <div className="table">
-      <div className="table-board">
-        <div className="strip"><strong>{flipped ? game.white : game.black}</strong></div>
-        <div className="board-row">
-          <EvalBar white={white} label={formatScore(score)} flipped={flipped} />
-          <Board fen={fen} orientation={flipped ? 'b' : 'w'} lastMove={variation.at(-1) ?? game.moves[index]}
-            onMove={(uci) => setVariation([...variation, uci])} shapes={shapes}
-            badge={move ? { square: uciParts(game.moves[index]).to, cls: move.cls } : undefined} />
-        </div>
-        <div className="strip"><strong>{flipped ? game.black : game.white}</strong></div>
-      </div>
-      <aside className="panel">
-        {game.moves.length > 0 && (
-          <div className="nav-moves">
-            <button className="btn" aria-label="Al principio" onClick={() => select(-1)}>«</button>
-            <button className="btn" aria-label="Jugada anterior" onClick={() => select(exploring ? index : index - 1)}>‹</button>
-            <button className="btn" aria-label="Jugada siguiente" onClick={() => select(index + 1)}>›</button>
-            <button className="btn" aria-label="Al final" onClick={() => select(Infinity)}>»</button>
-          </div>
-        )}
-        {error && <p className="alert" role="alert">{error}</p>}
+    <div className="review">
+      <section className="review-board">
+        <header className="game-top">
+          <button className="round" aria-label="Volver al perfil" onClick={() => go('perfil')}><Icon name="left" /></button>
+          <p className="rival-name"><strong>{game.white}</strong> contra <strong>{game.black}</strong></p>
+        </header>
+        <EvalBar white={white} label={formatScore(score)} flipped={flipped} />
+        <Board fen={fen} orientation={flipped ? 'b' : 'w'} lastMove={boardLastMove}
+          onMove={handleMove} shapes={shapes}
+          badge={move ? { square: uciParts(game.moves[index]).to, cls: move.cls } : undefined} />
+      </section>
+
+      <aside className="review-side">
+        {error && <p role="alert">{error}</p>}
         <div className="coach">
           {exploring ? (
             <>
-              <p>Tu variante: {variationSans.map(figurine).join(' ')}</p>
-              <button className="btn" onClick={() => setVariation([])}>Volver a la partida</button>
+              <p>{variationSans.map(figurine).join(' ')}</p>
+              <button className="link" onClick={() => setVariation([])}>Volver a la partida</button>
             </>
+          ) : isPass ? (
+            <p><strong>Salto de turno.</strong> El rival perdió su jugada.</p>
+          ) : isFen ? (
+            <p><strong>Efecto Roguelike.</strong> Se aplicó un poder sobre el tablero.</p>
           ) : move ? (
             <p>
               <ClassBadge cls={move.cls} /> <strong>{figurine(sans[index])}</strong> {CLASS_INFO[move.cls].phrase}.
-              {showBetter && <> Lo mejor era <strong>{figurine(sanOf(fens[index], move.best))}</strong>.</>}
+              {showBetter && <> Mejor <strong>{figurine(sanOf(fens[index], move.best))}</strong>.</>}
             </p>
           ) : review || !game.moves.length ? (
-            <p>Mueve cualquier pieza para probar tus propias ideas.</p>
+            <p>Mueve cualquier pieza para probar ideas.</p>
           ) : !error && (
-            <label>Analizando la partida… {Math.round(progress * 100)} %<progress value={progress} /></label>
+            <label>Analizando…<progress value={progress} /></label>
           )}
         </div>
-        {ready && (
-          <ul className="lines">
-            {live?.lines.filter((l) => l.pv.length).map((l, i) => (
-              <li key={i}><strong>{formatScore(toWhite(l, fen))}</strong> {sanLine(fen, l.pv).map(figurine).join(' ')}</li>
-            )) ?? <li className="muted">Calculando…</li>}
-          </ul>
+
+        {game.moves.length > 0 && (
+          <div className="stepper">
+            <button className="round" aria-label="Jugada anterior" disabled={index < 0 && !exploring} onClick={() => select(exploring ? index : index - 1)}><Icon name="left" /></button>
+            {review ? <EvalGraph review={review} current={index} onSelect={select} /> : <span />}
+            <button className="round" aria-label="Jugada siguiente" disabled={index >= game.moves.length - 1} onClick={() => select(index + 1)}><Icon name="right" /></button>
+          </div>
         )}
-        {review && <EvalGraph review={review} current={index} onSelect={select} />}
-        {game.opening && <p className="opening">{game.opening}</p>}
-        {game.moves.length > 0 && <MoveList sans={sans} blackStarts={blackStarts} classes={review?.map((m) => m.cls)} current={index} onSelect={select} />}
-        {review && <Summary game={game} review={review} blackStarts={blackStarts} />}
-        <div className="actions">
-          <button className="btn" onClick={() => setFlipped(!flipped)}>Girar tablero</button>
-          {game.moves.length > 0 && <button className="btn" onClick={() => void copyPgn()}>{copied ? 'PGN copiado' : 'Copiar PGN'}</button>}
-        </div>
+        {review && <Accuracy game={game} review={review} fens={fens} />}
+
+        <details className="fold">
+          <summary>Detalles</summary>
+          {game.opening && <p>{game.opening}</p>}
+          {game.moves.length > 0 && <MoveList sans={sans} blackStarts={blackStarts} classes={reviewClasses} current={index} onSelect={select} />}
+          {ready && (
+            <ul className="lines" aria-label="Lo que ve el motor">
+              {live?.lines.filter((l) => l.pv.length).map((l, i) => (
+                <li key={i}><strong>{formatScore(toWhite(l, fen))}</strong> {sanLine(fen, l.pv).map(figurine).join(' ')}</li>
+              )) ?? <li>Calculando…</li>}
+            </ul>
+          )}
+          {review && <Counts game={game} review={review} fens={fens} />}
+          <div className="row">
+            <button className="btn primary" onClick={practiceHere}>Practicar desde aquí</button>
+            <button className="btn" onClick={() => setFlipped(!flipped)}>Girar</button>
+            {game.moves.length > 0 && <button className="btn" onClick={() => void copyPgn()}>{copied ? 'Copiado' : 'Copiar PGN'}</button>}
+          </div>
+          <button className="link" onClick={() => { go('perfil'); deleteGame(game.id) }}>Borrar partida</button>
+        </details>
       </aside>
     </div>
   )
@@ -200,7 +249,7 @@ export function ReviewScreen({ id }: { id?: string }) {
   return (
     <div className="empty">
       <p>Esa partida ya no está guardada.</p>
-      <button className="btn primary" onClick={() => go('partidas')}>Ver partidas</button>
+      <button className="btn primary" onClick={() => go('perfil')}>Ir al perfil</button>
     </div>
   )
 }

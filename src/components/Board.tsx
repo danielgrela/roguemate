@@ -1,15 +1,23 @@
+import '@lichess-org/chessground/assets/chessground.base.css'
 import { Chessground } from '@lichess-org/chessground'
 import type { Api } from '@lichess-org/chessground/api'
 import type { DrawShape } from '@lichess-org/chessground/draw'
 import type { Key } from '@lichess-org/chessground/types'
-import { Chess } from 'chess.js'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Chess, type Square } from 'chess.js'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { legalDests, uciParts } from '../lib/chess.ts'
 import { CLASS_INFO, type MoveClass } from '../lib/classify.ts'
+import { installBoardPieces } from '../lib/pieces.ts'
 import { Piece } from './ui.tsx'
+
+let piecesInstalled = false
 
 interface Props {
   fen: string
+  /** FEN visual alternativa (p. ej. con Niebla ocultando piezas rivales). */
+  displayFen?: string
+  /** Casillas visibles si la maldición Niebla está activa. */
+  visibleSquares?: Set<string>
   orientation: 'w' | 'b'
   lastMove?: string
   /** Si falta, el tablero es de solo lectura. */
@@ -26,27 +34,48 @@ function badgeShape({ square, cls }: NonNullable<Props['badge']>): DrawShape {
     orig: square as Key,
     customSvg: {
       center: 'orig',
-      html: `<g><circle cx="86" cy="14" r="19" fill="#0005"/><circle cx="86" cy="12" r="19" fill="${color}"/><text x="86" y="21" text-anchor="middle" font-size="25" font-weight="800" fill="#fff" font-family="Bricolage Grotesque Variable, sans-serif">${symbol}</text></g>`,
+      html: `<g><circle cx="86" cy="14" r="19" fill="#0005"/><circle cx="86" cy="12" r="19" fill="${color}"/><text x="86" y="21" text-anchor="middle" font-size="25" font-weight="800" fill="#fff" font-family="Gabarito Variable, sans-serif">${symbol}</text></g>`,
     },
   }
 }
 
-export function Board({ fen, orientation, lastMove, onMove, shapes = [], badge }: Props) {
+function shapesKey(shapes: DrawShape[], badge?: Props['badge']): string {
+  let key = badge ? `${badge.square}:${badge.cls}` : ''
+  for (let i = 0; i < shapes.length; i++) {
+    const s = shapes[i]
+    key += `|${s.orig ?? ''}-${s.dest ?? ''}-${s.brush ?? ''}`
+  }
+  return key
+}
+
+const FILES_W = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
+const RANKS_W = ['8', '7', '6', '5', '4', '3', '2', '1']
+
+export const Board = memo(function Board({ fen, displayFen, visibleSquares, orientation, lastMove, onMove, shapes = [], badge }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const api = useRef<Api | null>(null)
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null)
   const chess = useMemo(() => new Chess(fen), [fen])
   const turn = chess.turn()
+  const interactive = !!onMove
+  const dests = useMemo(() => (interactive ? legalDests(chess) : new Map<Key, Key[]>()), [chess, interactive])
+  const visualFen = displayFen ?? fen
 
   // Chessground guarda el callback una sola vez; el ref le da siempre las props actuales.
   const onUserMove = useRef<(from: string, to: string) => void>(() => {})
   onUserMove.current = (from, to) => {
-    const promotes = chess.moves({ verbose: true }).some((m) => m.from === from && m.to === to && m.promotion)
+    // Chessground solo permite jugadas legales: un peón que llega a fila 1 u 8 siempre corona.
+    const piece = chess.get(from as Square)
+    const promotes = piece?.type === 'p' && (to[1] === '8' || to[1] === '1')
     if (promotes) setPromotion({ from, to })
     else onMove?.(from + to)
   }
 
   useEffect(() => {
+    if (!piecesInstalled) {
+      installBoardPieces()
+      piecesInstalled = true
+    }
     api.current = Chessground(host.current!, {
       animation: { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 180 },
       movable: { free: false, events: { after: (from, to) => onUserMove.current(from, to) } },
@@ -57,42 +86,54 @@ export function Board({ fen, orientation, lastMove, onMove, shapes = [], badge }
     return () => api.current?.destroy()
   }, [])
 
-  const drawn = JSON.stringify([shapes, badge])
-  const interactive = !!onMove
+  const drawn = shapesKey(shapes, badge)
   useEffect(() => {
     const last = lastMove ? uciParts(lastMove) : null
     api.current?.set({
-      fen,
+      fen: visualFen,
       orientation: longColor(orientation),
       turnColor: longColor(turn),
       check: chess.inCheck(),
-      lastMove: last ? [last.from, last.to] : [],
+      lastMove: last && (!visibleSquares || visibleSquares.has(last.to)) ? [last.from, last.to] : [],
       movable: {
         color: interactive ? longColor(turn) : undefined,
-        dests: interactive ? legalDests(chess) : new Map(),
+        dests,
       },
       drawable: { autoShapes: badge ? [...shapes, badgeShape(badge)] : shapes },
     })
     setPromotion(null)
     // `drawn` resume shapes y badge, que cambian de identidad en cada render.
-  }, [fen, orientation, lastMove, interactive, drawn])
+  }, [fen, visualFen, visibleSquares, orientation, lastMove, interactive, drawn, dests])
 
   const promote = (piece: string | null) => {
     if (piece && promotion) onMove?.(promotion.from + promotion.to + piece)
-    else api.current?.set({ fen, turnColor: longColor(turn), movable: { color: longColor(turn), dests: legalDests(chess) } })
+    else api.current?.set({ fen: visualFen, turnColor: longColor(turn), movable: { color: longColor(turn), dests } })
     setPromotion(null)
   }
+
+  const fogFiles = orientation === 'w' ? FILES_W : [...FILES_W].reverse()
+  const fogRanks = orientation === 'w' ? RANKS_W : [...RANKS_W].reverse()
 
   return (
     <div className="board">
       <div ref={host} className="board-host" />
+      {visibleSquares && (
+        <div className="fog-grid" aria-hidden="true">
+          {fogRanks.map((r) =>
+            fogFiles.map((f) => {
+              const sq = `${f}${r}`
+              return <i key={sq} className={visibleSquares.has(sq) ? undefined : 'fogged'} />
+            }),
+          )}
+        </div>
+      )}
       {promotion && (
         <div className="promotion" onClick={() => promote(null)}>
           <div className="promotion-choices" role="group" aria-label="Elige pieza">
             {(['q', 'n', 'r', 'b'] as const).map((p, i) => (
               <button key={p} autoFocus={i === 0} aria-label={['Dama', 'Caballo', 'Torre', 'Alfil'][i]}
                 onClick={(e) => { e.stopPropagation(); promote(p) }}>
-                <Piece type={p} color={turn} size={56} />
+                <Piece type={p} color={turn} size={60} />
               </button>
             ))}
           </div>
@@ -100,4 +141,4 @@ export function Board({ fen, orientation, lastMove, onMove, shapes = [], badge }
       )}
     </div>
   )
-}
+})

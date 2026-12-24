@@ -4,15 +4,18 @@ Ajedrez de verdad con progresión de roguelike. Juegas contra Stockfish ajustado
 
 Todo funciona en tu dispositivo: sin cuentas, sin servidor y, una vez cargado, sin conexión.
 
-![Escalada: ocho filas de rivales y elección de reliquia](docs/escalada.jpg)
+![Escalada: un peón sube una escalera de ocho peldaños, con un rival en cada uno](docs/escalada.jpg)
 
 ## Qué tiene
 
-- **Escalada.** Llevas un peón de la primera a la octava fila. En cada una eliges rival: el tranquilo o el que trae condiciones (contrarreloj, sin ayudas, con un caballo menos) y más puntos. Ganar da una reliquia; perder, una vida menos. Hay jefes en las filas 4 y 8.
-- **Partida libre.** Rival de 250 a 3190 de ELO, con o sin reloj.
-- **Mejoras permanentes.** Rebobinar, Sexto sentido, Pista, Telepatía, Rayos X, barra de evaluación, vidas extra… Cada compra encarece las siguientes.
-- **Análisis.** Precisión, gráfica de ventaja, variantes del motor y clasificación de cada jugada: brillante, genial, mejor, libro, imprecisión, error, omisión, error grave… Puedes probar tus propias variantes e importar un PGN o una posición FEN.
-- **Entrenar.** Tus errores vuelven como ejercicios hasta que encuentras la jugada buena.
+Cuatro secciones y una sola cosa por pantalla.
+
+- **Jugar.** En la *escalada* llevas un peón por ocho peldaños. En cada uno eliges rival: el tranquilo o el que trae condiciones (contrarreloj, sin ayudas, con un caballo menos) y más puntos. Ganar da una reliquia; perder, una vida menos. Hay jefes en los peldaños 4 y 8. En la *partida normal* eliges un rival de 250 a 3190 de ELO, con o sin reloj.
+- **Jugadas.** Las aperturas de libro, por familias. Cada línea se juega sola en el tablero y se marcan las que ya has jugado.
+- **Mejoras.** Rebobinar, Sexto sentido, Pista, Telepatía, Rayos X, barra de evaluación, vidas extra… Cada compra encarece las siguientes. En la partida solo ves las que tienes.
+- **Perfil.** Tu nivel, tus partidas y el repaso de tus errores, que vuelven como ejercicios hasta que encuentras la jugada buena.
+
+Cada partida se puede analizar: precisión, gráfica de ventaja, variantes del motor y clasificación de las jugadas (brillante, genial, mejor, libro, imprecisión, error, omisión, error grave…). También puedes probar tus propias variantes e importar un PGN o una posición FEN.
 
 ![Análisis de una partida](docs/analisis.jpg)
 
@@ -40,7 +43,7 @@ npm run preview
 
 ## En el móvil
 
-<img src="docs/movil.jpg" alt="Partida en Android" width="260">
+<img src="docs/movil.jpg" alt="La escalada en un móvil" width="260">
 
 **Como web instalable.** Publica `dist/` con HTTPS, ábrela en el móvil y elige «Añadir a pantalla de inicio». El flujo `Publicar en GitHub Pages` lo hace por ti: activa Pages con origen «GitHub Actions» en los ajustes del repositorio y lánzalo desde la pestaña Actions.
 
@@ -88,8 +91,10 @@ Las mejoras, reliquias, condiciones y rivales están en `src/lib/rogue.ts`; aña
 [GPL-3.0](LICENSE), la misma de las piezas principales que usa:
 
 - [Stockfish](https://stockfishchess.org) y su versión para navegador, [stockfish.js](https://github.com/nmrugg/stockfish.js)
-- [Chessground](https://github.com/lichess-org/chessground), el tablero de Lichess, con las piezas de Colin M. L. Burnett
+- [Chessground](https://github.com/lichess-org/chessground), el tablero de Lichess
 - [chess.js](https://github.com/jhlywa/chess.js) para las reglas (BSD-2-Clause)
-- [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) (OFL)
+- La letra [Gabarito](https://github.com/naipefoundry/gabarito) (OFL)
+
+Las piezas, los iconos y la escalera están dibujados para este proyecto.
 
 RogueMate no tiene relación con Chess.com ni con Lichess.

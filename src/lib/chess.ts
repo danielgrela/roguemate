@@ -1,6 +1,14 @@
 import { Chess, type Move, type PieceSymbol } from 'chess.js'
 import type { Key } from '@lichess-org/chessground/types'
+import { passTurn } from './see.ts'
 import type { Score } from './uci.ts'
+
+export const PASS_MOVE = '--'
+export const FEN_MOVE_PREFIX = 'fen:'
+
+export const isPassMove = (uci: string) => uci === PASS_MOVE
+export const isFenMove = (uci: string) => uci.startsWith(FEN_MOVE_PREFIX)
+export const isSpecialMove = (uci: string) => isPassMove(uci) || isFenMove(uci)
 
 export const uciParts = (uci: string) => ({
   from: uci.slice(0, 2) as Key,
@@ -11,14 +19,25 @@ export const uciParts = (uci: string) => ({
 /** Reproduce la partida completa: hace falta el historial para detectar repeticiones. */
 export function replay(startFen: string, moves: string[]): Chess {
   const chess = new Chess(startFen)
-  for (const uci of moves) chess.move(uciParts(uci))
+  for (const uci of moves) {
+    if (uci === PASS_MOVE) {
+      const flipped = passTurn(chess.fen())
+      if (flipped) chess.load(flipped)
+    } else if (isFenMove(uci)) {
+      chess.load(uci.slice(FEN_MOVE_PREFIX.length))
+    } else {
+      chess.move(uciParts(uci))
+    }
+  }
   return chess
 }
 
 export function legalDests(chess: Chess): Map<Key, Key[]> {
   const dests = new Map<Key, Key[]>()
   for (const m of chess.moves({ verbose: true })) {
-    dests.set(m.from, [...(dests.get(m.from) ?? []), m.to])
+    const list = dests.get(m.from)
+    if (list) list.push(m.to)
+    else dests.set(m.from, [m.to])
   }
   return dests
 }
@@ -72,19 +91,32 @@ export function formatScore({ cp, mate }: Score): string {
   return `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}`
 }
 
+const START_COUNTS: Record<string, number> = { p: 8, n: 2, b: 2, r: 2, q: 1 }
+const PIECE_VALUES: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9 }
+const MATERIAL_PIECES: PieceSymbol[] = ['p', 'n', 'b', 'r', 'q']
+
 export function materialDiff(fen: string): { taken: Record<'w' | 'b', PieceSymbol[]>; diff: number } {
-  const start: Record<string, number> = { p: 8, n: 2, b: 2, r: 2, q: 1 }
-  const value: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9 }
-  const board = fen.split(' ')[0]
+  const wCount: Record<string, number> = { p: 0, n: 0, b: 0, r: 0, q: 0 }
+  const bCount: Record<string, number> = { p: 0, n: 0, b: 0, r: 0, q: 0 }
+  const space = fen.indexOf(' ')
+  const end = space === -1 ? fen.length : space
+  for (let i = 0; i < end; i++) {
+    const ch = fen[i]
+    if (ch in bCount) bCount[ch]++
+    else {
+      const lower = ch.toLowerCase()
+      if (lower !== ch && lower in wCount) wCount[lower]++
+    }
+  }
   const taken: Record<'w' | 'b', PieceSymbol[]> = { w: [], b: [] }
   let diff = 0
-  for (const p of ['p', 'n', 'b', 'r', 'q'] as PieceSymbol[]) {
-    const white = board.split(p.toUpperCase()).length - 1
-    const black = board.split(p).length - 1
-    diff += (white - black) * value[p]
+  for (const p of MATERIAL_PIECES) {
+    const white = wCount[p]
+    const black = bCount[p]
+    diff += (white - black) * PIECE_VALUES[p]
     // `taken.w` son las piezas negras que han capturado las blancas.
-    for (let i = black; i < start[p]; i++) taken.w.push(p)
-    for (let i = white; i < start[p]; i++) taken.b.push(p)
+    for (let i = black; i < START_COUNTS[p]; i++) taken.w.push(p)
+    for (let i = white; i < START_COUNTS[p]; i++) taken.b.push(p)
   }
   return { taken, diff }
 }
@@ -102,13 +134,45 @@ export function toPgn(game: {
     chess.setHeader('SetUp', '1')
     chess.setHeader('FEN', game.startFen)
   }
-  chess.setHeader('Event', 'RogueMate')
+  chess.setHeader('Event', 'ChessRun')
   chess.setHeader('White', game.white)
   chess.setHeader('Black', game.black)
   chess.setHeader('Date', new Date(game.date).toISOString().slice(0, 10).replaceAll('-', '.'))
   chess.setHeader('Result', game.result)
-  for (const uci of game.moves) chess.move(uciParts(uci))
-  return chess.pgn()
+  if (!game.moves.some(isSpecialMove)) {
+    for (const uci of game.moves) chess.move(uciParts(uci))
+    return chess.pgn()
+  }
+  // Con saltos de turno o poderes de tablero construimos el PGN anotándolos como comentario.
+  const headers = [
+    '[Event "ChessRun"]',
+    `[White "${game.white}"]`,
+    `[Black "${game.black}"]`,
+    `[Date "${new Date(game.date).toISOString().slice(0, 10).replaceAll('-', '.')}"]`,
+    `[Result "${game.result}"]`,
+    ...(game.startFen !== standardFen ? ['[SetUp "1"]', `[FEN "${game.startFen}"]`] : []),
+  ]
+  const tokens: string[] = []
+  let moveNum = Number(game.startFen.split(' ')[5]) || 1
+  for (const uci of game.moves) {
+    const turn = chess.turn()
+    if (uci === PASS_MOVE) {
+      const flipped = passTurn(chess.fen())
+      if (flipped) chess.load(flipped)
+      tokens.push('{Salto de turno}')
+      continue
+    }
+    if (isFenMove(uci)) {
+      chess.load(uci.slice(FEN_MOVE_PREFIX.length))
+      tokens.push('{Efecto Roguelike}')
+      continue
+    }
+    const san = chess.move(uciParts(uci)).san
+    tokens.push(turn === 'w' ? `${moveNum}. ${san}` : `${moveNum}... ${san}`)
+    if (turn === 'b') moveNum++
+  }
+  tokens.push(game.result)
+  return `${headers.join('\n')}\n\n${tokens.join(' ')}`
 }
 
 export type { Move }

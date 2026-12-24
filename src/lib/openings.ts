@@ -106,8 +106,9 @@ function book() {
   if (positions) return positions
   positions = new Map()
   const named = new Map<string, string>()
+  const chess = new Chess()
   for (const [name, line] of OPENINGS) {
-    const chess = new Chess()
+    chess.reset()
     let last = 'Partida'
     for (const san of line.split(' ')) {
       chess.move(san)
@@ -115,8 +116,9 @@ function book() {
       last = named.get(k) ?? last
       if (!positions.has(k)) positions.set(k, last)
     }
-    named.set(key(chess.fen()), name)
-    positions.set(key(chess.fen()), name)
+    const finalKey = key(chess.fen())
+    named.set(finalKey, name)
+    positions.set(finalKey, name)
   }
   return positions
 }
@@ -130,4 +132,33 @@ export function openingName(fens: string[]): string | null {
     if (name && name !== 'Partida') return name
   }
   return null
+}
+
+export interface OpeningGroup {
+  name: string
+  idea: string
+  lines: { name: string; moves: string[] }[]
+}
+
+const GROUPS: { name: string; idea: string; test: (first: string, reply?: string) => boolean }[] = [
+  { name: 'Abiertas', idea: 'Los dos peones de rey chocan y las piezas salen rápido.', test: (a, b) => a === 'e4' && b === 'e5' },
+  { name: 'Siciliana', idea: 'Las negras desequilibran desde la primera jugada.', test: (a, b) => a === 'e4' && b === 'c5' },
+  { name: 'Contra el peón de rey', idea: 'Respuestas sólidas o provocadoras a 1. e4.', test: (a) => a === 'e4' },
+  { name: 'Peón de dama', idea: 'Lucha lenta por el centro, con el peón c como palanca.', test: (a, b) => a === 'd4' && (b === 'd5' || !b) },
+  { name: 'Indias', idea: 'Las negras ceden el centro para atacarlo después.', test: (a) => a === 'd4' },
+  { name: 'De flanco', idea: 'El centro se controla desde lejos.', test: () => true },
+]
+
+/** El repertorio ordenado para la sección Jugadas. */
+export function openingGroups(): OpeningGroup[] {
+  const groups = GROUPS.map(({ name, idea }) => ({ name, idea, lines: [] as OpeningGroup['lines'] }))
+  const seen = new Set<string>()
+  for (const [name, line] of OPENINGS) {
+    // Un mismo sistema puede tener varios órdenes de jugadas; se enseña el primero.
+    if (seen.has(name)) continue
+    seen.add(name)
+    const moves = line.split(' ')
+    groups[GROUPS.findIndex((g) => g.test(moves[0], moves[1]))].lines.push({ name, moves })
+  }
+  return groups
 }

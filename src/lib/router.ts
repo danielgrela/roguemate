@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-export type Route = 'escalada' | 'jugar' | 'mejoras' | 'entrenar' | 'partidas' | 'ajustes' | 'partida' | 'analisis'
+export type Route = 'jugar' | 'jugadas' | 'mejoras' | 'perfil' | 'partida' | 'analisis' | 'repaso'
 
 const subscribe = (cb: () => void) => {
   window.addEventListener('hashchange', cb)
@@ -10,8 +10,8 @@ const subscribe = (cb: () => void) => {
 // Rutas en el hash: funcionan sin servidor y el botón «atrás» de Android hace lo esperado.
 export function useRoute(): [route: Route, param: string | undefined] {
   const hash = useSyncExternalStore(subscribe, () => location.hash)
-  const [route = 'escalada', param] = hash.replace(/^#\/?/, '').split('/')
-  return [(route || 'escalada') as Route, param]
+  const [route = 'jugar', param] = hash.replace(/^#\/?/, '').split('/')
+  return [(route || 'jugar') as Route, param]
 }
 
 export const go = (route: Route, param?: string) => {

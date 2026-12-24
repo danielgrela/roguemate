@@ -1,33 +1,81 @@
-import { MAX_ELO, MIN_ELO } from './bot.ts'
+import type { IconName } from '../components/Icon.tsx'
+import { MAX_ELO, MIN_ELO, PERSONALITY_LIST, type PersonalityId } from './bot.ts'
 
-export type ChargeId = 'rewind' | 'warn' | 'hint' | 'intent'
+export type ChargeId = 'rewind' | 'warn' | 'hint' | 'intent' | 'oracle' | 'hourglass' | 'blunder' | 'brilliant'
 export type Charges = Record<ChargeId, number>
 
+export const ZERO_CHARGES: Charges = {
+  rewind: 0,
+  warn: 0,
+  hint: 0,
+  intent: 0,
+  oracle: 0,
+  hourglass: 0,
+  blunder: 0,
+  brilliant: 0,
+}
+
+export const TIME_CONTROLS = [
+  { id: 'blitz3', label: 'Blitz 3+2', minutes: 3, increment: 2 },
+  { id: 'blitz5', label: 'Blitz 5', minutes: 5, increment: 0 },
+  { id: 'rapid10', label: 'Rápida 10', minutes: 10, increment: 0 },
+  { id: 'classic15', label: 'Clásica 15+10', minutes: 15, increment: 10 },
+  { id: 'none', label: 'Sin reloj', minutes: 0, increment: 0 },
+] as const
+
 // ---------- Mejoras permanentes ----------
+
+export type UpgradeCategory = 'loadout' | 'meta'
+export const MAX_EQUIPPED = 3
 
 export type UpgradeId = ChargeId | 'xray' | 'evalbar' | 'heart' | 'greed' | 'choice'
 export interface Upgrade {
   id: UpgradeId
+  category: UpgradeCategory
   name: string
   text: string
-  icon: string
+  icon: IconName
   base: number
   max: number
+  /** Indica si cada nivel suma +1 uso en partida. */
+  isCharge?: boolean
 }
 
 export const UPGRADES: Upgrade[] = [
-  { id: 'rewind', name: 'Rebobinar', icon: '↺', base: 60, max: 5, text: 'Deshaz tu última jugada y la respuesta. También sirve si te acaban de dar mate. Un uso por nivel y partida.' },
-  { id: 'warn', name: 'Sexto sentido', icon: '!', base: 80, max: 5, text: 'Te frena antes de cometer un error y te deja rectificar. Solo gasta uso cuando salta. Uno por nivel y partida.' },
-  { id: 'hint', name: 'Pista', icon: '?', base: 100, max: 4, text: 'Señala la pieza que hay que mover; púlsala otra vez para ver adónde. La jugada soplada no da puntos.' },
-  { id: 'intent', name: 'Telepatía', icon: '◉', base: 120, max: 3, text: 'Enseña lo que haría el rival si le tocara mover ahora.' },
-  { id: 'xray', name: 'Rayos X', icon: '◎', base: 250, max: 1, text: 'Marca siempre las piezas que se pueden ganar, tuyas y del rival.' },
-  { id: 'heart', name: 'Corazón extra', icon: '♥', base: 300, max: 2, text: 'Empiezas cada escalada con una vida más.' },
-  { id: 'evalbar', name: 'Barra de evaluación', icon: '◧', base: 400, max: 1, text: 'Ves quién va ganando durante la partida.' },
-  { id: 'greed', name: 'Codicia', icon: '+', base: 200, max: 5, text: 'Un 10 % más de puntos por nivel en todas las partidas.' },
-  { id: 'choice', name: 'Buen ojo', icon: '4', base: 500, max: 1, text: 'Eliges entre cuatro reliquias en vez de tres.' },
+  { id: 'rewind', category: 'loadout', name: 'Rebobinar', icon: 'rewind', base: 60, max: 5, isCharge: true, text: 'Deshace tu última jugada.' },
+  { id: 'warn', category: 'loadout', name: 'Sexto sentido', icon: 'alert', base: 80, max: 5, isCharge: true, text: 'Avisa antes de un error.' },
+  { id: 'hint', category: 'loadout', name: 'Pista', icon: 'bulb', base: 100, max: 4, isCharge: true, text: 'Señala pieza y destino.' },
+  { id: 'intent', category: 'loadout', name: 'Telepatía', icon: 'eye', base: 120, max: 3, isCharge: true, text: 'Muestra la amenaza rival.' },
+  { id: 'oracle', category: 'loadout', name: 'Oráculo', icon: 'star', base: 220, max: 3, isCharge: true, text: 'Señala la mejor jugada.' },
+  { id: 'hourglass', category: 'loadout', name: 'Reloj de arena', icon: 'clock', base: 140, max: 4, isCharge: true, text: '+60 s en tu reloj.' },
+  { id: 'blunder', category: 'loadout', name: 'Despiste', icon: 'down', base: 180, max: 3, isCharge: true, text: 'El rival falla su siguiente jugada.' },
+  { id: 'brilliant', category: 'loadout', name: 'Destello', icon: 'gem', base: 900, max: 1, isCharge: true, text: 'Avisa y señala jugadas brillantes.' },
+  { id: 'xray', category: 'loadout', name: 'Rayos X', icon: 'target', base: 250, max: 1, text: 'Marca piezas colgadas.' },
+  { id: 'evalbar', category: 'loadout', name: 'Balanza', icon: 'scale', base: 400, max: 1, text: 'Barra de evaluación en vivo.' },
+  { id: 'heart', category: 'meta', name: 'Corazón', icon: 'heart', base: 300, max: 2, text: '+1 vida en Escalada y Roguelike.' },
+  { id: 'greed', category: 'meta', name: 'Codicia', icon: 'plus', base: 200, max: 5, text: '+10 % fichas siempre.' },
+  { id: 'choice', category: 'meta', name: 'Buen ojo', icon: 'gem', base: 500, max: 1, text: '4 opciones en lugar de 3.' },
 ]
+export const LOADOUT_UPGRADE_IDS: UpgradeId[] = UPGRADES.filter((u) => u.category === 'loadout').map((u) => u.id)
+export const isLoadoutUpgrade = (id: UpgradeId): boolean => LOADOUT_UPGRADE_IDS.includes(id)
 export type Upgrades = Record<UpgradeId, number>
 export const NO_UPGRADES = Object.fromEntries(UPGRADES.map((u) => [u.id, 0])) as Upgrades
+export function defaultEquipped(upgrades: Upgrades): UpgradeId[] {
+  return LOADOUT_UPGRADE_IDS.filter((id) => upgrades[id] > 0).slice(0, MAX_EQUIPPED)
+}
+export function sanitizeEquipped(equipped: readonly UpgradeId[] | undefined, upgrades: Upgrades): UpgradeId[] {
+  if (!Array.isArray(equipped)) return defaultEquipped(upgrades)
+  const seen = new Set<UpgradeId>()
+  const out: UpgradeId[] = []
+  for (const id of equipped as readonly UpgradeId[]) {
+    if (out.length >= MAX_EQUIPPED) break
+    if (isLoadoutUpgrade(id) && upgrades[id] > 0 && !seen.has(id)) {
+      seen.add(id)
+      out.push(id)
+    }
+  }
+  return out
+}
 
 /** Sube con el nivel de la mejora y con todo lo ya comprado, para que cada desbloqueo cueste más. */
 export function upgradeCost(up: Upgrade, owned: Upgrades): number {
@@ -39,9 +87,9 @@ export function upgradeCost(up: Upgrade, owned: Upgrades): number {
 
 export type ModId = 'elite' | 'blitz' | 'silence' | 'handicap' | 'maimed' | 'black' | 'boss'
 export const MODS: Record<ModId, { name: string; text: string; points: number; elo: number }> = {
-  boss: { name: 'Jefe', text: 'Juega 100 puntos por encima de su fila.', points: 2, elo: 100 },
-  elite: { name: 'Élite', text: 'Juega 150 puntos por encima de su fila.', points: 1.5, elo: 150 },
-  blitz: { name: 'Contrarreloj', text: 'Tienes cinco minutos para toda la partida.', points: 1.4, elo: 0 },
+  boss: { name: 'Jefe', text: 'Más fuerte que el resto.', points: 2, elo: 100 },
+  elite: { name: 'Élite', text: 'Bastante más fuerte de lo normal.', points: 1.5, elo: 150 },
+  blitz: { name: 'Contrarreloj', text: 'Tienes cinco minutos en total.', points: 1.4, elo: 0 },
   silence: { name: 'Silencio', text: 'Tus ayudas no funcionan.', points: 1.6, elo: 0 },
   handicap: { name: 'Desventaja', text: 'Empiezas sin el caballo de dama.', points: 1.8, elo: 0 },
   maimed: { name: 'Mermado', text: 'El rival empieza sin el caballo de dama.', points: 0.6, elo: 0 },
@@ -54,22 +102,22 @@ export type RelicId = 'spool' | 'lens' | 'bell' | 'mirror' | 'bandage' | 'purse'
 export interface Relic {
   id: RelicId
   name: string
-  icon: string
+  icon: IconName
   text: string
   unique?: boolean
 }
 export const RELICS: Relic[] = [
-  { id: 'spool', name: 'Bobina gastada', icon: '↺', text: 'Un rebobinado más en cada partida.' },
-  { id: 'bell', name: 'Campanilla', icon: '!', text: 'Un aviso de error más en cada partida.' },
-  { id: 'lens', name: 'Lente rota', icon: '?', text: 'Una pista más en cada partida.' },
-  { id: 'mirror', name: 'Espejo turbio', icon: '◉', text: 'Una telepatía más en cada partida.' },
-  { id: 'bandage', name: 'Vendaje', icon: '♥', text: 'Recuperas una vida ahora mismo.' },
-  { id: 'purse', name: 'Bolsa sin fondo', icon: '+', text: 'Un 25 % más de puntos en lo que queda de escalada.' },
-  { id: 'poison', name: 'Té sospechoso', icon: '▼', text: 'Todos los rivales pierden 60 puntos de ELO.' },
-  { id: 'fang', name: 'Colmillo', icon: '♛', text: 'Capturar la dama te da un rebobinado.', unique: true },
-  { id: 'spark', name: 'Chispa', icon: '!!', text: 'Cada jugada genial o brillante te da una pista.', unique: true },
-  { id: 'ambush', name: 'Emboscada', icon: '♞', text: 'Tu próximo rival empieza sin el caballo de dama.' },
-  { id: 'crystal', name: 'Bola de cristal', icon: '◧', text: 'Ves la barra de evaluación durante la escalada.', unique: true },
+  { id: 'spool', name: 'Bobina gastada', icon: 'rewind', text: '+1 Rebobinar por partida.' },
+  { id: 'bell', name: 'Campanilla', icon: 'alert', text: '+1 Aviso por partida.' },
+  { id: 'lens', name: 'Lente rota', icon: 'bulb', text: '+1 Pista por partida.' },
+  { id: 'mirror', name: 'Espejo turbio', icon: 'eye', text: '+1 Telepatía por partida.' },
+  { id: 'bandage', name: 'Vendaje', icon: 'heart', text: '+1 vida.' },
+  { id: 'purse', name: 'Bolsa sin fondo', icon: 'plus', text: '+25 % fichas en la escalada.' },
+  { id: 'poison', name: 'Té sospechoso', icon: 'down', text: '-60 ELO a todos los rivales.' },
+  { id: 'fang', name: 'Colmillo', icon: 'crown', text: 'Capturar dama da +1 Rebobinar.', unique: true },
+  { id: 'spark', name: 'Chispa', icon: 'star', text: 'Genial o brillante da +1 Pista.', unique: true },
+  { id: 'ambush', name: 'Emboscada', icon: 'bolt', text: 'Siguiente rival sin caballo de dama.' },
+  { id: 'crystal', name: 'Bola de cristal', icon: 'scale', text: 'Balanza toda la escalada.', unique: true },
 ]
 export const relicById = (id: RelicId) => RELICS.find((r) => r.id === id)!
 
@@ -84,6 +132,7 @@ export interface Rival {
   piece: 'p' | 'n' | 'b' | 'r' | 'q' | 'k'
   elo: number
   mods: ModId[]
+  personality?: PersonalityId
 }
 export interface Run {
   rank: number
@@ -125,7 +174,11 @@ export function rivalOptions(baseElo: number, rank: number, relics: RelicId[], r
   const poison = relics.filter((r) => r === 'poison').length * 60
   const withElo = (r: Rival): Rival => {
     const elo = rankElo(baseElo, rank) - poison + r.mods.reduce((s, m) => s + MODS[m].elo, 0)
-    return { ...r, elo: Math.min(MAX_ELO, Math.max(MIN_ELO, Math.round(elo / 10) * 10)) }
+    return {
+      ...r,
+      elo: Math.min(MAX_ELO, Math.max(MIN_ELO, Math.round(elo / 10) * 10)),
+      personality: r.personality ?? pick(PERSONALITY_LIST, rng),
+    }
   }
   if (BOSSES[rank]) return [withElo(pick(BOSSES[rank], rng))]
 
@@ -190,14 +243,24 @@ export function takeRelic(run: Run, relic: RelicId, rng: Rng = Math.random): Run
   }
 }
 
-export function gameCharges(upgrades: Upgrades, relics: RelicId[], mods: ModId[]): Charges {
-  if (mods.includes('silence')) return { rewind: 0, warn: 0, hint: 0, intent: 0 }
+export function gameCharges(
+  upgrades: Upgrades,
+  relics: RelicId[],
+  mods: ModId[],
+  equipped: readonly UpgradeId[] = LOADOUT_UPGRADE_IDS,
+): Charges {
+  if (mods.includes('silence')) return { ...ZERO_CHARGES }
   const count = (id: RelicId) => relics.filter((r) => r === id).length
+  const level = (id: ChargeId) => (equipped.includes(id) ? upgrades[id] : 0)
   return {
-    rewind: upgrades.rewind + count('spool'),
-    warn: upgrades.warn + count('bell'),
-    hint: upgrades.hint + count('lens'),
-    intent: upgrades.intent + count('mirror'),
+    rewind: level('rewind') + count('spool'),
+    warn: level('warn') + count('bell'),
+    hint: level('hint') + count('lens'),
+    intent: level('intent') + count('mirror'),
+    oracle: level('oracle'),
+    hourglass: level('hourglass'),
+    blunder: level('blunder'),
+    brilliant: level('brilliant'),
   }
 }
 
@@ -225,9 +288,9 @@ export interface Theme {
   cost: number
 }
 export const THEMES: Theme[] = [
-  { id: 'club', name: 'Club', light: '#ebecd0', dark: '#739552', cost: 0 },
-  { id: 'nogal', name: 'Nogal', light: '#edd6b0', dark: '#b88762', cost: 120 },
-  { id: 'glaciar', name: 'Glaciar', light: '#eceff3', dark: '#6f8fb0', cost: 250 },
-  { id: 'ciruela', name: 'Ciruela', light: '#efe6f2', dark: '#8a6fa6', cost: 400 },
-  { id: 'coral', name: 'Coral', light: '#f6e3d3', dark: '#cf7a6b', cost: 600 },
+  { id: 'club', name: 'Club', light: '#eef3ea', dark: '#6fa695', cost: 0 },
+  { id: 'nogal', name: 'Nogal', light: '#f3e3cb', dark: '#c2946b', cost: 120 },
+  { id: 'glaciar', name: 'Glaciar', light: '#eaf1f7', dark: '#7d9fc4', cost: 250 },
+  { id: 'ciruela', name: 'Ciruela', light: '#f1eaf6', dark: '#9d86be', cost: 400 },
+  { id: 'coral', name: 'Coral', light: '#fbeae0', dark: '#e08e7b', cost: 600 },
 ]

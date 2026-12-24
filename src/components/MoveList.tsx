@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { memo, useEffect, useRef } from 'react'
 import { figurine } from '../lib/chess.ts'
 import type { MoveClass } from '../lib/classify.ts'
 import { ClassBadge } from './ui.tsx'
@@ -12,7 +12,7 @@ interface Props {
   onSelect?: (index: number) => void
 }
 
-export function MoveList({ sans, blackStarts, classes, current, onSelect }: Props) {
+export const MoveList = memo(function MoveList({ sans, blackStarts, classes, current, onSelect }: Props) {
   const list = useRef<HTMLOListElement>(null)
   useEffect(() => {
     const el = list.current
@@ -52,4 +52,4 @@ export function MoveList({ sans, blackStarts, classes, current, onSelect }: Prop
       ))}
     </ol>
   )
-}
+})
