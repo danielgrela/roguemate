@@ -3,15 +3,15 @@ import { useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { Icon } from '../components/Icon.tsx'
 import { ItemSprite } from '../components/ItemSprite.tsx'
-import { Piece, Points } from '../components/ui.tsx'
+import { ConfirmLink, Fold, Piece, Points } from '../components/ui.tsx'
 import { openingName } from '../lib/openings.ts'
-import { DEFAULT_TIME_CONTROL, TIME_CONTROLS, timeControlById, type TimeControlId } from '../lib/rogue.ts'
+import { atPace, DEFAULT_TIME_CONTROL, TIME_CONTROLS, timeControlById, type TimeControlId } from '../lib/rogue.ts'
 import { dailyDateKey, ROGUE_ITEMS, rogueItemById } from '../lib/roguelike.ts'
 import { go } from '../lib/router.ts'
 import { buildConfig, useGame } from '../store/game.ts'
 import { currentStreak, exportProfile, isPuzzleDue, useProfile, type SavedGame } from '../store/profile.ts'
 
-const FIRST_GAMES = 6
+const FIRST_GAMES = 5
 
 function parseGame(text: string): SavedGame {
   const base = { id: crypto.randomUUID(), date: Date.now(), mode: 'imported' as const, playerColor: 'w' as const, reason: '', points: 0 }
@@ -44,12 +44,11 @@ function Import() {
     }
   }
   return (
-    <details className="fold">
-      <summary>Analizar otra partida</summary>
+    <Fold title="Analizar otra partida">
       <textarea rows={4} aria-label="PGN o FEN" placeholder="Pega aquí un PGN o un FEN" value={text} onChange={(e) => { setText(e.target.value); setError('') }} />
       {error && <p role="alert">{error}</p>}
       <button className="btn" disabled={!text.trim()} onClick={submit}>Analizar</button>
-    </details>
+    </Fold>
   )
 }
 
@@ -58,7 +57,6 @@ function Settings() {
     useShallow((p) => ({ settings: p.settings, setSettings: p.setSettings, restore: p.restore, reset: p.reset })),
   )
   const [message, setMessage] = useState('')
-  const [confirm, setConfirm] = useState(false)
   const download = () => {
     const url = URL.createObjectURL(new Blob([exportProfile()], { type: 'application/json' }))
     const a = document.createElement('a')
@@ -77,15 +75,17 @@ function Settings() {
     }
   }
   return (
-    <details className="fold">
-      <summary>Ajustes</summary>
+    <Fold title="Ajustes">
       <label className="check"><input type="checkbox" checked={settings.sound} onChange={(e) => setSettings({ sound: e.target.checked })} />Sonido</label>
       <label className="check"><input type="checkbox" checked={!!settings.darkMode} onChange={(e) => setSettings({ darkMode: e.target.checked })} />Modo oscuro</label>
-      <div className="segmented" role="group" aria-label="Profundidad del análisis">
-        {([[12, 'Análisis rápido'], [16, 'Normal'], [20, 'A fondo']] as const).map(([d, label]) => (
-          <button key={d} aria-pressed={settings.reviewDepth === d} onClick={() => setSettings({ reviewDepth: d })}>{label}</button>
-        ))}
-      </div>
+      <label className="field">
+        <span>Análisis de partidas</span>
+        <select value={settings.reviewDepth} onChange={(e) => setSettings({ reviewDepth: Number(e.target.value) as typeof settings.reviewDepth })}>
+          <option value={12}>Rápido</option>
+          <option value={16}>Normal</option>
+          <option value={20}>A fondo</option>
+        </select>
+      </label>
       <p>Todo se guarda solo en este dispositivo.</p>
       <div className="row">
         <button className="btn" onClick={download}>Guardar copia</button>
@@ -93,14 +93,9 @@ function Settings() {
           <input type="file" accept="application/json,.json" className="sr-only" onChange={(e) => void load(e.target.files?.[0])} />
         </label>
       </div>
-      <p role="status">{message}</p>
-      {confirm ? (
-        <p className="confirm">¿Borrar fichas, mejoras y partidas?
-          <button className="link" onClick={() => { useGame.getState().close(); reset() }}>Sí, borrar</button>
-          <button className="link" onClick={() => setConfirm(false)}>No</button>
-        </p>
-      ) : <button className="link" onClick={() => setConfirm(true)}>Borrar todo</button>}
-    </details>
+      {message && <p role="status">{message}</p>}
+      <ConfirmLink label="Borrar todo" question="¿Borrar fichas, mejoras y partidas?" onConfirm={() => { useGame.getState().close(); reset() }} />
+    </Fold>
   )
 }
 
@@ -115,217 +110,195 @@ function eloPiece(elo: number): 'p' | 'n' | 'b' | 'r' | 'q' | 'k' {
   return 'k'
 }
 
-function EloChart({ history, current, label }: { history: { date: number; elo: number }[]; current: number; label: string }) {
-  const pts = history.length >= 2 ? history : [{ date: 0, elo: current }, { date: 1, elo: current }]
-  const values = pts.map((p) => p.elo)
+const days = (n: number) => `${n} ${n === 1 ? 'día seguido' : 'días seguidos'}`
+const percent = (wins: number, total: number) => (total ? `${Math.round((wins / total) * 100)} %` : '–')
+
+function EloChart({ history, current, pace }: { history: { date: number; elo: number }[]; current: number; pace: string }) {
+  if (history.length < 2) return <p>Aquí verás cómo cambia tu ELO {pace}.</p>
+  const values = history.map((p) => p.elo)
   const min = Math.min(...values) - 25
-  const max = Math.max(...values) + 25
-  const span = Math.max(1, max - min)
-  const coords = pts.map((p, i) => {
-    const x = (i / Math.max(1, pts.length - 1)) * 100
-    const y = 100 - ((p.elo - min) / span) * 100
-    return `${x.toFixed(1)},${y.toFixed(1)}`
-  }).join(' ')
+  const span = Math.max(...values) + 25 - min
+  const coords = values.map((elo, i) => `${(i / (values.length - 1)) * 100},${100 - ((elo - min) / span) * 100}`).join(' ')
   return (
-    <div className="elo-chart" role="img" aria-label={`Evolución de ELO en ${label}: actual ${current}`}>
-      <div className="elo-chart-head">
-        <span>Evolución ELO · {label}</span>
-        <strong>{current}</strong>
+    <svg className="elo-chart" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={`Evolución de tu ELO ${pace}. Ahora: ${current}`}>
+      <polyline points={coords} />
+    </svg>
+  )
+}
+
+function Activity({ dates }: { dates: readonly string[] }) {
+  const active = new Set(dates)
+  const now = new Date()
+  const keys = Array.from({ length: 28 }, (_, i) => {
+    const d = new Date(now)
+    d.setDate(now.getDate() - 27 + i)
+    return dailyDateKey(d)
+  })
+  return (
+    <div>
+      <h3>Últimos 28 días</h3>
+      <div className="activity" role="img" aria-label={`Has jugado ${keys.filter((k) => active.has(k)).length} de los últimos 28 días`}>
+        {keys.map((k) => <i key={k} className={active.has(k) ? 'on' : undefined} title={k} />)}
       </div>
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none">
-        <polyline points={coords} fill="none" stroke="var(--accent)" strokeWidth="3.5" vectorEffect="non-scaling-stroke" />
-      </svg>
     </div>
   )
 }
 
-function ActivityStrip({ dates }: { dates: readonly string[] }) {
-  const set = new Set(dates)
-  const streak = currentStreak(dates)
-  const days: { key: string; active: boolean }[] = []
-  const now = new Date()
-  for (let i = 27; i >= 0; i--) {
-    const d = new Date(now)
-    d.setDate(now.getDate() - i)
-    const key = dailyDateKey(d)
-    days.push({ key, active: set.has(key) })
+function Progress() {
+  const { ratings, peakRatings, eloHistoryByTime, activityDates } = useProfile(
+    useShallow((p) => ({ ratings: p.ratings, peakRatings: p.peakRatings, eloHistoryByTime: p.eloHistoryByTime, activityDates: p.activityDates })),
+  )
+  const [selected, setSelected] = useState<TimeControlId>(DEFAULT_TIME_CONTROL)
+  const busy = useGame((s) => s.status === 'playing' || s.status === 'mated')
+  const pace = atPace(selected)
+  const recalibrate = () => {
+    useGame.getState().start(buildConfig({
+      mode: 'calibration',
+      timeControl: selected,
+      rival: { name: 'Calibración', piece: 'n', elo: ratings[selected], mods: [] },
+      color: Math.random() < 0.5 ? 'w' : 'b',
+    }))
+    go('partida')
   }
   return (
-    <div className="activity-card">
-      <div className="elo-chart-head">
-        <span>Actividad (28 días)</span>
-        <strong>{streak > 0 ? `Racha: ${streak} ${streak === 1 ? 'día' : 'días'}` : 'Sin racha'}</strong>
+    <Fold title="Progreso">
+      <div className="tiles" role="group" aria-label="Ritmo">
+        {TIME_CONTROLS.map((tc) => (
+          <button key={tc.id} aria-pressed={selected === tc.id} onClick={() => setSelected(tc.id)}>
+            {tc.label}<strong>{ratings[tc.id]}</strong>
+          </button>
+        ))}
       </div>
-      <div className="activity-grid" role="img" aria-label={`Racha actual de ${streak} días`}>
-        {days.map((d) => <i key={d.key} className={d.active ? 'on' : undefined} title={d.key} />)}
-      </div>
-    </div>
+      <EloChart history={eloHistoryByTime[selected] ?? []} current={ratings[selected]} pace={pace} />
+      <p>Tu máximo {pace}: {Math.max(peakRatings[selected], ratings[selected])} ELO.</p>
+      <Activity dates={activityDates} />
+      <button className="btn" disabled={busy} onClick={recalibrate}>Volver a medir mi nivel</button>
+      <p>{busy ? 'Termina antes la partida que tienes a medias.' : `Una partida sin reloj ni ayudas que ajusta tu ELO ${pace}.`}</p>
+    </Fold>
+  )
+}
+
+function Achievements() {
+  const { stats, games, unlockedRogueItems, hallOfFame } = useProfile(
+    useShallow((p) => ({ stats: p.stats, games: p.games, unlockedRogueItems: p.unlockedRogueItems, hallOfFame: p.hallOfFame })),
+  )
+  const played = games.filter((g) => g.mode !== 'imported' && g.outcome)
+  const winRate = (list: SavedGame[]) => percent(list.filter((g) => g.outcome === 'win').length, list.length)
+  const byOpening = new Map<string, SavedGame[]>()
+  for (const g of played) {
+    if (g.opening) byOpening.set(g.opening, [...(byOpening.get(g.opening) ?? []), g])
+  }
+  const topOpenings = [...byOpening].sort((a, b) => b[1].length - a[1].length).slice(0, 3)
+  const { bestUpset } = stats
+  return (
+    <Fold title="Logros">
+      <dl className="tally">
+        <div><dt>Victorias</dt><dd>{stats.win}</dd></div>
+        <div><dt>Jugadas brillantes</dt><dd>{stats.brilliant}</dd></div>
+        <div><dt>Victorias con blancas</dt><dd>{winRate(played.filter((g) => g.playerColor === 'w'))}</dd></div>
+        <div><dt>Victorias con negras</dt><dd>{winRate(played.filter((g) => g.playerColor === 'b'))}</dd></div>
+        <div><dt>Objetos conseguidos</dt><dd>{percent(unlockedRogueItems.length, ROGUE_ITEMS.length)}</dd></div>
+        <div><dt>Mejor ronda en Roguelike</dt><dd>{stats.bestRogueRound}</dd></div>
+      </dl>
+      {topOpenings.length > 0 && (
+        <div>
+          <h3>Tus aperturas</h3>
+          <dl className="tally">
+            {topOpenings.map(([name, list]) => (
+              <div key={name}><dt>{name}<small>{list.length} {list.length === 1 ? 'partida' : 'partidas'}</small></dt><dd>{winRate(list)}</dd></div>
+            ))}
+          </dl>
+        </div>
+      )}
+      {(bestUpset || hallOfFame.length > 0) && (
+        <div>
+          <h3>Salón de la Fama</h3>
+          <dl className="tally">
+            {bestUpset && (
+              <div>
+                <dt>Mayor victoria<small>{bestUpset.rivalName}{bestUpset.diff > 0 && `, ${bestUpset.diff} ELO más que tú`}</small></dt>
+                <dd>{bestUpset.rivalElo}</dd>
+              </div>
+            )}
+            {hallOfFame.map((rec, i) => (
+              <div key={`${rec.date}-${i}`}>
+                <dt>Ronda {rec.round}<small>Desde {rec.baseElo} ELO</small></dt>
+                <dd>{rec.items.slice(0, 6).map((id, k) => <ItemSprite key={k} sprite={rogueItemById(id).sprite} size={24} />)}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
+    </Fold>
+  )
+}
+
+const MODE_NAME: Partial<Record<SavedGame['mode'], string>> = { calibration: 'Calibración', roguelike: 'Roguelike', imported: 'Importada' }
+
+function GameRow({ game: g }: { game: SavedGame }) {
+  const detail = [
+    g.mode !== 'imported' && g.mode !== 'calibration' && g.outcome && RESULT[g.outcome],
+    MODE_NAME[g.mode] ?? (g.timeControl && timeControlById(g.timeControl).label),
+    g.opening,
+  ].filter(Boolean).join(', ')
+  return (
+    <li>
+      <button onClick={() => go('analisis', g.id)}>
+        <i className={g.outcome ?? 'none'} />
+        <span>{g.mode === 'imported' ? `${g.white} y ${g.black}` : g.playerColor === 'w' ? g.black : g.white}<small>{detail}</small></span>
+        {g.points > 0 && <Points value={g.points} />}
+      </button>
+    </li>
   )
 }
 
 export function ProfileScreen() {
-  const { name, rename, ratings, peakRatings, eloHistoryByTime, stats, games, puzzles, unlockedRogueItems, activityDates, hallOfFame } = useProfile(
+  const { name, rename, rating, games, puzzles, bestRush, activityDates } = useProfile(
     useShallow((p) => ({
-      name: p.name, rename: p.rename, ratings: p.ratings, peakRatings: p.peakRatings, eloHistoryByTime: p.eloHistoryByTime, stats: p.stats,
-      games: p.games, puzzles: p.puzzles, unlockedRogueItems: p.unlockedRogueItems, activityDates: p.activityDates, hallOfFame: p.hallOfFame,
+      name: p.name, rename: p.rename, rating: p.ratings[DEFAULT_TIME_CONTROL], games: p.games, puzzles: p.puzzles,
+      bestRush: p.stats.bestRush ?? 0, activityDates: p.activityDates,
     })),
   )
-  const [selectedTc, setSelectedTc] = useState<TimeControlId>(DEFAULT_TIME_CONTROL)
   const [all, setAll] = useState(false)
-  const activeGame = useGame((s) => s.status === 'playing' || s.status === 'mated')
   const pending = puzzles.filter((p) => isPuzzleDue(p)).length
-  const shown = all ? games : games.slice(0, FIRST_GAMES)
-  const roguePct = Math.round((unlockedRogueItems.length / ROGUE_ITEMS.length) * 100)
-  const tcInfo = timeControlById(selectedTc)
-  const currentRating = ratings[selectedTc]
-  const currentHistory = eloHistoryByTime[selectedTc] ?? []
-  const startRecalibration = () => {
-    const config = buildConfig({
-      mode: 'calibration',
-      timeControl: selectedTc,
-      rival: { name: 'Calibración', piece: 'n', elo: currentRating, mods: [] },
-      color: Math.random() < 0.5 ? 'w' : 'b',
-    })
-    useGame.getState().start(config)
-    go('partida')
-  }
-
-  const playedGames = games.filter((g) => g.mode !== 'imported' && g.outcome)
-  const wGames = playedGames.filter((g) => g.playerColor === 'w')
-  const bGames = playedGames.filter((g) => g.playerColor === 'b')
-  const wPct = wGames.length ? Math.round((wGames.filter((g) => g.outcome === 'win').length / wGames.length) * 100) : null
-  const bPct = bGames.length ? Math.round((bGames.filter((g) => g.outcome === 'win').length / bGames.length) * 100) : null
-
-  const openingMap = new Map<string, { total: number; wins: number }>()
-  for (const g of playedGames) {
-    if (!g.opening) continue
-    const cur = openingMap.get(g.opening) ?? { total: 0, wins: 0 }
-    cur.total++
-    if (g.outcome === 'win') cur.wins++
-    openingMap.set(g.opening, cur)
-  }
-  const topOpenings = Array.from(openingMap.entries())
-    .sort((a, b) => b[1].total - a[1].total)
-    .slice(0, 3)
+  const streak = currentStreak(activityDates)
 
   return (
     <div className="page narrow">
       <header className="me-card">
-        <span className="portrait"><Piece type={eloPiece(currentRating)} color="w" size={84} /></span>
+        <span className="portrait"><Piece type={eloPiece(rating)} color="w" size={76} /></span>
         <div>
           <input className="name" aria-label="Tu nombre" placeholder="Tu nombre" value={name} onChange={(e) => rename(e.target.value)} />
-          <p><strong>{currentRating} ELO</strong> ({tcInfo.label}) · {stats.win} victorias · {stats.brilliant} brillantes</p>
+          <p><strong>{rating} ELO</strong>{streak > 0 && `, ${days(streak)} jugando`}</p>
         </div>
       </header>
 
-      <div className="elo-modes" role="group" aria-label="ELO por ritmo de juego">
-        {TIME_CONTROLS.map((tc) => (
-          <button key={tc.id} aria-pressed={selectedTc === tc.id} onClick={() => setSelectedTc(tc.id)}>
-            <span>{tc.label}</span>
-            <strong>{ratings[tc.id]}</strong>
-            {peakRatings[tc.id] > ratings[tc.id] && <small>Máx. {peakRatings[tc.id]}</small>}
-          </button>
-        ))}
+      <div className="train">
+        <button className="choice with-icon" onClick={() => go('repaso')}>
+          <span className={pending ? 'token hot' : 'token'}><Icon name="target" /></span>
+          <span>Repasar errores<small>{pending ? `${pending} para hoy` : 'Nada para hoy'}</small></span>
+        </button>
+        <button className="choice with-icon" onClick={() => go('repaso', 'racha')}>
+          <span className="token"><Icon name="bolt" /></span>
+          <span>Racha de 3 min<small>Tu récord: {bestRush}</small></span>
+        </button>
       </div>
 
-      <EloChart history={currentHistory} current={currentRating} label={tcInfo.label} />
-      <ActivityStrip dates={activityDates} />
-
-      <button
-        className="choice with-icon"
-        disabled={activeGame}
-        title={activeGame ? 'Termina tu partida actual antes de recalibrar.' : `Juega una partida adaptativa para recalibrar tu ELO en ${tcInfo.label}.`}
-        onClick={startRecalibration}
-      >
-        <span className="token"><Icon name="scale" /></span>
-        <span>
-          Recalibrar ELO ({tcInfo.label})
-          <small>{activeGame ? 'Tienes una partida en curso' : 'Partida adaptativa sin reloj ni ayudas'}</small>
-        </span>
-      </button>
-
-      <dl className="rogue-stats" aria-label="Estadísticas">
-        <div><dt>Ronda máx.</dt><dd>{stats.bestRogueRound}</dd></div>
-        <div><dt>Colección</dt><dd>{roguePct}%</dd></div>
-        <div><dt>Blancas / Negras</dt><dd>{wPct !== null ? `${wPct}%` : '–'} / {bPct !== null ? `${bPct}%` : '–'}</dd></div>
-      </dl>
-
-      {topOpenings.length > 0 && (
-        <ul className="top-openings">
-          {topOpenings.map(([op, st]) => (
-            <li key={op}>
-              <span>{op}</span>
-              <strong>{Math.round((st.wins / st.total) * 100)}% ({st.total})</strong>
-            </li>
-          ))}
+      <section>
+        <h2>Partidas</h2>
+        {!games.length && <p>Aquí aparecerán cuando juegues la primera.</p>}
+        <ul className="history">
+          {(all ? games : games.slice(0, FIRST_GAMES)).map((g) => <GameRow key={g.id} game={g} />)}
         </ul>
-      )}
+        {games.length > FIRST_GAMES && !all && <button className="link" onClick={() => setAll(true)}>Ver las {games.length}</button>}
+      </section>
 
-      <button className="choice with-icon" onClick={() => go('repaso')}>
-        <span className="token"><Icon name="target" /></span>
-        <span>
-          Repaso y Racha táctica
-          <small>
-            {pending > 0
-              ? `${pending} ${pending === 1 ? 'ejercicio pendiente hoy' : 'ejercicios pendientes hoy'}`
-              : `Racha 3 min (récord: ${stats.bestRush ?? 0})`}
-          </small>
-        </span>
-      </button>
-
-      {(stats.bestUpset || hallOfFame.length > 0) && (
-        <section className="hall-of-fame">
-          <h2>Salón de la Fama</h2>
-          {stats.bestUpset && (
-            <p className="upset-card">
-              Mayor victoria: <strong>{stats.bestUpset.rivalName}</strong> ({stats.bestUpset.rivalElo} ELO
-              {stats.bestUpset.diff > 0 ? `, +${stats.bestUpset.diff} sobre tu ELO` : ''})
-            </p>
-          )}
-          {hallOfFame.length > 0 && (
-            <ul className="hof-list">
-              {hallOfFame.map((rec, idx) => (
-                <li key={`${rec.date}-${idx}`}>
-                  <div>
-                    <strong>Ronda {rec.round}</strong> · inicio {rec.baseElo} ELO
-                  </div>
-                  {rec.items.length > 0 && (
-                    <span className="hof-items">
-                      {rec.items.slice(0, 6).map((id, i) => (
-                        <ItemSprite key={`${id}-${i}`} sprite={rogueItemById(id).sprite} size={20} />
-                      ))}
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
-
-      <h2>Partidas</h2>
-      {!games.length && <p>Aquí aparecerán cuando juegues la primera.</p>}
-      <ul className="history">
-        {shown.map((g) => (
-          <li key={g.id}>
-            <button onClick={() => go('analisis', g.id)}>
-              <i className={g.outcome ?? 'none'} />
-              <span>{g.mode === 'imported' ? `${g.white} y ${g.black}` : g.playerColor === 'w' ? g.black : g.white}
-                <small>
-                  {g.mode === 'calibration' ? 'Calibración' : g.outcome ? RESULT[g.outcome] : 'Importada'}
-                  {g.mode === 'roguelike' && ' · Roguelike'}
-                  {g.timeControl && g.mode !== 'roguelike' && g.mode !== 'imported' && ` · ${timeControlById(g.timeControl).label}`}
-                  {g.opening && `. ${g.opening}`}
-                </small>
-              </span>
-              {g.points > 0 && <Points value={g.points} />}
-            </button>
-          </li>
-        ))}
-      </ul>
-      {games.length > FIRST_GAMES && !all && <button className="link" onClick={() => setAll(true)}>Ver las {games.length}</button>}
-      <Import />
-      <Settings />
+      <div className="folds">
+        <Progress />
+        <Achievements />
+        <Import />
+        <Settings />
+      </div>
     </div>
   )
 }

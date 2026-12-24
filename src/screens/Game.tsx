@@ -7,16 +7,16 @@ import { useShallow } from 'zustand/react/shallow'
 import { Board } from '../components/Board.tsx'
 import { MoveList } from '../components/MoveList.tsx'
 import { Icon } from '../components/Icon.tsx'
-import { ItemSprite } from '../components/ItemSprite.tsx'
-import { EvalBar, Piece, Points, Sheet } from '../components/ui.tsx'
+import { ItemChoice, ItemList } from '../components/RogueItem.tsx'
+import { EvalBar, Fold, Piece, Points, Sheet } from '../components/ui.tsx'
 import { BOARD_POWER_INFO } from '../lib/boardPowers.ts'
 import { PERSONALITIES } from '../lib/bot.ts'
 import { CALIBRATION_MIN_MOVES } from '../lib/calibration.ts'
 import { formatScore, isSpecialMove, materialDiff, uciParts } from '../lib/chess.ts'
 import { CLASS_INFO, gameAccuracy, type MoveClass } from '../lib/classify.ts'
 import { openingName } from '../lib/openings.ts'
-import { BOSS_RULES, MODS, timeControlById, UPGRADES, type ChargeId } from '../lib/rogue.ts'
-import { activeSynergies, CURSES, foggedFen, formatItemId, QUALITY_INFO, rogueItemById, SYNERGIES, visibleSquares } from '../lib/roguelike.ts'
+import { atPace, BOSS_RULES, MODS, timeControlById, UPGRADES, type ChargeId } from '../lib/rogue.ts'
+import { activeSynergies, CURSES, foggedFen, rogueItemById, SYNERGIES, visibleSquares } from '../lib/roguelike.ts'
 import { go } from '../lib/router.ts'
 import { hangingPieces } from '../lib/see.ts'
 import { shareVictoryCard } from '../lib/shareCard.ts'
@@ -26,7 +26,6 @@ import { useProfile } from '../store/profile.ts'
 // Durante la partida solo se celebran los aciertos: saber que has fallado es algo que se desbloquea.
 const PRAISED: MoveClass[] = ['brillante', 'genial', 'mejor', 'excelente', 'libro']
 const POWERS: ChargeId[] = ['rewind', 'warn', 'hint', 'intent', 'oracle', 'hourglass', 'blunder', 'brilliant']
-const SCOPE_LABEL = { instant: 'Uso', match: 'Partida', run: 'Run' } as const
 
 function clockText(ms: number) {
   const s = Math.ceil(ms / 1000)
@@ -43,16 +42,11 @@ const Captured = memo(function Captured({
   lead: number
 }) {
   if (!pieces.length && lead <= 0) return null
-  const ordered = [...pieces].reverse()
   return (
-    <div className="captured-row" aria-label={lead > 0 ? `Ventaja de material +${lead}` : 'Piezas capturadas'}>
-      <span className="captured-pieces">
-        {ordered.map((p, i) => (
-          <Piece key={`${p}-${i}`} type={p} color={color} size={18} />
-        ))}
-      </span>
-      {lead > 0 && <b className="captured-lead">+{lead}</b>}
-    </div>
+    <span className="captured" role="img" aria-label={lead > 0 ? `Ventaja de material +${lead}` : 'Piezas capturadas'}>
+      {[...pieces].reverse().map((p, i) => <Piece key={`${p}-${i}`} type={p} color={color} size={18} />)}
+      {lead > 0 && <b>+{lead}</b>}
+    </span>
   )
 })
 
@@ -143,7 +137,7 @@ const Powers = memo(function Powers() {
         return (
           <button
             key={`${kind}-${idx}`}
-            className="power board-power"
+            className="power"
             disabled={s.status !== 'playing' || busy}
             title={`${meta.name}: ${meta.text}`}
             onClick={() => s.useBoardPower(idx)}
@@ -167,40 +161,17 @@ function RogueDraft() {
   )
   const roguelikeRun = useProfile((p) => p.roguelikeRun)
   if (!pendingDraft) return null
-  const hasD6 = !!roguelikeRun?.runItems.includes('d6')
-  const freeD6 = hasD6 && !pendingDraft.d6Used
+  const freeD6 = !!roguelikeRun?.runItems.includes('d6') && !pendingDraft.d6Used
   const rerolls = roguelikeRun?.rerolls ?? 0
   const canReroll = freeD6 || rerolls > 0
   return (
     <Sheet title="Elige un objeto">
-      <p className="draft-reason">{pendingDraft.reason}</p>
+      <p>{pendingDraft.reason}.</p>
       <div className="choices">
-        {pendingDraft.offers.map((id) => {
-          const item = rogueItemById(id)
-          const q = QUALITY_INFO[item.quality]
-          return (
-            <button key={id} className="choice with-icon draft-card" onClick={() => pickRogueOffer(id)}>
-              <span className="token sprite-token" style={{ borderColor: q.color }}>
-                <ItemSprite sprite={item.sprite} size={36} />
-              </span>
-              <span className="draft-body">
-                <span className="draft-meta">
-                  <span className="id-tag">{formatItemId(item.numId)}</span>
-                  <span className="q-badge" style={{ background: q.color }}>{q.tag}</span>
-                  <span className="scope-tag">{SCOPE_LABEL[item.scope]}</span>
-                </span>
-                <strong>{item.name}</strong>
-                <small>{item.text}</small>
-              </span>
-            </button>
-          )
-        })}
+        {pendingDraft.offers.map((id) => <ItemChoice key={id} id={id} onClick={() => pickRogueOffer(id)} />)}
       </div>
-      {(hasD6 || rerolls > 0) && (
-        <button className="btn reroll-btn" disabled={!canReroll} onClick={rerollDraft}>
-          <ItemSprite sprite="die" size={20} />
-          {freeD6 ? 'Reroll gratis (D6)' : rerolls > 0 ? `Reroll (${rerolls})` : 'D6 usado en este draft'}
-        </button>
+      {canReroll && (
+        <button className="btn" onClick={rerollDraft}>{freeD6 ? 'Cambiar objetos gratis' : `Cambiar objetos (${rerolls})`}</button>
       )}
     </Sheet>
   )
@@ -224,10 +195,11 @@ function Result() {
   const [sharedMsg, setSharedMsg] = useState('')
   const config = s.config
   const isCalibration = config.mode === 'calibration'
+  const scored = config.mode !== 'roguelike' && !config.localPvp
   const lives = config.mode === 'run' ? run?.lives : config.mode === 'roguelike' ? roguelikeRun?.lives : undefined
   const tcLabel = timeControlById(config.timeControl).label
   const title = isCalibration
-    ? (s.calibrationFromOnboarding ? 'ELO calibrado' : `ELO calibrado (${tcLabel})`)
+    ? 'Este es tu nivel'
     : config.localPvp
       ? (s.outcome === 'draw' ? 'Tablas' : s.outcome === 'win' ? 'Ganan blancas' : 'Ganan negras')
       : s.outcome === 'win' ? 'Victoria' : s.outcome === 'draw' ? 'Tablas' : 'Derrota'
@@ -265,17 +237,16 @@ function Result() {
   if (isCalibration) {
     return (
       <Sheet title={title}>
-        <p>{s.reason === 'calibración completada' ? 'Ajustado según tus jugadas.' : `Por ${s.reason}.`}</p>
         {!s.reward || s.calibratedElo === null ? <p>Calculando tu ELO…</p> : (
           <>
-            <p className="calibration-elo"><strong>{s.calibratedElo}</strong> <span>ELO</span></p>
-            <p className="elo-note">
+            <p className="calibration-elo"><strong>{s.calibratedElo}</strong> ELO{!s.calibrationFromOnboarding && ` ${atPace(config.timeControl)}`}</p>
+            <p>
               {s.ratingChange !== 0
-                ? `${s.ratingChange > 0 ? `+${s.ratingChange}` : s.ratingChange} respecto a ${config.rival.elo} ELO`
-                : `Mantiene ${config.rival.elo} ELO`}
+                ? `${s.ratingChange > 0 ? `+${s.ratingChange}` : s.ratingChange} respecto a los ${config.rival.elo} de partida.`
+                : 'Igual que al empezar.'}
             </p>
             <button className="btn primary big" onClick={leave(() => go(s.calibrationFromOnboarding ? 'jugar' : 'perfil'))}>Continuar</button>
-            <button className="btn big" onClick={leave(() => go('analisis', config.id))}>Analizar</button>
+            <button className="btn" onClick={leave(() => go('analisis', config.id))}>Analizar</button>
           </>
         )}
       </Sheet>
@@ -285,43 +256,38 @@ function Result() {
     <Sheet title={title}>
       <p>
         Por {s.reason}.
-        {s.outcome === 'loss' && lives !== undefined && lives > 0 && ` ${lives} ${lives === 1 ? 'vida' : 'vidas'}.`}
+        {config.mode !== 'roguelike' && s.ratingChange !== 0 && ` ${s.ratingChange > 0 ? '+' : ''}${s.ratingChange} ELO ${atPace(config.timeControl)}.`}
+        {s.outcome === 'loss' && lives !== undefined && lives > 0 && ` Te ${lives === 1 ? 'queda 1 vida' : `quedan ${lives} vidas`}.`}
       </p>
-      {config.mode === 'roguelike' ? (
-        <p className="elo-note">Sin ELO</p>
-      ) : s.ratingChange !== 0 ? (
-        <p className="elo-note">ELO {tcLabel} {s.ratingChange > 0 ? `+${s.ratingChange}` : s.ratingChange}</p>
-      ) : null}
       {!s.reward ? <p>Contando…</p> : (
         <>
-          {!config.localPvp && acc !== null && (
-            <dl className="result-summary" aria-label="Resumen rápido">
-              <div><dt>Precisión</dt><dd>{Math.round(acc)}%</dd></div>
-              <div><dt>Brillantes</dt><dd>{brilliantCount}</dd></div>
-              <div><dt>Errores</dt><dd>{blunderCount}</dd></div>
-            </dl>
-          )}
-          {config.mode !== 'roguelike' && !config.localPvp ? (
+          {scored ? (
             <Points value={s.reward.total} big />
-          ) : s.outcome === 'win' && roguelikeRun ? (
-            <p className="gold-tag">Oro de run: <strong>{roguelikeRun.gold}</strong></p>
+          ) : config.mode === 'roguelike' && s.outcome === 'win' && roguelikeRun ? (
+            <p><strong className="gold">{roguelikeRun.gold} oro</strong> para la hoguera</p>
           ) : null}
           <button className="btn primary big" onClick={leave(() => go(config.endgameId ? 'jugadas' : 'jugar', config.endgameId ? undefined : config.mode))}>Continuar</button>
           <div className="row">
             <button className="btn" onClick={leave(() => go('analisis', config.id))}>Analizar</button>
             <button className="btn" onClick={() => void doShare()}>{sharedMsg || 'Compartir'}</button>
           </div>
-          {config.mode !== 'roguelike' && !config.localPvp && (
-            <details className="options">
-              <summary>Desglose</summary>
+          {!config.localPvp && (
+            <Fold title="Detalles">
               <dl className="tally">
-                <div><dt>Resultado</dt><dd>{s.reward.result}</dd></div>
-                <div><dt>Jugadas</dt><dd>{s.reward.moves}</dd></div>
-                {s.reward.factors.map((f) => (
-                  <div key={f.label}><dt>{f.label}</dt><dd>×{f.value.toLocaleString('es-ES', { maximumFractionDigits: 2 })}</dd></div>
-                ))}
+                {acc !== null && <div><dt>Precisión</dt><dd>{Math.round(acc)} %</dd></div>}
+                <div><dt>Jugadas brillantes o geniales</dt><dd>{brilliantCount}</dd></div>
+                <div><dt>Errores</dt><dd>{blunderCount}</dd></div>
+                {scored && (
+                  <>
+                    <div><dt>Fichas por el resultado</dt><dd>{s.reward.result}</dd></div>
+                    <div><dt>Fichas por tus jugadas</dt><dd>{s.reward.moves}</dd></div>
+                    {s.reward.factors.map((f) => (
+                      <div key={f.label}><dt>{f.label}</dt><dd>×{f.value.toLocaleString('es-ES', { maximumFractionDigits: 2 })}</dd></div>
+                    ))}
+                  </>
+                )}
               </dl>
-            </details>
+            </Fold>
           )}
         </>
       )}
@@ -458,10 +424,15 @@ export function GameScreen() {
   const lastNormalMove = s.tentative ?? [...s.moves].reverse().find((m) => !isSpecialMove(m.uci))?.uci
   const liveElo = effectiveElo(config.rival.elo, s.eloDelta, s.tempEloDebuff)
   const runItems = isRoguelike ? (roguelikeRun?.runItems ?? []) : []
+  const items = isRoguelike ? [...runItems, ...s.matchItems.filter((id) => rogueItemById(id).scope !== 'run')] : []
   const synergies = isRoguelike ? activeSynergies(runItems) : []
   const curseInfo = config.curse ? CURSES[config.curse] : null
   const bossRuleInfo = config.rival.bossRule ? BOSS_RULES[config.rival.bossRule] : null
   const personalityInfo = config.rival.personality ? PERSONALITIES[config.rival.personality] : null
+  // En la partida basta el nombre de cada condición; la explicación está a un toque, en el menú.
+  const rules = [...config.rival.mods.filter((m) => m !== 'boss').map((m) => MODS[m]), bossRuleInfo, curseInfo]
+    .filter((x) => !!x)
+    .filter((x, i, list) => list.findIndex((y) => y.name === x.name) === i)
 
   return (
     <div className="game">
@@ -477,46 +448,38 @@ export function GameScreen() {
         )}
         <p className={s.thinking ? 'rival-name thinking' : 'rival-name'}>
           <Piece type={config.rival.piece} color={rivalColor} size={40} />
-          <strong>{config.localPvp ? 'Negras' : config.rival.name}</strong>
-          {!config.localPvp && (
-            <span>
-              {liveElo !== config.rival.elo ? (
-                <><s className="elo-old">{config.rival.elo}</s> {liveElo}</>
-              ) : config.rival.elo}
+          <span>
+            <strong>{config.localPvp ? 'Negras' : config.rival.name}</strong>
+            <span className="under">
+              {!config.localPvp && (liveElo !== config.rival.elo ? <><s>{config.rival.elo}</s> {liveElo}</> : config.rival.elo)}
+              <Captured pieces={taken[rivalColor]} color={config.color} lead={lead < 0 ? -lead : 0} />
             </span>
-          )}
+          </span>
         </p>
         <Clock color={rivalColor} />
-        <button className="round" aria-label="Más" aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon name="more" /></button>
+        <button className="round" aria-label="Menú" aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon name="more" /></button>
+        {rules.length > 0 && (
+          <button className="effects" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+            <Icon name="alert" size={18} />{rules.map((x) => x.name).join(', ')}
+          </button>
+        )}
         {menu && (
           <div className="menu">
-            {config.rival.mods.map((m) => <p key={m}><strong>{MODS[m].name}.</strong> {MODS[m].text}</p>)}
+            {rules.map((x) => <p key={x.name}><strong>{x.name}.</strong> {x.text}</p>)}
             {isRoguelike && (
-              <div className="menu-effects">
-                <p><strong>{config.isBoss ? `Jefe · Ronda ${config.roundNumber ?? 1}` : `Ronda ${config.roundNumber ?? 1}`}</strong> · {liveElo} ELO</p>
-                {personalityInfo && <p>Estilo: <strong>{personalityInfo.name}</strong>.</p>}
-                {curseInfo && <p>Maldición: <strong>{curseInfo.name}</strong> — {curseInfo.text}</p>}
-                {synergies.length > 0 && (
-                  <p>Sinergias: {synergies.map((k) => SYNERGIES[k].name).join(', ')}.</p>
-                )}
-                {s.tempEloDebuff && <p>−{s.tempEloDebuff.amount} ELO ({s.tempEloDebuff.movesLeft} jug.)</p>}
-                {s.forceBlunderLeft > 0 && <p>Despiste ({s.forceBlunderLeft})</p>}
-                {(runItems.length > 0 || s.matchItems.length > 0) && (
-                  <ul className="effect-list">
-                    {runItems.map((id, i) => {
-                      const item = rogueItemById(id)
-                      return <li key={`r-${i}`}><ItemSprite sprite={item.sprite} size={18} /> <strong>{item.name}</strong> (Run)</li>
-                    })}
-                    {s.matchItems.filter((id) => rogueItemById(id).scope !== 'run').map((id, i) => {
-                      const item = rogueItemById(id)
-                      return <li key={`m-${i}`}><ItemSprite sprite={item.sprite} size={18} /> <strong>{item.name}</strong></li>
-                    })}
-                  </ul>
-                )}
-              </div>
+              <>
+                <p>
+                  <strong>Ronda {config.roundNumber ?? 1}{config.isBoss && ', jefe'}.</strong>
+                  {personalityInfo && ` Estilo ${personalityInfo.name.toLowerCase()}.`}
+                  {s.tempEloDebuff && ` Rival a −${s.tempEloDebuff.amount} ELO durante ${s.tempEloDebuff.movesLeft} jugadas.`}
+                  {s.forceBlunderLeft > 0 && ` Fallará ${s.forceBlunderLeft === 1 ? 'su próxima jugada' : `${s.forceBlunderLeft} jugadas`}.`}
+                </p>
+                {synergies.map((k) => <p key={k}><strong>{SYNERGIES[k].name}.</strong> {SYNERGIES[k].text}</p>)}
+                {items.length > 0 && <Fold title="Tus objetos" now={items.length}><ItemList items={items} /></Fold>}
+              </>
             )}
             {isCalibration && (
-              <p><strong>Calibración</strong> · ELO en vivo: {liveElo} ({playerMovesCount}/{CALIBRATION_MIN_MOVES} jug.)</p>
+              <p><strong>Nivel estimado: {liveElo} ELO.</strong> Llevas {playerMovesCount} de {CALIBRATION_MIN_MOVES} jugadas.</p>
             )}
             <p>{openingName(s.moves.map((m) => m.after)) ?? 'Sin apertura'}</p>
             <MoveList sans={s.moves.map((m) => m.san)} current={s.moves.length - 1} />
@@ -525,24 +488,22 @@ export function GameScreen() {
         )}
       </header>
 
-      {bossRuleInfo && <p className="curse-strip"><strong>{bossRuleInfo.name}:</strong> {bossRuleInfo.text}</p>}
-      {curseInfo && <p className="curse-strip"><strong>{curseInfo.name}:</strong> {curseInfo.text}</p>}
-      <Captured pieces={taken[rivalColor]} color={config.color} lead={lead < 0 ? -lead : 0} />
-      {showEval && <EvalBar white={s.whiteWin} label={formatScore(s.whiteScore)} flipped={config.color === 'b'} />}
-      <Board
-        fen={shownFen}
-        displayFen={displayFen}
-        visibleSquares={visSet}
-        orientation={config.color}
-        lastMove={lastNormalMove}
-        onMove={canMove ? handleMove : undefined}
-        premoveColor={premoveColor}
-        shapes={shapes}
-        badge={badge}
-      />
+      <div className="board-area">
+        {showEval && <EvalBar white={s.whiteWin} label={formatScore(s.whiteScore)} flipped={config.color === 'b'} />}
+        <Board
+          fen={shownFen}
+          displayFen={displayFen}
+          visibleSquares={visSet}
+          orientation={config.color}
+          lastMove={lastNormalMove}
+          onMove={canMove ? handleMove : undefined}
+          premoveColor={premoveColor}
+          shapes={shapes}
+          badge={badge}
+        />
+      </div>
 
       <footer className="game-bottom">
-        <Captured pieces={taken[config.color]} color={rivalColor} lead={lead > 0 ? lead : 0} />
         {s.error && <p role="alert">{s.error}</p>}
         {s.warning ? (
           <div className="ask" role="alert">
@@ -559,6 +520,7 @@ export function GameScreen() {
         ) : (
           <>
             <div className="status">
+              <div>
               <p key={praised ? `${mineIndex}-${praised.cls}` : s.notice ?? 'none'} className="praise" aria-live="polite">
                 {s.notice ? s.notice : (
                   <>
@@ -567,6 +529,8 @@ export function GameScreen() {
                   </>
                 )}
               </p>
+              <Captured pieces={taken[config.color]} color={rivalColor} lead={lead > 0 ? lead : 0} />
+              </div>
               <Clock color={config.color} />
             </div>
             {isCalibration ? (

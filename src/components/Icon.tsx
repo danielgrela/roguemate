@@ -17,6 +17,7 @@ const PATHS = {
   more: 'M5 12v.01M12 12v.01M19 12v.01',
   lock: 'M6 11h12v9H6ZM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
   skip: 'M5 6l7 6-7 6V6ZM13 6l7 6-7 6V6Z',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
   clock: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16ZM12 8v4l3 2',
 } as const
 export type IconName = keyof typeof PATHS

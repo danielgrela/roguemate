@@ -4,58 +4,61 @@ import { useEffect, useMemo, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { Board } from '../components/Board.tsx'
 import { Icon } from '../components/Icon.tsx'
-import { ItemSprite } from '../components/ItemSprite.tsx'
+import { ItemToken } from '../components/RogueItem.tsx'
+import { Tabs } from '../components/ui.tsx'
 import { figurine, uciParts } from '../lib/chess.ts'
 import { ENDGAMES, type EndgameDrill } from '../lib/endgames.ts'
 import { openingGroups } from '../lib/openings.ts'
-import { missionForOpening, QUALITY_INFO } from '../lib/roguelike.ts'
+import { missionForOpening } from '../lib/roguelike.ts'
 import { go } from '../lib/router.ts'
 import { play } from '../lib/sound.ts'
 import { buildConfig, useGame } from '../store/game.ts'
 import { useProfile } from '../store/profile.ts'
 
 const GROUPS = openingGroups()
-const ALL_LINES = GROUPS.flatMap((g, gi) => g.lines.map((l) => ({ ...l, groupIndex: gi, groupTitle: g.name })))
+const ALL_LINES = GROUPS.flatMap((g) => g.lines.map((l) => ({ ...l, groupTitle: g.name })))
 
-const GUIDED_BLOCKS: { title: string; subtitle: string; openings: string[] }[] = [
+const GUIDED_BLOCKS: { title: string; openings: string[] }[] = [
   {
-    title: '1. Primeros pasos',
-    subtitle: 'Control del centro y desarrollo rápido.',
+    title: 'Primeros pasos',
     openings: ['Apertura del peón de rey', 'Apertura del peón de dama', 'Apertura Italiana', 'Sistema Londres'],
   },
   {
-    title: '2. Clásicas esenciales',
-    subtitle: 'Las aperturas más jugadas a todos los niveles.',
+    title: 'Clásicas esenciales',
     openings: ['Apertura Española', 'Apertura Escocesa', 'Gambito de dama', 'Defensa Siciliana'],
   },
   {
-    title: '3. Defensas sólidas',
-    subtitle: 'Respuestas fiables con piezas negras.',
+    title: 'Defensas sólidas',
     openings: ['Defensa Francesa', 'Defensa Caro-Kann', 'Defensa Escandinava', 'Defensa India de rey'],
   },
   {
-    title: '4. Variantes agudas',
-    subtitle: 'Gámbitos y líneas tácticas para sorprender.',
+    title: 'Variantes agudas',
     openings: ['Gambito Evans', 'Gambito de rey', 'Siciliana: Dragón', 'Ataque Fegatello'],
   },
 ]
 
-type BookTab = 'path' | 'library' | 'endgames'
+const TABS = [['openings', 'Aperturas'], ['endgames', 'Finales']] as const
+type BookTab = (typeof TABS)[number][0]
+const LEVELS = ['Básico', 'Intermedio', 'Avanzado'] as const
 type LibraryFilter = 'all' | 'done' | 'todo' | 'unlock'
 
-function findOpening(target?: string): { group: number; name: string } {
-  if (target) {
-    for (let g = 0; g < GROUPS.length; g++) {
-      const exact = GROUPS[g].lines.find((l) => l.name === target)
-      if (exact) return { group: g, name: exact.name }
-    }
-    const lower = target.toLowerCase()
-    for (let g = 0; g < GROUPS.length; g++) {
-      const partial = GROUPS[g].lines.find((l) => l.name.toLowerCase().includes(lower))
-      if (partial) return { group: g, name: partial.name }
-    }
-  }
-  return { group: 0, name: GROUPS[0].lines[1].name }
+function findOpening(target?: string): string {
+  if (!target) return GROUPS[0].lines[1].name
+  const lower = target.toLowerCase()
+  const found = ALL_LINES.find((l) => l.name === target) ?? ALL_LINES.find((l) => l.name.toLowerCase().includes(lower))
+  return (found ?? GROUPS[0].lines[1]).name
+}
+
+/** Una fila de cualquiera de las listas: nombre y, si ya se ha hecho, una marca. */
+function Row({ name, done, selected, onClick }: { name: string; done?: string; selected: boolean; onClick: () => void }) {
+  return (
+    <li>
+      <button aria-pressed={selected} onClick={onClick}>
+        {name}
+        {done && <span className="mark" title={done}><Icon name="check" size={18} /><span className="sr-only">{done}</span></span>}
+      </button>
+    </li>
+  )
 }
 
 function lineUcis(sans: string[]): string[] {
@@ -77,10 +80,10 @@ export function BookScreen({ opening }: { opening?: string }) {
   const practiced = useMemo(() => new Set(practicedOpenings), [practicedOpenings])
   const doneEndgames = useMemo(() => new Set(completedEndgames), [completedEndgames])
 
-  const initial = findOpening(opening)
-  const [tab, setTab] = useState<BookTab>(opening ? 'library' : 'path')
-  const [group, setGroup] = useState(initial.group)
-  const [name, setName] = useState(initial.name)
+  const [tab, setTab] = useState<BookTab>('openings')
+  const [library, setLibrary] = useState(false)
+  const [drill, setDrill] = useState(ENDGAMES[0])
+  const [name, setName] = useState(() => findOpening(opening))
   const [ply, setPly] = useState(0)
   const [running, setRunning] = useState(true)
   const [practicing, setPracticing] = useState(false)
@@ -92,10 +95,8 @@ export function BookScreen({ opening }: { opening?: string }) {
 
   useEffect(() => {
     if (!opening) return
-    const target = findOpening(opening)
-    setTab('library')
-    setGroup(target.group)
-    setName(target.name)
+    setTab('openings')
+    setName(findOpening(opening))
     setPly(0)
     setPracticing(false)
     setPracticeDone(false)
@@ -104,8 +105,8 @@ export function BookScreen({ opening }: { opening?: string }) {
   }, [opening])
 
   const line = useMemo(
-    () => ALL_LINES.find((l) => l.name === name) ?? GROUPS[group].lines[0],
-    [name, group],
+    () => ALL_LINES.find((l) => l.name === name)!,
+    [name],
   )
   const expectedUcis = useMemo(() => lineUcis(line.moves), [line])
   const activeMission = missionForOpening(line.name, unlockedRogueItems)
@@ -144,8 +145,7 @@ export function BookScreen({ opening }: { opening?: string }) {
     return { fen: chess.fen(), last: uci }
   }, [line, ply])
 
-  const choose = (nextName: string, nextGroup?: number) => {
-    if (nextGroup !== undefined) setGroup(nextGroup)
+  const choose = (nextName: string) => {
     setName(nextName)
     setPly(0)
     setPracticing(false)
@@ -214,34 +214,46 @@ export function BookScreen({ opening }: { opening?: string }) {
     ? [{ orig: uciParts(hintMove).from, dest: uciParts(hintMove).to, brush: 'blue' }]
     : []
 
+  const doneLabel = (opName: string) => (played.has(opName) ? 'Jugada' : practiced.has(opName) ? 'Practicada' : undefined)
+  const openingRow = (opName: string) => (
+    <Row key={opName} name={opName} done={doneLabel(opName)} selected={opName === line.name} onClick={() => choose(opName)} />
+  )
+  const searching = library || !!query.trim()
+  const endgames = tab === 'endgames'
+
   return (
     <div className="book">
+      <Tabs label="Qué practicar" tabs={TABS} value={tab} onChange={setTab} />
       <section className="book-board">
         <Board
-          fen={fen}
-          orientation={practicing ? practiceColor : 'w'}
-          lastMove={last}
-          onMove={canPracticeMove ? handlePracticeMove : undefined}
-          shapes={shapes}
+          fen={endgames ? drill.fen : fen}
+          orientation={endgames ? drill.color : practicing ? practiceColor : 'w'}
+          lastMove={endgames ? undefined : last}
+          onMove={!endgames && canPracticeMove ? handlePracticeMove : undefined}
+          shapes={endgames ? [] : shapes}
         />
-        {practicing ? (
-          <div className="ask">
+        <h1>{endgames ? drill.name : line.name}</h1>
+        {endgames ? (
+          <>
+            <p>{drill.goal}</p>
+            <button className="btn primary" onClick={() => launchEndgame(drill)}>Jugar este final</button>
+          </>
+        ) : practicing ? (
+          <>
             <p aria-live="polite">
-              {practiceDone ? (
-                <><strong>¡Línea completada!</strong> Ya dominas {line.name}.</>
-              ) : hintMove ? (
-                <>Casi: prueba <strong>{figurine(line.moves[ply])}</strong> (flecha azul).</>
-              ) : (
-                <>Practica <strong>{line.name}</strong> ({ply}/{line.moves.length}). Tu turno.</>
-              )}
+              {practiceDone
+                ? 'Línea completada.'
+                : hintMove
+                  ? <>La jugada es <strong>{figurine(line.moves[ply])}</strong>. Sigue la flecha.</>
+                  : `Haz la siguiente jugada de la línea (${ply} de ${line.moves.length}).`}
             </p>
-            {practiceDone ? (
-              <button className="btn primary" onClick={() => startPractice(practiceColor)}>Repetir</button>
-            ) : (
-              <button className="btn" onClick={() => setHintMove(expectedUcis[ply] ?? null)}>Pista</button>
-            )}
-            <button className="btn" onClick={() => { setPracticing(false); setHintMove(null) }}>Salir</button>
-          </div>
+            <div className="row">
+              {practiceDone
+                ? <button className="btn primary" onClick={() => startPractice(practiceColor)}>Repetir</button>
+                : <button className="btn" onClick={() => setHintMove(expectedUcis[ply] ?? null)}>Pista</button>}
+              <button className="btn" onClick={() => { setPracticing(false); setHintMove(null) }}>Salir</button>
+            </div>
+          </>
         ) : (
           <>
             <div className="stepper">
@@ -256,126 +268,70 @@ export function BookScreen({ opening }: { opening?: string }) {
               <button className="round" aria-label="Jugada siguiente" disabled={ply === line.moves.length} onClick={() => step(ply + 1)}><Icon name="right" /></button>
             </div>
             <div className="row">
-              <button className="btn primary" onClick={() => startPractice('w')}>Practicar (Blancas)</button>
-              <button className="btn" onClick={() => startPractice('b')}>Practicar (Negras)</button>
+              <button className="btn primary" onClick={() => startPractice('w')}>Practicar con blancas</button>
+              <button className="btn" onClick={() => startPractice('b')}>Con negras</button>
             </div>
+            {activeMission && (
+              <div className="reward">
+                <ItemToken id={activeMission.id} size={26} />
+                <p>Juégala en una partida y consigues <strong>{activeMission.name}</strong>.</p>
+              </div>
+            )}
           </>
-        )}
-        {activeMission && (
-          <div className="mission-banner">
-            <span className="token sprite-token" style={{ borderColor: QUALITY_INFO[activeMission.quality].color }}>
-              <ItemSprite sprite={activeMission.sprite} size={28} />
-            </span>
-            <span>
-              <strong>Desbloquea {activeMission.name}</strong> ({QUALITY_INFO[activeMission.quality].tag}): {activeMission.text}
-            </span>
-          </div>
         )}
       </section>
 
       <section className="book-list">
-        <div className="modes" role="tablist" aria-label="Vistas de Jugadas">
-          <button role="tab" aria-pressed={tab === 'path'} aria-selected={tab === 'path'} onClick={() => setTab('path')}>Camino</button>
-          <button role="tab" aria-pressed={tab === 'library'} aria-selected={tab === 'library'} onClick={() => setTab('library')}>Biblioteca</button>
-          <button role="tab" aria-pressed={tab === 'endgames'} aria-selected={tab === 'endgames'} onClick={() => setTab('endgames')}>Finales</button>
-        </div>
-
-        {tab === 'path' && (
-          <div className="guided-path">
-            <h1>{line.name}</h1>
-            {GUIDED_BLOCKS.map((block) => (
-              <div key={block.title} className="path-block">
-                <h2>{block.title}</h2>
-                <p>{block.subtitle}</p>
-                <ul>
-                  {block.openings.map((opName) => {
-                    const entry = ALL_LINES.find((l) => l.name === opName)
-                    if (!entry) return null
-                    const isPlayed = played.has(opName)
-                    const isPracticed = practiced.has(opName)
-                    const mission = missionForOpening(opName, unlockedRogueItems)
-                    return (
-                      <li key={opName}>
-                        <button aria-pressed={opName === line.name} onClick={() => choose(opName, entry.groupIndex)}>
-                          <span>{opName}</span>
-                          <span className="book-badges">
-                            {mission && (
-                              <span className="mission-pill" style={{ background: QUALITY_INFO[mission.quality].color }} title={`Desbloquea ${mission.name}`}>
-                                {QUALITY_INFO[mission.quality].tag}
-                              </span>
-                            )}
-                            {isPlayed ? <span className="played">Hecha</span> : isPracticed ? <span className="played soft">Practicada</span> : null}
-                          </span>
-                        </button>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {tab === 'library' && (
+        {endgames ? (
+          LEVELS.map((level) => (
+            <div key={level}>
+              <h2>{level}</h2>
+              <ul>
+                {ENDGAMES.filter((d) => d.level === level).map((d) => (
+                  <Row key={d.id} name={d.name} done={doneEndgames.has(d.id) ? 'Completado' : undefined} selected={d.id === drill.id} onClick={() => setDrill(d)} />
+                ))}
+              </ul>
+            </div>
+          ))
+        ) : (
           <>
-            <h1>{line.name}</h1>
             <input
               type="search"
-              className="search-input"
               aria-label="Buscar apertura"
-              placeholder="Buscar apertura o variante…"
+              placeholder="Buscar apertura"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
-            <div className="chips" role="group" aria-label="Filtros de biblioteca">
-              {([['all', 'Todas'], ['done', 'Hechas'], ['todo', 'Pendientes'], ['unlock', 'Con carta']] as const).map(([id, label]) => (
-                <button key={id} aria-pressed={filter === id} onClick={() => setFilter(id)}>{label}</button>
-              ))}
-            </div>
-            <ul>
-              {filteredLibrary.map((l) => {
-                const mission = missionForOpening(l.name, unlockedRogueItems)
-                return (
-                  <li key={l.name}>
-                    <button aria-pressed={l.name === line.name} onClick={() => choose(l.name, l.groupIndex)}>
-                      <span>{l.name}</span>
-                      <span className="book-badges">
-                        {mission && (
-                          <span className="mission-pill" style={{ background: QUALITY_INFO[mission.quality].color }} title={`Desbloquea ${mission.name}`}>
-                            {QUALITY_INFO[mission.quality].tag}
-                          </span>
-                        )}
-                        {played.has(l.name) ? <span className="played">Hecha</span> : practiced.has(l.name) ? <span className="played soft">Practicada</span> : null}
-                      </span>
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-            {!filteredLibrary.length && <p>No hay aperturas que coincidan con ese filtro.</p>}
+            {searching ? (
+              <>
+                <div className="filters">
+                  <select aria-label="Mostrar" value={filter} onChange={(e) => setFilter(e.target.value as LibraryFilter)}>
+                    <option value="all">Todas</option>
+                    <option value="done">Hechas</option>
+                    <option value="todo">Pendientes</option>
+                    <option value="unlock">Con objeto de premio</option>
+                  </select>
+                  <button className="link" onClick={() => { setLibrary(false); setQuery(''); setFilter('all') }}>Volver a las esenciales</button>
+                </div>
+                {filteredLibrary.length
+                  ? <ul>{filteredLibrary.map((l) => openingRow(l.name))}</ul>
+                  : <p>Ninguna apertura coincide. Prueba con otro nombre o filtro.</p>}
+              </>
+            ) : (
+              <>
+                {GUIDED_BLOCKS.map((block) => (
+                  <details key={block.title} name="camino" className="fold" open={block.openings.includes(line.name)}>
+                    <summary>
+                      {block.title}
+                      <span className="fold-now">{block.openings.filter(doneLabel).length} de {block.openings.length}</span>
+                    </summary>
+                    <ul>{block.openings.map(openingRow)}</ul>
+                  </details>
+                ))}
+                <button className="link" onClick={() => setLibrary(true)}>Ver las {ALL_LINES.length} aperturas</button>
+              </>
+            )}
           </>
-        )}
-
-        {tab === 'endgames' && (
-          <div className="endgames-list">
-            <h1>Finales esenciales</h1>
-            <p>Practica mates y finales clave contra el motor ({doneEndgames.size}/{ENDGAMES.length} completados).</p>
-            <div className="choices">
-              {ENDGAMES.map((drill) => {
-                const done = doneEndgames.has(drill.id)
-                return (
-                  <button key={drill.id} className="choice" onClick={() => launchEndgame(drill)}>
-                    <span className="draft-meta">
-                      <span className="scope-tag">{drill.level}</span>
-                      {done && <span className="played">Completado</span>}
-                    </span>
-                    <strong>{drill.name}</strong>
-                    <small>{drill.goal}</small>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
         )}
       </section>
     </div>

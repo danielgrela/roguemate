@@ -1,14 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { Icon } from '../components/Icon.tsx'
-import { ItemSprite } from '../components/ItemSprite.tsx'
+import { Icon, type IconName } from '../components/Icon.tsx'
+import { ItemSprite, type SpriteName } from '../components/ItemSprite.tsx'
+import { ItemChoice, ItemList } from '../components/RogueItem.tsx'
 import { Pedestal, Stairs } from '../components/Stairs.tsx'
-import { Piece, Points } from '../components/ui.tsx'
-import { MAX_ELO, MIN_ELO, PERSONALITIES } from '../lib/bot.ts'
-import { eloPresets, recommendedElo, type RecommendMode } from '../lib/calibration.ts'
+import { ConfirmLink, Fold, Piece, Points, Tabs } from '../components/ui.tsx'
+import { MIN_ELO, PERSONALITIES } from '../lib/bot.ts'
+import { eloPresets, modeMaxElo, recommendedElo, type RecommendMode } from '../lib/calibration.ts'
 import { randomRivalName, rivalTierForElo } from '../lib/rivals.ts'
-import { BOSS_RULES, MODS, relicById, TIME_CONTROLS, type RelicId, type Rival, type TimeControlId } from '../lib/rogue.ts'
-import { activeSynergies, CURSES, dailyDateKey, QUALITY_INFO, rogueItemById, SYNERGIES, type RogueItemId } from '../lib/roguelike.ts'
+import { BASE_LIVES, BOSS_RULES, MODS, relicById, TIME_CONTROLS, type Rival } from '../lib/rogue.ts'
+import { activeSynergies, CURSES, dailyDateKey, SYNERGIES } from '../lib/roguelike.ts'
 import { go } from '../lib/router.ts'
 import { buildConfig, useGame } from '../store/game.ts'
 import { useProfile } from '../store/profile.ts'
@@ -16,7 +17,7 @@ import { useProfile } from '../store/profile.ts'
 const randomColor = () => (Math.random() < 0.5 ? 'w' : 'b')
 
 export function Onboarding() {
-  const levels: [string, number][] = [['Estoy aprendiendo', 400], ['Juego a veces', 800], ['Juego bastante', 1200], ['Juego en club', 1600]]
+  const levels: [string, number][] = [['Estoy aprendiendo', 400], ['Juego a veces', 800], ['Juego bastante', 1200], ['Juego en un club', 1600]]
   const startCalibration = (rating: number) => {
     const config = buildConfig({
       mode: 'calibration',
@@ -27,17 +28,16 @@ export function Onboarding() {
     go('partida')
   }
   return (
-    <main className="home">
+    <main className="home welcome">
       <section className="home-text">
         <h1 className="huge">ChessRun</h1>
-        <p>Sube la escalera, peldaño a peldaño, a base de ajedrez.</p>
-        <h2>¿Cómo juegas?</h2>
-        <p>Empezarás con una partida sin reloj ni ayudas que ajustará tu ELO inicial en vivo (puedes saltarla en cualquier momento).</p>
+        <p>Sube la escalera a base de ajedrez. Primero, una partida corta para medir tu nivel; puedes saltarla.</p>
+        <h2>¿Cuánto juegas?</h2>
         <div className="choices">
           {levels.map(([title, rating]) => (
             <button key={rating} className="choice" onClick={() => startCalibration(rating)}>
               {title}
-              <small>Nivel inicial orientativo: {rating} ELO</small>
+              <small>Unos {rating} ELO</small>
             </button>
           ))}
         </div>
@@ -47,46 +47,75 @@ export function Onboarding() {
   )
 }
 
-function EloPresets({
-  mode,
-  rating,
-  timeLabel,
-  value,
-  onChange,
-}: {
+interface LevelProps {
   mode: RecommendMode
   rating: number
-  timeLabel?: string
   value: number
   onChange: (elo: number) => void
-}) {
+}
+
+function LevelPresets({ mode, rating, value, onChange }: LevelProps) {
   const rec = recommendedElo(mode, rating)
-  const presets = eloPresets(mode, rating).filter((p) => p.id === 'recommended' || p.elo !== rec)
   return (
-    <div className="time-picker">
-      <span className="time-picker-label">
-        Recomendado según tu ELO{timeLabel ? ` en ${timeLabel}` : ''} ({rating})
-      </span>
-      <div className="chips" role="group" aria-label="Nivel recomendado">
-        {presets.map((p) => (
-          <button key={p.id} aria-pressed={value === p.elo} onClick={() => onChange(p.elo)}>
-            {p.label} · {p.elo}
-          </button>
-        ))}
-      </div>
+    <div className="tiles" role="group" aria-label="Nivel del rival">
+      {eloPresets(mode, rating).filter((p) => p.id === 'recommended' || p.elo !== rec).map((p) => (
+        <button key={p.id} aria-pressed={value === p.elo} onClick={() => onChange(p.elo)}>
+          {p.label}<strong>{p.elo}</strong>
+        </button>
+      ))}
     </div>
   )
 }
 
-function sitDown(rival: Rival, column: number, minutes: number, increment: number, timeControl: TimeControlId) {
+function LevelSlider({ mode, value, onChange }: Omit<LevelProps, 'rating'>) {
+  return (
+    <label className="slider">
+      <span>Nivel exacto</span><strong>{value} ELO</strong>
+      <input type="range" min={MIN_ELO} max={modeMaxElo(mode)} step={mode === 'free' ? 10 : 50} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+    </label>
+  )
+}
+
+interface ClockProps {
+  clock: number
+  setClock: (i: number) => void
+}
+
+function ClockPicker({ clock, setClock }: ClockProps) {
+  return (
+    <label className="field">
+      <span>Ritmo</span>
+      <select value={clock} onChange={(e) => setClock(Number(e.target.value))}>
+        {TIME_CONTROLS.map((tc, i) => <option key={tc.id} value={i}>{tc.label}</option>)}
+      </select>
+    </label>
+  )
+}
+
+function Lives({ count }: { count: number }) {
+  return (
+    <div className="lives" role="img" aria-label={`${count} vidas`}>
+      {Array.from({ length: count }, (_, i) => <Icon key={i} name="heart" />)}
+    </div>
+  )
+}
+
+function Rule({ icon, name, children }: { icon: IconName; name: string; children: ReactNode }) {
+  return <li><Icon name={icon} size={22} /><p><strong>{name}.</strong> {children}</p></li>
+}
+
+const factor = (n: number) => `×${n.toLocaleString('es-ES')}`
+
+function sitDown(rival: Rival, column: number, clock: number) {
   const profile = useProfile.getState()
+  const { id, minutes, increment } = TIME_CONTROLS[clock]
   const config = buildConfig({
     mode: 'run',
     rival,
     color: randomColor(),
     minutes,
     increment,
-    timeControl: rival.mods.includes('blitz') ? 'blitz5' : timeControl,
+    timeControl: rival.mods.includes('blitz') ? 'blitz5' : id,
     ambush: !!profile.run?.relics.includes('ambush'),
   })
   profile.chooseRival(column)
@@ -94,98 +123,43 @@ function sitDown(rival: Rival, column: number, minutes: number, increment: numbe
   go('partida')
 }
 
-function TimePicker({ value, onChange, forcedNote }: { value: number; onChange: (i: number) => void; forcedNote?: string }) {
-  return (
-    <div className="time-picker">
-      <span className="time-picker-label">{forcedNote ?? 'Ritmo de partida'}</span>
-      {!forcedNote && (
-        <div className="chips" role="group" aria-label="Ritmo de partida">
-          {TIME_CONTROLS.map((tc, i) => (
-            <button key={tc.id} aria-pressed={value === i} onClick={() => onChange(i)}>
-              {tc.label}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  )
+/** Nivel inicial de una escalada: sigue al recomendado hasta que se elige otro. */
+function useBaseElo(mode: RecommendMode, rating: number) {
+  const rec = recommendedElo(mode, rating)
+  const [base, setBase] = useState(rec)
+  useEffect(() => setBase(rec), [rec])
+  return [base, setBase] as const
 }
 
-function Relics({ relics }: { relics: RelicId[] }) {
-  if (!relics.length) return null
-  return (
-    <details className="relics">
-      <summary aria-label="Tus reliquias">{relics.map((id, i) => <span key={i} className="token"><Icon name={relicById(id).icon} size={18} /></span>)}</summary>
-      <ul>{relics.map((id, i) => <li key={i}><strong>{relicById(id).name}.</strong> {relicById(id).text}</li>)}</ul>
-    </details>
-  )
-}
-
-function RunItems({ items }: { items: RogueItemId[] }) {
-  if (!items.length) return null
-  return (
-    <details className="relics">
-      <summary aria-label="Pasivos de la run">
-        {items.map((id, i) => {
-          const item = rogueItemById(id)
-          return (
-            <span key={i} className="token sprite-token" style={{ borderColor: QUALITY_INFO[item.quality].color }}>
-              <ItemSprite sprite={item.sprite} size={24} />
-            </span>
-          )
-        })}
-      </summary>
-      <ul>
-        {items.map((id, i) => {
-          const item = rogueItemById(id)
-          return (
-            <li key={i}>
-              <ItemSprite sprite={item.sprite} size={20} />{' '}
-              <strong>{item.name}.</strong> {item.text}
-            </li>
-          )
-        })}
-      </ul>
-    </details>
-  )
-}
-
-function Climb({ clock, setClock }: { clock: number; setClock: (i: number) => void }) {
-  const { run, ratings, startRun, abandonRun, takeRelic } = useProfile(
+function Climb({ clock, setClock }: ClockProps) {
+  const { run, ratings, hearts, startRun, abandonRun, takeRelic } = useProfile(
     useShallow((p) => ({
-      run: p.run, ratings: p.ratings, startRun: p.startRun, abandonRun: p.abandonRun, takeRelic: p.takeRelic,
+      run: p.run, ratings: p.ratings, hearts: p.upgrades.heart, startRun: p.startRun, abandonRun: p.abandonRun, takeRelic: p.takeRelic,
     })),
   )
-  const tc = TIME_CONTROLS[clock]
-  const rating = ratings[tc.id]
+  const rating = ratings[TIME_CONTROLS[clock].id]
   const inGame = useGame((s) => s.config?.mode === 'run' && s.status !== 'idle')
   const [selected, setSelected] = useState(0)
-  const [leaving, setLeaving] = useState(false)
-  const rec = recommendedElo('run', rating)
-  const [base, setBase] = useState(rec)
-  useEffect(() => {
-    setBase(rec)
-  }, [rec])
+  const [base, setBase] = useBaseElo('run', rating)
 
   if (!run) {
     return (
       <>
         <h1 className="huge">Escalada</h1>
-        <p>8 peldaños. 3 vidas.</p>
-        <EloPresets mode="run" rating={rating} timeLabel={tc.label} value={base} onChange={setBase} />
+        <p>Vence a ocho rivales, cada uno más fuerte que el anterior. Tienes {BASE_LIVES + hearts} vidas.</p>
         <button className="btn primary big" onClick={() => startRun(base)}>Empezar</button>
-        <details className="options">
-          <summary>Inicio: {base} ELO{base === rec ? ' · Recomendado' : ''}</summary>
-          <input type="range" aria-label="ELO inicial" min={MIN_ELO} max={2500} step={50} value={base} onChange={(e) => setBase(Number(e.target.value))} />
-        </details>
+        <Fold title="Nivel inicial" now={`${base} ELO`}>
+          <LevelPresets mode="run" rating={rating} value={base} onChange={setBase} />
+          <LevelSlider mode="run" value={base} onChange={setBase} />
+        </Fold>
       </>
     )
   }
   if (run.stage === 'won' || run.stage === 'lost') {
     return (
       <>
-        <h1 className="huge">{run.stage === 'won' ? 'Coronado' : 'Fin de la escalada'}</h1>
-        <p>{run.stage === 'won' ? '8 de 8.' : `Peldaño ${run.path.length} de 8.`}</p>
+        <h1 className="huge">{run.stage === 'won' ? 'Has llegado a la cima' : 'Fin de la escalada'}</h1>
+        <p>{run.stage === 'won' ? 'Ocho rivales vencidos.' : `Peldaño ${run.path.length} de 8.`} Has ganado:</p>
         <Points value={run.earned} big />
         <button className="btn primary big" onClick={() => startRun(base)}>Nueva escalada</button>
       </>
@@ -195,6 +169,7 @@ function Climb({ clock, setClock }: { clock: number; setClock: (i: number) => vo
     return (
       <>
         <h1>Elige una reliquia</h1>
+        <p>Te ayudará hasta el final de la escalada.</p>
         <div className="choices">
           {run.offers.map((id) => {
             const r = relicById(id)
@@ -213,59 +188,76 @@ function Climb({ clock, setClock }: { clock: number; setClock: (i: number) => vo
   const playing = run.stage === 'playing'
   const column = playing ? run.column : Math.min(selected, run.options.length - 1)
   const rival = run.options[column]
+  const choosing = !playing && run.options.length > 1
   const mod = rival.mods[0]
   return (
     <>
       <div className="title-row">
-        <h1>{playing ? `Contra ${rival.name}` : run.options.length > 1 ? 'Elige rival' : 'Te espera un jefe'}</h1>
-        <div className="lives" role="img" aria-label={`${run.lives} vidas`}>
-          {Array.from({ length: run.lives }, (_, i) => <Icon key={i} name="heart" />)}
-        </div>
+        <h1>{choosing ? 'Elige rival' : rival.name}</h1>
+        <Lives count={run.lives} />
       </div>
-      {!playing && (
-        <div className="rivals">
-          {run.options.map((o, i) => (
-            <button key={i} className="rival" aria-pressed={i === column} onClick={() => setSelected(i)}>
-              <Piece type={o.piece} size={64} />
-              <strong>{o.name}</strong>
-              <span>{o.elo}</span>
-            </button>
-          ))}
+      {choosing ? (
+        <div className="choices" role="group" aria-label="Rivales">
+          {run.options.map((o, i) => {
+            const m = o.mods[0] && MODS[o.mods[0]]
+            return (
+              <button key={i} className="choice with-icon" aria-pressed={i === column} onClick={() => setSelected(i)}>
+                <Piece type={o.piece} size={52} />
+                <span>{o.name}<small>{o.elo} ELO</small><small>{m ? <><b>{m.name}.</b> {m.text}</> : 'Sin condiciones.'}</small></span>
+                {m && <span className="choice-note" title="Multiplicador de fichas">{factor(m.points)}</span>}
+              </button>
+            )
+          })}
         </div>
-      )}
-      <p className="condition">
-        {mod ? <><strong>{MODS[mod].name} ×{MODS[mod].points.toLocaleString('es-ES')}.</strong> {MODS[mod].text}</> : 'Sin modificadores.'}
-      </p>
-      {rival.bossRule && (
-        <p className="curse-strip"><strong>Regla de jefe — {BOSS_RULES[rival.bossRule].name}:</strong> {BOSS_RULES[rival.bossRule].text}</p>
-      )}
-      {!playing && (
-        <TimePicker
-          value={clock}
-          onChange={setClock}
-          forcedNote={rival.mods.includes('blitz') ? 'Contrarreloj (5 min)' : undefined}
-        />
+      ) : (
+        <>
+          <p>{mod === 'boss' && 'Jefe, '}{rival.elo} ELO{mod && `, fichas ${factor(MODS[mod].points)}`}.</p>
+          {(rival.bossRule || (mod && mod !== 'boss')) && (
+            <ul className="rules">
+              {mod && mod !== 'boss' && <Rule icon="alert" name={MODS[mod].name}>{MODS[mod].text}</Rule>}
+              {rival.bossRule && <Rule icon="crown" name={BOSS_RULES[rival.bossRule].name}>{BOSS_RULES[rival.bossRule].text}</Rule>}
+            </ul>
+          )}
+        </>
       )}
       <button
         className="btn primary big"
-        onClick={() => (playing && inGame
-          ? go('partida')
-          : sitDown(rival, column, TIME_CONTROLS[clock].minutes, TIME_CONTROLS[clock].increment, TIME_CONTROLS[clock].id))}
+        onClick={() => (playing && inGame ? go('partida') : sitDown(rival, column, clock))}
       >
         {playing && inGame ? 'Continuar' : 'Jugar'}
       </button>
-      <Relics relics={run.relics} />
-      {leaving ? (
-        <p className="confirm">¿Empezar nueva escalada?
-          <button className="link" onClick={() => { if (inGame) useGame.getState().close(); abandonRun(); setLeaving(false) }}>Sí</button>
-          <button className="link" onClick={() => setLeaving(false)}>No</button>
-        </p>
-      ) : <button className="link" onClick={() => setLeaving(true)}>Nueva escalada</button>}
+      <Fold
+        title="Tu escalada"
+        now={[
+          !playing && (rival.mods.includes('blitz') ? '5 minutos' : TIME_CONTROLS[clock].label),
+          run.relics.length > 0 && `${run.relics.length} ${run.relics.length === 1 ? 'reliquia' : 'reliquias'}`,
+        ].filter(Boolean).join(', ')}
+      >
+        {!playing && !rival.mods.includes('blitz') && <ClockPicker clock={clock} setClock={setClock} />}
+        {run.relics.length > 0 && (
+          <ul className="rules">
+            {run.relics.map((id, i) => <Rule key={i} icon={relicById(id).icon} name={relicById(id).name}>{relicById(id).text}</Rule>)}
+          </ul>
+        )}
+        <ConfirmLink label="Empezar de nuevo" question="¿Dejar esta escalada?" onConfirm={() => { if (inGame) useGame.getState().close(); abandonRun() }} />
+      </Fold>
     </>
   )
 }
 
-function Roguelike({ clock, setClock }: { clock: number; setClock: (i: number) => void }) {
+function CampfireOffer({ sprite, name, text, cost, bought, disabled, onClick }: {
+  sprite: SpriteName; name: string; text: string; cost: number; bought: boolean; disabled: boolean; onClick: () => void
+}) {
+  return (
+    <button className="choice with-icon" disabled={disabled} onClick={onClick}>
+      <span className="token sprite-token"><ItemSprite sprite={sprite} size={30} /></span>
+      <span>{name}<small>{text}</small></span>
+      <span className="choice-note">{bought ? 'Comprado' : `${cost} oro`}</span>
+    </button>
+  )
+}
+
+function Roguelike({ clock, setClock }: ClockProps) {
   const {
     roguelikeRun, ratings, stats, startRoguelikeRun, enterRoguelikeRound, abandonRoguelikeRun,
     campfireHeal, campfireBuyReroll, campfireBuyItem, campfirePickBoss, leaveCampfire,
@@ -284,84 +276,42 @@ function Roguelike({ clock, setClock }: { clock: number; setClock: (i: number) =
       leaveCampfire: p.leaveCampfire,
     })),
   )
-  const tc = TIME_CONTROLS[clock]
-  const rating = ratings[tc.id]
+  const rating = ratings[TIME_CONTROLS[clock].id]
   const inGame = useGame((s) => s.config?.mode === 'roguelike' && s.status !== 'idle')
-  const rec = recommendedElo('roguelike', rating)
-  const [base, setBase] = useState(rec)
-  useEffect(() => {
-    setBase(rec)
-  }, [rec])
-  const [leaving, setLeaving] = useState(false)
-  const today = dailyDateKey()
-  const dailyDone = stats.dailyBest?.date === today ? stats.dailyBest.round : null
+  const [base, setBase] = useBaseElo('roguelike', rating)
 
-  if (!roguelikeRun) {
+  if (!roguelikeRun || roguelikeRun.stage === 'lost') {
+    const dailyDone = stats.dailyBest?.date === dailyDateKey() ? stats.dailyBest.round : null
     return (
       <>
-        <h1 className="huge">Roguelike</h1>
+        <h1 className="huge">{roguelikeRun ? `${roguelikeRun.roundsWon} ${roguelikeRun.roundsWon === 1 ? 'ronda superada' : 'rondas superadas'}` : 'Roguelike'}</h1>
         <p>
-          Rondas infinitas con objetos y maldiciones. <strong>Sin ELO ni fichas globales.</strong>
-          {stats.bestRogueRound > 0 && <> Récord: <strong>{stats.bestRogueRound}</strong>.</>}
+          {!roguelikeRun && 'Rondas sin fin, con objetos y maldiciones. No afecta a tu ELO ni a tus fichas. '}
+          {roguelikeRun?.isDaily && 'Reto diario. '}
+          {stats.bestRogueRound > 0 && <>Tu récord: {stats.bestRogueRound}.</>}
         </p>
-        <EloPresets mode="roguelike" rating={rating} value={base} onChange={setBase} />
-        <div className="row">
-          <button className="btn primary big" onClick={() => startRoguelikeRun(base)}>Empezar run</button>
-          <button className="btn big" onClick={() => startRoguelikeRun(base, { isDaily: true })}>
-            Reto diario{dailyDone !== null ? ` (${dailyDone})` : ''}
-          </button>
-        </div>
-        <details className="options">
-          <summary>Inicio: {base} ELO{base === rec ? ' · Recomendado' : ''}</summary>
-          <input type="range" aria-label="ELO inicial" min={MIN_ELO} max={2500} step={50} value={base} onChange={(e) => setBase(Number(e.target.value))} />
-        </details>
+        <button className="btn primary big" onClick={() => startRoguelikeRun(base)}>{roguelikeRun ? 'Otra vez' : 'Empezar'}</button>
+        <button className="btn" onClick={() => startRoguelikeRun(base, { isDaily: true })}>
+          Reto diario{dailyDone !== null ? ` (hoy: ${dailyDone})` : ''}
+        </button>
+        <Fold title="Nivel inicial" now={`${base} ELO`}>
+          <LevelPresets mode="roguelike" rating={rating} value={base} onChange={setBase} />
+          <LevelSlider mode="roguelike" value={base} onChange={setBase} />
+        </Fold>
       </>
     )
   }
 
-  if (roguelikeRun.stage === 'lost') {
-    return (
-      <>
-        <h1 className="huge">Fin de la run</h1>
-        <p>
-          {roguelikeRun.roundsWon} {roguelikeRun.roundsWon === 1 ? 'ronda' : 'rondas'}
-          {roguelikeRun.isDaily ? ' · Reto diario' : ''}.
-          {stats.bestRogueRound > 0 && ` Récord: ${stats.bestRogueRound}.`}
-        </p>
-        <div className="row">
-          <button className="btn primary big" onClick={() => startRoguelikeRun(base)}>Nueva run</button>
-          <button className="btn big" onClick={() => startRoguelikeRun(base, { isDaily: true })}>Reto diario</button>
-        </div>
-      </>
-    )
-  }
-
+  const { gold, lives } = roguelikeRun
   if (roguelikeRun.stage === 'shop' && roguelikeRun.shop) {
     const { shop } = roguelikeRun
     if (shop.bossOffers?.length) {
       return (
         <>
-          <h1>Botín de Jefe</h1>
-          <p className="condition">Elige 1 recompensa gratis (Q3–Q4).</p>
+          <h1>Botín del jefe</h1>
+          <p>Quédate con uno.</p>
           <div className="choices">
-            {shop.bossOffers.map((id) => {
-              const item = rogueItemById(id)
-              const q = QUALITY_INFO[item.quality]
-              return (
-                <button key={id} className="choice with-icon draft-card" onClick={() => campfirePickBoss(id)}>
-                  <span className="token sprite-token" style={{ borderColor: q.color }}>
-                    <ItemSprite sprite={item.sprite} size={34} />
-                  </span>
-                  <span className="draft-body">
-                    <span className="draft-meta">
-                      <span className="q-badge" style={{ background: q.color }}>{q.tag}</span>
-                    </span>
-                    <strong>{item.name}</strong>
-                    <small>{item.text}</small>
-                  </span>
-                </button>
-              )
-            })}
+            {shop.bossOffers.map((id) => <ItemChoice key={id} id={id} onClick={() => campfirePickBoss(id)} />)}
           </div>
         </>
       )
@@ -370,49 +320,17 @@ function Roguelike({ clock, setClock }: { clock: number; setClock: (i: number) =
       <>
         <div className="title-row">
           <h1>Hoguera</h1>
-          <span className="gold-tag">Oro: <strong>{roguelikeRun.gold}</strong></span>
+          <strong className="gold">{gold} oro</strong>
         </div>
         <div className="choices">
-          <button
-            className="choice with-icon"
-            disabled={!!shop.healed || roguelikeRun.gold < shop.healCost || roguelikeRun.lives >= 4}
-            onClick={campfireHeal}
-          >
-            <span className="token sprite-token"><ItemSprite sprite="heart" size={30} /></span>
-            <span>+1 vida<small>{shop.healed ? 'Comprado' : `${shop.healCost} oro`}</small></span>
-          </button>
-          <button
-            className="choice with-icon"
-            disabled={!!shop.rerollBought || roguelikeRun.gold < shop.rerollCost}
-            onClick={campfireBuyReroll}
-          >
-            <span className="token sprite-token"><ItemSprite sprite="die" size={30} /></span>
-            <span>+1 Reroll<small>{shop.rerollBought ? 'Comprado' : `${shop.rerollCost} oro`}</small></span>
-          </button>
-          {shop.items.map((entry) => {
-            const item = rogueItemById(entry.id)
-            const q = QUALITY_INFO[item.quality]
-            return (
-              <button
-                key={entry.id}
-                className="choice with-icon draft-card"
-                disabled={!!entry.bought || roguelikeRun.gold < entry.cost}
-                onClick={() => campfireBuyItem(entry.id)}
-              >
-                <span className="token sprite-token" style={{ borderColor: q.color }}>
-                  <ItemSprite sprite={item.sprite} size={32} />
-                </span>
-                <span className="draft-body">
-                  <span className="draft-meta">
-                    <span className="q-badge" style={{ background: q.color }}>{q.tag}</span>
-                    <span className="scope-tag">{entry.bought ? 'Comprado' : `${entry.cost} oro`}</span>
-                  </span>
-                  <strong>{item.name}</strong>
-                  <small>{item.text}</small>
-                </span>
-              </button>
-            )
-          })}
+          <CampfireOffer sprite="heart" name="Una vida más" text={`Tienes ${lives}, máximo 4`} cost={shop.healCost} bought={!!shop.healed}
+            disabled={!!shop.healed || gold < shop.healCost || lives >= 4} onClick={campfireHeal} />
+          <CampfireOffer sprite="die" name="Cambio de objetos" text="Repite una elección de objetos" cost={shop.rerollCost} bought={!!shop.rerollBought}
+            disabled={!!shop.rerollBought || gold < shop.rerollCost} onClick={campfireBuyReroll} />
+          {shop.items.map((entry) => (
+            <ItemChoice key={entry.id} id={entry.id} note={entry.bought ? 'Comprado' : `${entry.cost} oro`}
+              disabled={!!entry.bought || gold < entry.cost} onClick={() => campfireBuyItem(entry.id)} />
+          ))}
         </div>
         <button className="btn primary big" onClick={leaveCampfire}>Siguiente ronda</button>
       </>
@@ -420,10 +338,10 @@ function Roguelike({ clock, setClock }: { clock: number; setClock: (i: number) =
   }
 
   const playing = roguelikeRun.stage === 'playing'
-  const { rival } = roguelikeRun
+  const { rival, runItems, rerolls } = roguelikeRun
   const curse = roguelikeRun.curse ? CURSES[roguelikeRun.curse] : null
-  const pers = rival.personality ? PERSONALITIES[rival.personality] : null
-  const synergies = activeSynergies(roguelikeRun.runItems)
+  const synergies = activeSynergies(runItems)
+  const forcedClock = roguelikeRun.curse === 'blitz3'
 
   const playRound = () => {
     if (playing && inGame) return go('partida')
@@ -447,62 +365,42 @@ function Roguelike({ clock, setClock }: { clock: number; setClock: (i: number) =
   return (
     <>
       <div className="title-row">
-        <h1>{roguelikeRun.isBoss ? `Jefe · R${roguelikeRun.round}` : `Ronda ${roguelikeRun.round}`}{roguelikeRun.isDaily ? ' · Diario' : ''}</h1>
-        <div className="lives" role="img" aria-label={`${roguelikeRun.lives} vidas`}>
-          {Array.from({ length: roguelikeRun.lives }, (_, i) => <Icon key={i} name="heart" />)}
-        </div>
+        <h1>{rival.name}</h1>
+        <Lives count={lives} />
       </div>
-      <div className="rivals">
-        <div className="rival" aria-pressed="true">
-          <Piece type={rival.piece} size={64} />
-          <strong>{rival.name}</strong>
-          <span>{rival.elo} ELO{pers ? ` · ${pers.name}` : ''}</span>
-        </div>
-      </div>
-      {rival.bossRule && (
-        <p className="curse-strip"><strong>Regla de jefe — {BOSS_RULES[rival.bossRule].name}:</strong> {BOSS_RULES[rival.bossRule].text}</p>
-      )}
-      {curse && <p className="curse-strip"><strong>Maldición — {curse.name}:</strong> {curse.text}</p>}
-      <p className="condition">
-        Sin ELO · {roguelikeRun.gold} oro{roguelikeRun.rerolls > 0 ? ` · ${roguelikeRun.rerolls} reroll` : ''}
-        {roguelikeRun.runItems.includes('d6') ? ' · D6' : ''}
+      <p>
+        Ronda {roguelikeRun.round}{roguelikeRun.isDaily && ' del reto diario'}{roguelikeRun.isBoss && ', jefe'}. {rival.elo} ELO
+        {rival.personality && `, estilo ${PERSONALITIES[rival.personality].name.toLowerCase()}`}.
       </p>
-      {synergies.length > 0 && (
-        <p className="synergy-strip">
-          Sinergias: {synergies.map((k) => `${SYNERGIES[k].name} (${SYNERGIES[k].text})`).join(' · ')}
-        </p>
+      {(rival.bossRule || curse) && (
+        <ul className="rules">
+          {rival.bossRule && <Rule icon="crown" name={BOSS_RULES[rival.bossRule].name}>{BOSS_RULES[rival.bossRule].text}</Rule>}
+          {curse && <Rule icon="alert" name={curse.name}>{curse.text}</Rule>}
+        </ul>
       )}
-      {!playing && <TimePicker value={clock} onChange={setClock} forcedNote={roguelikeRun.curse === 'blitz3' ? 'Maldición: 3 min' : undefined} />}
-      <button className="btn primary big" onClick={playRound}>
-        {playing && inGame ? 'Continuar' : `Jugar ronda ${roguelikeRun.round}`}
-      </button>
-      <RunItems items={roguelikeRun.runItems} />
-      {leaving ? (
-        <p className="confirm">¿Empezar nueva run?
-          <button className="link" onClick={() => { if (inGame) useGame.getState().close(); abandonRoguelikeRun(); setLeaving(false) }}>Sí</button>
-          <button className="link" onClick={() => setLeaving(false)}>No</button>
-        </p>
-      ) : <button className="link" onClick={() => setLeaving(true)}>Nueva run</button>}
+      <button className="btn primary big" onClick={playRound}>{playing && inGame ? 'Continuar' : 'Jugar'}</button>
+      <Fold
+        title="Tu partida"
+        now={[`${gold} oro`, runItems.length > 0 && `${runItems.length} ${runItems.length === 1 ? 'objeto' : 'objetos'}`].filter(Boolean).join(', ')}
+      >
+        {!playing && !forcedClock && <ClockPicker clock={clock} setClock={setClock} />}
+        {rerolls > 0 && <p>{rerolls} {rerolls === 1 ? 'cambio' : 'cambios'} de objetos por usar.</p>}
+        {runItems.length > 0 && <ItemList items={runItems} />}
+        {synergies.length > 0 && (
+          <ul className="rules">
+            {synergies.map((k) => <Rule key={k} icon="star" name={SYNERGIES[k].name}>{SYNERGIES[k].text}</Rule>)}
+          </ul>
+        )}
+        <ConfirmLink label="Empezar de nuevo" question="¿Dejar esta partida?" onConfirm={() => { if (inGame) useGame.getState().close(); abandonRoguelikeRun() }} />
+      </Fold>
     </>
   )
 }
 
-function Free({
-  rating,
-  timeLabel,
-  elo,
-  setElo,
-  clock,
-  setClock,
-}: {
-  rating: number
-  timeLabel: string
-  elo: number
-  setElo: (n: number) => void
-  clock: number
-  setClock: (i: number) => void
-}) {
-  const [color, setColor] = useState<'w' | 'b' | 'random'>('random')
+const COLORS = [['w', 'Blancas'], ['random', 'Al azar'], ['b', 'Negras']] as const
+
+function Free({ rating, elo, setElo, clock, setClock }: ClockProps & { rating: number; elo: number; setElo: (n: number) => void }) {
+  const [color, setColor] = useState<(typeof COLORS)[number][0]>('random')
   const [pure, setPure] = useState(false)
   const [localPvp, setLocalPvp] = useState(false)
   const tier = rivalTierForElo(elo)
@@ -526,39 +424,33 @@ function Free({
   }
   return (
     <>
-      <h1 className="huge">{localPvp ? '2 jugadores' : rivalName}</h1>
-      <div className="segmented" role="group" aria-label="Tipo de rival">
-        <button aria-pressed={!localPvp} onClick={() => setLocalPvp(false)}>Contra bot</button>
-        <button aria-pressed={localPvp} onClick={() => setLocalPvp(true)}>2 jugadores local</button>
-      </div>
-      {!localPvp && (
-        <>
-          <label className="elo">
-            <strong>{elo}</strong>
-            <input type="range" aria-label="ELO del rival" min={MIN_ELO} max={MAX_ELO} step={10} value={elo} onChange={(e) => setElo(Number(e.target.value))} />
-          </label>
-          <EloPresets mode="free" rating={rating} timeLabel={timeLabel} value={elo} onChange={setElo} />
-        </>
-      )}
-      <TimePicker value={clock} onChange={setClock} />
+      <h1 className="huge">{localPvp ? 'Dos jugadores' : rivalName}</h1>
+      <p>{localPvp ? 'Por turnos, en este mismo dispositivo.' : `Rival de ${elo} ELO.`}</p>
+      {!localPvp && <LevelPresets mode="free" rating={rating} value={elo} onChange={setElo} />}
       <button className="btn primary big" onClick={start}>Jugar</button>
-      {!localPvp && (
-        <details className="options">
-          <summary>Opciones</summary>
-          <div className="segmented" role="group" aria-label="Tus piezas">
-            {([['w', 'Blancas'], ['random', 'Al azar'], ['b', 'Negras']] as const).map(([id, label]) => (
-              <button key={id} aria-pressed={color === id} onClick={() => setColor(id)}>{label}</button>
-            ))}
-          </div>
-          <label className="check"><input type="checkbox" checked={pure} onChange={(e) => setPure(e.target.checked)} />Sin ayudas (+30 % fichas)</label>
-        </details>
-      )}
+      <Fold title="Opciones" now={TIME_CONTROLS[clock].label}>
+        <ClockPicker clock={clock} setClock={setClock} />
+        {!localPvp && (
+          <>
+            <LevelSlider mode="free" value={elo} onChange={setElo} />
+            <label className="field">
+              <span>Tus piezas</span>
+              <select value={color} onChange={(e) => setColor(e.target.value as typeof color)}>
+                {COLORS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+              </select>
+            </label>
+            <label className="check"><input type="checkbox" checked={pure} onChange={(e) => setPure(e.target.checked)} />Sin ayudas (+30 % fichas)</label>
+          </>
+        )}
+        <label className="check"><input type="checkbox" checked={localPvp} onChange={(e) => setLocalPvp(e.target.checked)} />Dos jugadores en este dispositivo</label>
+      </Fold>
     </>
   )
 }
 
-type HomeMode = 'run' | 'roguelike' | 'free'
-const isHomeMode = (v?: string): v is HomeMode => v === 'run' || v === 'roguelike' || v === 'free'
+const MODES = [['run', 'Escalada'], ['roguelike', 'Roguelike'], ['free', 'Partida normal']] as const
+type HomeMode = (typeof MODES)[number][0]
+const isHomeMode = (v?: string): v is HomeMode => MODES.some(([id]) => id === v)
 
 export function HomeScreen({ tab }: { tab?: string }) {
   const { run, roguelikeRun, ratings } = useProfile(
@@ -570,9 +462,8 @@ export function HomeScreen({ tab }: { tab?: string }) {
     if (isHomeMode(tab)) setMode(tab)
   }, [tab])
   const [clock, setClock] = useState(2) // Rápida 10 por defecto
-  const tc = TIME_CONTROLS[clock]
-  const tcRating = ratings[tc.id]
-  const recFree = recommendedElo('free', tcRating)
+  const rating = ratings[TIME_CONTROLS[clock].id]
+  const recFree = recommendedElo('free', rating)
   const [elo, setElo] = useState(recFree)
   useEffect(() => {
     setElo(recFree)
@@ -583,12 +474,8 @@ export function HomeScreen({ tab }: { tab?: string }) {
 
   return (
     <div className="home">
+      <Tabs label="Modo de juego" tabs={MODES} value={mode} onChange={setMode} />
       <section className="home-text">
-        <div className="modes" role="group" aria-label="Modo de juego">
-          <button aria-pressed={mode === 'run'} onClick={() => setMode('run')}>Escalada</button>
-          <button aria-pressed={mode === 'roguelike'} onClick={() => setMode('roguelike')}>Roguelike</button>
-          <button aria-pressed={mode === 'free'} onClick={() => setMode('free')}>Partida normal</button>
-        </div>
         {busy ? (
           <>
             <h1 className="huge">Tienes una partida a medias</h1>
@@ -600,15 +487,13 @@ export function HomeScreen({ tab }: { tab?: string }) {
         ) : mode === 'roguelike' ? (
           <Roguelike clock={clock} setClock={setClock} />
         ) : (
-          <Free rating={tcRating} timeLabel={tc.label} elo={elo} setElo={setElo} clock={clock} setClock={setClock} />
+          <Free rating={rating} elo={elo} setElo={setElo} clock={clock} setClock={setClock} />
         )}
       </section>
       {mode === 'run' ? (
         <Stairs position={run?.path.length ?? 0} rival={active ? run!.options[0].piece : undefined} fallen={run?.stage === 'lost'} />
-      ) : mode === 'roguelike' ? (
-        <Pedestal type={roguelikeRun?.rival.piece ?? 'q'} />
       ) : (
-        <Pedestal type={rivalTierForElo(elo).piece} />
+        <Pedestal type={mode === 'roguelike' ? (roguelikeRun?.rival.piece ?? 'q') : rivalTierForElo(elo).piece} />
       )}
     </div>
   )

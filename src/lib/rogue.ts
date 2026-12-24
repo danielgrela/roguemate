@@ -32,6 +32,9 @@ export function timeControlById(id: TimeControlId) {
   return TIME_CONTROLS.find((tc) => tc.id === id) ?? TIME_CONTROLS[2]
 }
 
+/** «en Rápida 10» o «sin reloj», para encajar el ritmo en una frase. */
+export const atPace = (id: TimeControlId) => (id === 'none' ? 'sin reloj' : `en ${timeControlById(id).label}`)
+
 export function timeControlForClock(minutes: number, increment: number): TimeControlId {
   const match = TIME_CONTROLS.find((tc) => tc.minutes === minutes && tc.increment === increment)
   if (match) return match.id

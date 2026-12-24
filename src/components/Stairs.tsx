@@ -17,7 +17,7 @@ function Standee({ type, color, size }: { type: PieceSymbol; color: 'w' | 'b'; s
   return (
     <>
       <ellipse cx="0" cy="2" rx={size * 0.34} ry={size * 0.15} fill="#26304d" opacity="0.28" />
-      <g transform={`translate(${-size / 2} ${-size * 0.88})`}>
+      <g className={color === 'b' ? 'dark-piece' : undefined} transform={`translate(${-size / 2} ${-size * 0.88})`}>
         <svg width={size} height={size} viewBox="0 0 100 100" dangerouslySetInnerHTML={{ __html: svg }} />
       </g>
     </>
@@ -88,13 +88,13 @@ export const Pedestal = memo(function Pedestal({ type }: { type: PieceSymbol }) 
       <defs>
         <linearGradient id="niebla-pedestal" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="var(--sky)" stopOpacity="0" />
-          <stop offset="1" stopColor="var(--sky)" />
+          <stop offset="0.88" stopColor="var(--sky)" />
         </linearGradient>
       </defs>
       <path d="M-60 0L0 31V110H-60Z" className="face-left" />
       <path d="M60 0L0 31V110H60Z" className="face-right" />
       <path d="M0 -31L60 0L0 31L-60 0Z" className="top dark" />
-      <rect x="-80" y="25" width="160" height="82" fill="url(#niebla-pedestal)" />
+      <rect x="-80" y="25" width="160" height="90" fill="url(#niebla-pedestal)" />
       <g key={type} className="arrive"><Standee type={type} color="b" size={98} /></g>
     </svg>
   )

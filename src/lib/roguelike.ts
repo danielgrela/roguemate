@@ -18,11 +18,11 @@ export { ROGUE_ITEMS }
 export type { MissionCheck, RogueEffect, RogueItem, RogueItemId, RogueMission, RogueQuality, RogueScope, RogueTag }
 
 export const QUALITY_INFO: Record<RogueQuality, { tag: string; weight: number; color: string }> = {
-  0: { tag: 'Q0', weight: 45, color: '#6b7796' },
-  1: { tag: 'Q1', weight: 30, color: '#37706f' },
-  2: { tag: 'Q2', weight: 16, color: '#3b78b8' },
-  3: { tag: 'Q3', weight: 7, color: '#8a52b5' },
-  4: { tag: 'Q4', weight: 2, color: '#d94a35' },
+  0: { tag: 'Común', weight: 45, color: '#6b7796' },
+  1: { tag: 'Buena', weight: 30, color: '#37706f' },
+  2: { tag: 'Rara', weight: 16, color: '#3b78b8' },
+  3: { tag: 'Épica', weight: 7, color: '#8a52b5' },
+  4: { tag: 'Legendaria', weight: 2, color: '#d94a35' },
 }
 
 export const QUALITY_WEIGHTS: Record<RogueQuality, number> = {
@@ -39,7 +39,6 @@ const ITEM_MAP = new Map<RogueItemId, RogueItem>(ROGUE_ITEMS.map((item) => [item
 
 export const DEFAULT_UNLOCKED_ROGUE_ITEMS: RogueItemId[] = ROGUE_ITEMS.filter((i) => i.unlockedByDefault).map((i) => i.id)
 export const rogueItemById = (id: RogueItemId): RogueItem => ITEM_MAP.get(id) ?? ROGUE_ITEMS[0]
-export const formatItemId = (numId: number): string => `#${String(numId).padStart(3, '0')}`
 
 export function sanitizeUnlockedRogueItems(ids: readonly RogueItemId[] | undefined): RogueItemId[] {
   const out = new Set<RogueItemId>(DEFAULT_UNLOCKED_ROGUE_ITEMS)
@@ -337,7 +336,7 @@ export const SYNERGIES: Record<SynergyId, { name: string; text: string; min: num
   vision: { name: 'Ojo de Halcón', text: 'Rayos X activo.', min: 2 },
   tiempo: { name: 'Señor del Tiempo', text: '+1 Doble turno al empezar.', min: 2 },
   control: { name: 'Mente Maestra', text: '+1 Rebobinar al empezar.', min: 2 },
-  fortuna: { name: 'Racha de Oro', text: '+50 % oro de run.', min: 2 },
+  fortuna: { name: 'Racha de Oro', text: '+50 % de oro.', min: 2 },
   caos: { name: 'Caos Total', text: 'Rival falla su 1.ª jugada.', min: 2 },
 }
 
@@ -362,7 +361,7 @@ export const CURSES: Record<CurseId, { name: string; text: string }> = {
   no_castle: { name: 'Sin enroque', text: 'Nadie puede enrocar.' },
   blitz3: { name: 'Prisa', text: 'Contrarreloj de 3 min.' },
   blind_eval: { name: 'A ciegas', text: 'Sin Rayos X ni Balanza.' },
-  headless: { name: 'Sin caballo', text: 'Empiezas sin caballo · +50 % oro.' },
+  headless: { name: 'Sin caballo', text: 'Empiezas sin un caballo, con +50 % de oro.' },
 }
 
 const CURSE_IDS = Object.keys(CURSES) as CurseId[]

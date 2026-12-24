@@ -1,9 +1,9 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { ItemSprite } from './components/ItemSprite.tsx'
+import { ItemToken } from './components/RogueItem.tsx'
 import { Piece, Points } from './components/ui.tsx'
 import { LAST_RANK, THEMES } from './lib/rogue.ts'
-import { QUALITY_INFO, rogueItemById } from './lib/roguelike.ts'
+import { rogueItemById } from './lib/roguelike.ts'
 import { useRoute, type Route } from './lib/router.ts'
 import { HomeScreen, Onboarding } from './screens/Home.tsx'
 import { useGame } from './store/game.ts'
@@ -26,6 +26,9 @@ const NAV = [
 // El cielo cambia con cada peldaño: del amanecer en el rellano al anochecer en la cima.
 const SKIES = ['#ffd5c9', '#ffdfb0', '#f5eab0', '#d6eec9', '#c2ebdf', '#bfe3f5', '#c5d6f9', '#d2cbf9', '#e9c8ef']
 const CALM = '#e2eeeb'
+// Los mismos peldaños de noche: tono parecido y oscuridad suficiente para el texto claro.
+const NIGHT_SKIES = ['#2d2136', '#2e2532', '#292837', '#1f2b36', '#1a2c39', '#18293f', '#1b2545', '#241f47', '#2f1f46']
+const NIGHT_CALM = '#181f33'
 
 function UnlockToast() {
   const { current, count, dismiss } = useUnlocks(
@@ -38,20 +41,12 @@ function UnlockToast() {
   }, [current, dismiss])
 
   if (!current) return null
-  const item = rogueItemById(current)
-  const q = QUALITY_INFO[item.quality]
   return (
-    <div className="unlock-toast" role="status" aria-live="polite" onClick={dismiss}>
-      <span className="token sprite-token" style={{ borderColor: q.color }}>
-        <ItemSprite sprite={item.sprite} size={32} />
-      </span>
-      <div className="unlock-toast-body">
-        <span className="draft-meta">
-          <span className="q-badge" style={{ background: q.color }}>{q.tag}</span>
-          <span className="unlock-label">Desbloqueado{count > 1 ? ` +${count - 1}` : ''}</span>
-        </span>
-        <strong>{item.name}</strong>
-      </div>
+    <div role="status">
+      <button className="unlock-toast" onClick={dismiss}>
+        <ItemToken id={current} size={26} />
+        <span><small>Objeto nuevo{count > 1 ? ` y ${count - 1} más` : ''}</small>{rogueItemById(current).name}</span>
+      </button>
     </div>
   )
 }
@@ -63,7 +58,7 @@ function renderScreen(route: Route, param?: string) {
     case 'perfil': return <ProfileScreen />
     case 'partida': return <GameScreen />
     case 'analisis': return <ReviewScreen id={param} />
-    case 'repaso': return <TrainScreen />
+    case 'repaso': return <TrainScreen rush={param === 'racha'} />
     default: return <HomeScreen tab={param} />
   }
 }
@@ -89,7 +84,9 @@ export function App() {
 
   const climbing = route === 'jugar' || (route === 'partida' && (mode === 'run' || mode === 'roguelike'))
   const skyIndex = route === 'partida' && mode === 'roguelike' ? rogueRound % SKIES.length : Math.min(LAST_RANK, runLength)
-  const sky = climbing ? SKIES[skyIndex] : CALM
+  const sky = darkMode
+    ? (climbing ? NIGHT_SKIES[skyIndex] : NIGHT_CALM)
+    : (climbing ? SKIES[skyIndex] : CALM)
 
   useEffect(() => {
     useGame.getState().resume()
@@ -100,7 +97,7 @@ export function App() {
     root.dataset.theme = darkMode ? 'dark' : 'light'
     root.style.setProperty('--board-light', t.light)
     root.style.setProperty('--board-dark', t.dark)
-    root.style.setProperty('--sky', darkMode ? '#181f33' : sky)
+    root.style.setProperty('--sky', sky)
   }, [theme, sky, darkMode])
   useEffect(() => {
     scrollTo(0, 0)
@@ -131,7 +128,7 @@ export function App() {
 
   return (
     <div className="shell">
-      <header>
+      <header className={route === 'mejoras' ? 'wallet' : undefined}>
         <nav aria-label="Secciones">
           {NAV.map((n) => (
             <a key={n.route} href={`#/${n.route}`} aria-current={route === n.route ? 'page' : undefined}>

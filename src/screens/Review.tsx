@@ -5,7 +5,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { Board } from '../components/Board.tsx'
 import { Icon } from '../components/Icon.tsx'
 import { MoveList } from '../components/MoveList.tsx'
-import { ClassBadge, EvalBar } from '../components/ui.tsx'
+import { ClassBadge, EvalBar, Fold } from '../components/ui.tsx'
 import { figurine, formatScore, isFenMove, isSpecialMove, PASS_MOVE, sanLine, sanOf, toPgn, toWhite, uciParts } from '../lib/chess.ts'
 import { BAD_CLASSES, CLASS_INFO, CLASS_ORDER, gameAccuracy, winPercent } from '../lib/classify.ts'
 import { analyst } from '../lib/engine.ts'
@@ -179,7 +179,7 @@ function ReviewGame({ game }: { game: SavedGame }) {
       <section className="review-board">
         <header className="game-top">
           <button className="round" aria-label="Volver al perfil" onClick={() => go('perfil')}><Icon name="left" /></button>
-          <p className="rival-name"><strong>{game.white}</strong> contra <strong>{game.black}</strong></p>
+          <p className="rival-name"><span><strong>{game.white}</strong> contra <strong>{game.black}</strong></span></p>
         </header>
         <EvalBar white={white} label={formatScore(score)} flipped={flipped} />
         <Board fen={fen} orientation={flipped ? 'b' : 'w'} lastMove={boardLastMove}
@@ -198,7 +198,7 @@ function ReviewGame({ game }: { game: SavedGame }) {
           ) : isPass ? (
             <p><strong>Salto de turno.</strong> El rival perdió su jugada.</p>
           ) : isFen ? (
-            <p><strong>Efecto Roguelike.</strong> Se aplicó un poder sobre el tablero.</p>
+            <p><strong>Objeto usado.</strong> Cambió las piezas del tablero.</p>
           ) : move ? (
             <p>
               <ClassBadge cls={move.cls} /> <strong>{figurine(sans[index])}</strong> {CLASS_INFO[move.cls].phrase}.
@@ -220,8 +220,7 @@ function ReviewGame({ game }: { game: SavedGame }) {
         )}
         {review && <Accuracy game={game} review={review} fens={fens} />}
 
-        <details className="fold">
-          <summary>Detalles</summary>
+        <Fold title="Detalles">
           {game.opening && <p>{game.opening}</p>}
           {game.moves.length > 0 && <MoveList sans={sans} blackStarts={blackStarts} classes={reviewClasses} current={index} onSelect={select} />}
           {ready && (
@@ -238,7 +237,7 @@ function ReviewGame({ game }: { game: SavedGame }) {
             {game.moves.length > 0 && <button className="btn" onClick={() => void copyPgn()}>{copied ? 'Copiado' : 'Copiar PGN'}</button>}
           </div>
           <button className="link" onClick={() => { go('perfil'); deleteGame(game.id) }}>Borrar partida</button>
-        </details>
+        </Fold>
       </aside>
     </div>
   )

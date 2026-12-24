@@ -10,7 +10,7 @@ import { analyst, LIVE_SEARCH } from '../lib/engine.ts'
 import { go } from '../lib/router.ts'
 import { play } from '../lib/sound.ts'
 import { BUILTIN_TACTICS } from '../lib/tactics.ts'
-import { isPuzzleDue, SRS_INTERVAL_DAYS, useProfile, type Puzzle } from '../store/profile.ts'
+import { isPuzzleDue, useProfile, type Puzzle } from '../store/profile.ts'
 
 const SOLVE_POINTS = 5
 const RUSH_SECONDS = 180
@@ -18,12 +18,11 @@ const RUSH_LIVES = 3
 
 type Phase = { name: 'try' | 'checking' | 'wrong' | 'right' | 'shown'; move?: string; error?: string }
 
-function Exercise({ puzzle, streak, onResult }: { puzzle: Puzzle; streak: number; onResult: (clean: boolean) => void }) {
+function Exercise({ puzzle, position, streak, onResult }: { puzzle: Puzzle; position: string; streak: number; onResult: (clean: boolean) => void }) {
   const solvePuzzle = useProfile((p) => p.solvePuzzle)
   const [phase, setPhase] = useState<Phase>({ name: 'try' })
   const [failed, setFailed] = useState(false)
   const color = puzzle.fen.split(' ')[1] as 'w' | 'b'
-  const level = puzzle.level ?? 0
 
   const attempt = async (uci: string) => {
     setPhase({ name: 'checking', move: uci })
@@ -53,10 +52,10 @@ function Exercise({ puzzle, streak, onResult }: { puzzle: Puzzle; streak: number
   return (
     <div className="game">
       <header className="game-top">
-        <button className="round" aria-label="Volver al perfil" onClick={() => go('perfil')}><Icon name="left" /></button>
-        <p className="rival-name">
+        <button className="round" aria-label="Volver al perfil" onClick={onExit}><Icon name="left" /></button>
+        <p className="rival-name stacked">
           <strong>{color === 'w' ? 'Juegan blancas' : 'Juegan negras'}</strong>
-          <span>SRS {Math.min(level + 1, SRS_INTERVAL_DAYS.length)}/{SRS_INTERVAL_DAYS.length}{streak > 0 ? ` · Racha ${streak}` : ''}</span>
+          <span className="under">{position}</span>
         </p>
       </header>
       <Board
@@ -73,7 +72,7 @@ function Exercise({ puzzle, streak, onResult }: { puzzle: Puzzle; streak: number
             {phase.name === 'try' && !phase.error && <>Aquí fallaste con <strong>{figurine(sanOf(puzzle.fen, puzzle.played))}</strong>. Busca algo mejor.</>}
             {phase.name === 'checking' && 'Comprobando…'}
             {phase.name === 'wrong' && <><strong>{figurine(sanOf(puzzle.fen, phase.move!))}</strong> tampoco.</>}
-            {phase.name === 'right' && <>Bien visto. {!failed && <Points value={SOLVE_POINTS} />}</>}
+            {phase.name === 'right' && <>Bien visto{streak > 0 && !failed && `, ${streak + 1} seguidas`}. {!failed && <Points value={SOLVE_POINTS} />}</>}
             {phase.name === 'shown' && <>Era <strong>{figurine(sanOf(puzzle.fen, puzzle.best))}</strong>.</>}
           </p>
           {phase.name === 'wrong' && <button className="btn primary" onClick={() => setPhase({ name: 'try' })}>Otra vez</button>}
@@ -102,7 +101,9 @@ function buildRushDeck(puzzles: Puzzle[]): RushItem[] {
   return combined
 }
 
-function PuzzleRush({ onExit }: { onExit: () => void }) {
+const onExit = () => go('perfil')
+
+function PuzzleRush() {
   const { puzzles, bestRush, recordRushScore } = useProfile(
     useShallow((p) => ({ puzzles: p.puzzles, bestRush: p.stats.bestRush ?? 0, recordRushScore: p.recordRushScore })),
   )
@@ -173,12 +174,10 @@ function PuzzleRush({ onExit }: { onExit: () => void }) {
   if (over) {
     return (
       <div className="empty">
-        <h1 className="huge">Racha: {score}</h1>
-        <p>Mejor marca: <strong>{Math.max(bestRush, score)}</strong> tácticas.</p>
-        <div className="row">
-          <button className="btn primary big" onClick={restart}>Otra racha</button>
-          <button className="btn big" onClick={onExit}>Volver</button>
-        </div>
+        <h1 className="huge">{score} {score === 1 ? 'acierto' : 'aciertos'}</h1>
+        <p>Tu récord: {Math.max(bestRush, score)}.</p>
+        <button className="btn primary big" onClick={restart}>Otra vez</button>
+        <button className="btn" onClick={onExit}>Volver al perfil</button>
       </div>
     )
   }
@@ -192,13 +191,12 @@ function PuzzleRush({ onExit }: { onExit: () => void }) {
     <div className="game">
       <header className="game-top">
         <button className="round" aria-label="Salir de la racha" onClick={onExit}><Icon name="left" /></button>
-        <p className="rival-name">
-          <strong>{item.theme}</strong>
-          <span>Puntos: {score}</span>
+        <p className="rival-name stacked">
+          <strong>{score} {score === 1 ? 'acierto' : 'aciertos'}</strong>
+          <span className="under lives" role="img" aria-label={`${lives} vidas`}>
+            {Array.from({ length: lives }, (_, i) => <Icon key={i} name="heart" size={18} />)}
+          </span>
         </p>
-        <div className="lives" aria-label={`${lives} vidas`}>
-          {Array.from({ length: lives }, (_, i) => <Icon key={i} name="heart" />)}
-        </div>
         <span className={`clock running${secondsLeft < 30 ? ' low' : ''}`}>{mm}:{ss}</span>
       </header>
       <Board
@@ -213,20 +211,20 @@ function PuzzleRush({ onExit }: { onExit: () => void }) {
           <p className="praise">
             {feedback ? (feedback.ok ? '¡Correcto!' : `Era ${figurine(sanOf(item.fen, item.best))}`) : (color === 'w' ? 'Juegan blancas' : 'Juegan negras')}
           </p>
+          <span>{item.theme}</span>
         </div>
       </footer>
     </div>
   )
 }
 
-export function TrainScreen() {
-  const { puzzles, bestRush } = useProfile(useShallow((p) => ({ puzzles: p.puzzles, bestRush: p.stats.bestRush ?? 0 })))
-  const [mode, setMode] = useState<'srs' | 'rush'>('srs')
+export function TrainScreen({ rush }: { rush: boolean }) {
+  const puzzles = useProfile((p) => p.puzzles)
   const [queue] = useState(() => puzzles.filter((p) => isPuzzleDue(p)))
   const [index, setIndex] = useState(0)
   const [streak, setStreak] = useState(0)
 
-  if (mode === 'rush') return <PuzzleRush onExit={() => setMode('srs')} />
+  if (rush) return <PuzzleRush />
 
   const puzzle = queue[index]
   if (puzzle) {
@@ -234,6 +232,7 @@ export function TrainScreen() {
       <Exercise
         key={puzzle.id}
         puzzle={puzzle}
+        position={`Ejercicio ${index + 1} de ${queue.length}`}
         streak={streak}
         onResult={(clean) => {
           setStreak(clean ? streak + 1 : 0)
@@ -244,12 +243,10 @@ export function TrainScreen() {
   }
   return (
     <div className="empty">
-      <h1>{queue.length ? 'Todo repasado hoy' : 'Nada pendiente hoy'}</h1>
-      <p>Tus errores vuelven a los 1, 3 y 7 días para fijarlos. O prueba una racha táctica de 3 min (récord: <strong>{bestRush}</strong>).</p>
-      <div className="row">
-        <button className="btn primary big" onClick={() => setMode('rush')}>Racha 3 min</button>
-        <button className="btn big" onClick={() => go('perfil')}>Volver</button>
-      </div>
+      <h1>{queue.length ? 'Todo repasado por hoy' : 'Hoy no hay nada que repasar'}</h1>
+      <p>Tus errores vuelven a los 1, 3 y 7 días para que no se te olviden.</p>
+      <button className="btn primary big" onClick={() => go('repaso', 'racha')}>Racha de 3 minutos</button>
+      <button className="btn" onClick={onExit}>Volver al perfil</button>
     </div>
   )
 }
