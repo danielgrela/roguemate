@@ -3,17 +3,22 @@ import { describe, expect, it } from 'vitest'
 import { applyBoardPower } from '../src/lib/boardPowers.ts'
 import { botPlan, pickMove } from '../src/lib/bot.ts'
 import {
-  CALIBRATION_MAX_ELO, calibrationMoveDelta, eloPresets, finalizeCalibrationElo, nextCalibrationElo, recommendedElo,
+  CALIBRATION_MAX_ELO, CALIBRATION_MAX_GAIN, calibrationMoveDelta, eloPresets, finalizeCalibrationElo, nextCalibrationElo, recommendedElo,
 } from '../src/lib/calibration.ts'
 import { FEN_MOVE_PREFIX, legalDests, materialDiff, PASS_MOVE, replay, toPgn } from '../src/lib/chess.ts'
 import { classifyMove, gameAccuracy, isSacrifice, winPercent } from '../src/lib/classify.ts'
+import { ENDGAMES } from '../src/lib/endgames.ts'
 import { isBookPosition, openingName, OPENINGS } from '../src/lib/openings.ts'
+import { PIECE_SETS, pieceSvg } from '../src/lib/pieces.ts'
 import { computeReward, eloMultiplier, movePoints } from '../src/lib/points.ts'
 import { positions } from '../src/lib/review.ts'
+import { randomRivalName, RIVAL_TIERS, rivalQuote, rivalTierForElo } from '../src/lib/rivals.ts'
 import {
-  advanceRun, defaultEquipped, gameCharges, LAST_RANK, MAX_EQUIPPED, newRun, NO_UPGRADES, relicOffers,
-  sanitizeEquipped, START_FEN, startFen, takeRelic, UPGRADES, upgradeCost,
+  advanceRun, BOSS_RULES, defaultEquipped, gameCharges, isLoadoutUpgrade, LAST_RANK, MAX_EQUIPPED, newRun, NO_UPGRADES, relicOffers,
+  rivalOptions, sanitizeEquipped, START_FEN, startFen, takeRelic, timeControlForClock, UPGRADES, upgradeCost,
 } from '../src/lib/rogue.ts'
+import { BUILTIN_TACTICS } from '../src/lib/tactics.ts'
+import { currentStreak, isPuzzleDue } from '../src/store/profile.ts'
 import {
   activeSynergies, advanceRoguelikeRun, checkRogueTrigger, DEFAULT_UNLOCKED_ROGUE_ITEMS, evaluateMoveMissions,
   evaluateProfileMissions, foggedFen, isBossRound, matchOpeningMissions, missionForOpening, newRoguelikeRun,
@@ -405,15 +410,16 @@ describe('recomendaciones de ELO y calibración dinámica', () => {
     expect(nextCalibrationElo(CALIBRATION_MAX_ELO, 'brillante', 1)).toBe(CALIBRATION_MAX_ELO)
   })
 
-  it('calcula el ELO final combinando evolución en vivo, precisión y resultado', () => {
+  it('calcula el ELO final combinando evolución en vivo, precisión y resultado sin inflar contra bots débiles', () => {
     const strongWin = finalizeCalibrationElo({
       initialElo: 800,
-      liveElo: 1150,
+      liveElo: 950,
       losses: [0, 0.5, 1, 0, 1.5, 0, 0.5, 0, 1, 0],
       outcome: 'win',
       playerMoves: 12,
     })
-    expect(strongWin).toBeGreaterThan(1200)
+    expect(strongWin).toBeGreaterThan(900)
+    expect(strongWin).toBeLessThanOrEqual(800 + CALIBRATION_MAX_GAIN)
 
     const weakLoss = finalizeCalibrationElo({
       initialElo: 1200,
@@ -422,7 +428,7 @@ describe('recomendaciones de ELO y calibración dinámica', () => {
       outcome: 'loss',
       playerMoves: 12,
     })
-    expect(weakLoss).toBeLessThan(850)
+    expect(weakLoss).toBeLessThan(800)
 
     // Abandono inmediato mantiene el nivel orientativo elegido.
     const instantQuit = finalizeCalibrationElo({
@@ -452,5 +458,66 @@ describe('recomendaciones de ELO y calibración dinámica', () => {
       playerWinPercent: 20,
     })
     expect(advantageFinish).toBeGreaterThan(disadvantageFinish)
+  })
+})
+
+describe('balanza pasiva, ritmos de tiempo y nombres de rivales', () => {
+  it('Balanza es una mejora pasiva y no ocupa hueco equipable', () => {
+    const evalbar = UPGRADES.find((u) => u.id === 'evalbar')!
+    expect(evalbar.category).toBe('meta')
+    expect(isLoadoutUpgrade('evalbar')).toBe(false)
+    expect(sanitizeEquipped(['evalbar', 'rewind'], { ...NO_UPGRADES, evalbar: 1, rewind: 1 })).toEqual(['rewind'])
+  })
+
+  it('asigna cada reloj a su modo de tiempo correspondiente', () => {
+    expect(timeControlForClock(3, 2)).toBe('blitz3')
+    expect(timeControlForClock(5, 0)).toBe('blitz5')
+    expect(timeControlForClock(10, 0)).toBe('rapid10')
+    expect(timeControlForClock(15, 10)).toBe('classic15')
+    expect(timeControlForClock(0, 0)).toBe('none')
+  })
+
+  it('elige nombres graciosos según la franja de ELO y evita duplicados', () => {
+    const lowTier = rivalTierForElo(400)
+    const highTier = rivalTierForElo(2300)
+    expect(lowTier.names).toContain('Joven aprendiz')
+    expect(highTier.names).toContain('Carlus Magsen')
+    expect(RIVAL_TIERS.length).toBeGreaterThanOrEqual(6)
+
+    const first = randomRivalName(800, () => 0)
+    const second = randomRivalName(800, () => 0, [first])
+    expect(second).not.toBe(first)
+    expect(rivalQuote('start').length).toBeGreaterThan(0)
+  })
+
+  it('todos los finales y tácticas offline tienen FEN y jugadas legales', () => {
+    for (const e of ENDGAMES) {
+      expect(() => new Chess(e.fen), e.id).not.toThrow()
+    }
+    for (const t of BUILTIN_TACTICS) {
+      const c = new Chess(t.fen)
+      expect(() => c.move({ from: t.best.slice(0, 2), to: t.best.slice(2, 4), promotion: t.best[4] }), t.id).not.toThrow()
+    }
+  })
+
+  it('los jefes reciben una regla única y los estilos de piezas generan SVG válidos', () => {
+    const [boss] = rivalOptions(1000, 4, [], () => 0)
+    expect(boss.bossRule).toBeDefined()
+    expect(BOSS_RULES[boss.bossRule!]).toBeDefined()
+
+    for (const set of PIECE_SETS) {
+      expect(pieceSvg('q', 'w', set.id)).toContain('<svg')
+    }
+  })
+
+  it('calcula correctamente SRS y racha diaria de actividad', () => {
+    const now = Date.now()
+    expect(isPuzzleDue({ id: '1', fen: START_FEN, best: 'e2e4', played: 'a2a3', date: now, solved: false }, now)).toBe(true)
+    expect(isPuzzleDue({ id: '2', fen: START_FEN, best: 'e2e4', played: 'a2a3', date: now, solved: true, level: 1, nextReview: now + 10_000 }, now)).toBe(false)
+    expect(isPuzzleDue({ id: '3', fen: START_FEN, best: 'e2e4', played: 'a2a3', date: now, solved: true, level: 1, nextReview: now - 10_000 }, now)).toBe(true)
+
+    expect(currentStreak(['2026-12-22', '2026-12-23', '2026-12-24'], '2026-12-24')).toBe(3)
+    expect(currentStreak(['2026-12-20', '2026-12-24'], '2026-12-24')).toBe(1)
+    expect(currentStreak(['2026-12-20'], '2026-12-24')).toBe(0)
   })
 })

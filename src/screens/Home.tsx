@@ -6,7 +6,8 @@ import { Pedestal, Stairs } from '../components/Stairs.tsx'
 import { Piece, Points } from '../components/ui.tsx'
 import { MAX_ELO, MIN_ELO, PERSONALITIES } from '../lib/bot.ts'
 import { eloPresets, recommendedElo, type RecommendMode } from '../lib/calibration.ts'
-import { MODS, relicById, TIME_CONTROLS, type RelicId, type Rival } from '../lib/rogue.ts'
+import { randomRivalName, rivalTierForElo } from '../lib/rivals.ts'
+import { BOSS_RULES, MODS, relicById, TIME_CONTROLS, type RelicId, type Rival, type TimeControlId } from '../lib/rogue.ts'
 import { activeSynergies, CURSES, dailyDateKey, QUALITY_INFO, rogueItemById, SYNERGIES, type RogueItemId } from '../lib/roguelike.ts'
 import { go } from '../lib/router.ts'
 import { buildConfig, useGame } from '../store/game.ts'
@@ -46,12 +47,26 @@ export function Onboarding() {
   )
 }
 
-function EloPresets({ mode, rating, value, onChange }: { mode: RecommendMode; rating: number; value: number; onChange: (elo: number) => void }) {
+function EloPresets({
+  mode,
+  rating,
+  timeLabel,
+  value,
+  onChange,
+}: {
+  mode: RecommendMode
+  rating: number
+  timeLabel?: string
+  value: number
+  onChange: (elo: number) => void
+}) {
   const rec = recommendedElo(mode, rating)
   const presets = eloPresets(mode, rating).filter((p) => p.id === 'recommended' || p.elo !== rec)
   return (
     <div className="time-picker">
-      <span className="time-picker-label">Recomendado según tu ELO ({rating})</span>
+      <span className="time-picker-label">
+        Recomendado según tu ELO{timeLabel ? ` en ${timeLabel}` : ''} ({rating})
+      </span>
       <div className="chips" role="group" aria-label="Nivel recomendado">
         {presets.map((p) => (
           <button key={p.id} aria-pressed={value === p.elo} onClick={() => onChange(p.elo)}>
@@ -63,7 +78,7 @@ function EloPresets({ mode, rating, value, onChange }: { mode: RecommendMode; ra
   )
 }
 
-function sitDown(rival: Rival, column: number, minutes: number, increment: number) {
+function sitDown(rival: Rival, column: number, minutes: number, increment: number, timeControl: TimeControlId) {
   const profile = useProfile.getState()
   const config = buildConfig({
     mode: 'run',
@@ -71,6 +86,7 @@ function sitDown(rival: Rival, column: number, minutes: number, increment: numbe
     color: randomColor(),
     minutes,
     increment,
+    timeControl: rival.mods.includes('blitz') ? 'blitz5' : timeControl,
     ambush: !!profile.run?.relics.includes('ambush'),
   })
   profile.chooseRival(column)
@@ -135,11 +151,13 @@ function RunItems({ items }: { items: RogueItemId[] }) {
 }
 
 function Climb({ clock, setClock }: { clock: number; setClock: (i: number) => void }) {
-  const { run, rating, startRun, abandonRun, takeRelic } = useProfile(
+  const { run, ratings, startRun, abandonRun, takeRelic } = useProfile(
     useShallow((p) => ({
-      run: p.run, rating: p.rating, startRun: p.startRun, abandonRun: p.abandonRun, takeRelic: p.takeRelic,
+      run: p.run, ratings: p.ratings, startRun: p.startRun, abandonRun: p.abandonRun, takeRelic: p.takeRelic,
     })),
   )
+  const tc = TIME_CONTROLS[clock]
+  const rating = ratings[tc.id]
   const inGame = useGame((s) => s.config?.mode === 'run' && s.status !== 'idle')
   const [selected, setSelected] = useState(0)
   const [leaving, setLeaving] = useState(false)
@@ -154,7 +172,7 @@ function Climb({ clock, setClock }: { clock: number; setClock: (i: number) => vo
       <>
         <h1 className="huge">Escalada</h1>
         <p>8 peldaños. 3 vidas.</p>
-        <EloPresets mode="run" rating={rating} value={base} onChange={setBase} />
+        <EloPresets mode="run" rating={rating} timeLabel={tc.label} value={base} onChange={setBase} />
         <button className="btn primary big" onClick={() => startRun(base)}>Empezar</button>
         <details className="options">
           <summary>Inicio: {base} ELO{base === rec ? ' · Recomendado' : ''}</summary>
@@ -218,6 +236,9 @@ function Climb({ clock, setClock }: { clock: number; setClock: (i: number) => vo
       <p className="condition">
         {mod ? <><strong>{MODS[mod].name} ×{MODS[mod].points.toLocaleString('es-ES')}.</strong> {MODS[mod].text}</> : 'Sin modificadores.'}
       </p>
+      {rival.bossRule && (
+        <p className="curse-strip"><strong>Regla de jefe — {BOSS_RULES[rival.bossRule].name}:</strong> {BOSS_RULES[rival.bossRule].text}</p>
+      )}
       {!playing && (
         <TimePicker
           value={clock}
@@ -229,7 +250,7 @@ function Climb({ clock, setClock }: { clock: number; setClock: (i: number) => vo
         className="btn primary big"
         onClick={() => (playing && inGame
           ? go('partida')
-          : sitDown(rival, column, TIME_CONTROLS[clock].minutes, TIME_CONTROLS[clock].increment))}
+          : sitDown(rival, column, TIME_CONTROLS[clock].minutes, TIME_CONTROLS[clock].increment, TIME_CONTROLS[clock].id))}
       >
         {playing && inGame ? 'Continuar' : 'Jugar'}
       </button>
@@ -246,12 +267,12 @@ function Climb({ clock, setClock }: { clock: number; setClock: (i: number) => vo
 
 function Roguelike({ clock, setClock }: { clock: number; setClock: (i: number) => void }) {
   const {
-    roguelikeRun, rating, stats, startRoguelikeRun, enterRoguelikeRound, abandonRoguelikeRun,
+    roguelikeRun, ratings, stats, startRoguelikeRun, enterRoguelikeRound, abandonRoguelikeRun,
     campfireHeal, campfireBuyReroll, campfireBuyItem, campfirePickBoss, leaveCampfire,
   } = useProfile(
     useShallow((p) => ({
       roguelikeRun: p.roguelikeRun,
-      rating: p.rating,
+      ratings: p.ratings,
       stats: p.stats,
       startRoguelikeRun: p.startRoguelikeRun,
       enterRoguelikeRound: p.enterRoguelikeRound,
@@ -263,6 +284,8 @@ function Roguelike({ clock, setClock }: { clock: number; setClock: (i: number) =
       leaveCampfire: p.leaveCampfire,
     })),
   )
+  const tc = TIME_CONTROLS[clock]
+  const rating = ratings[tc.id]
   const inGame = useGame((s) => s.config?.mode === 'roguelike' && s.status !== 'idle')
   const rec = recommendedElo('roguelike', rating)
   const [base, setBase] = useState(rec)
@@ -404,13 +427,14 @@ function Roguelike({ clock, setClock }: { clock: number; setClock: (i: number) =
 
   const playRound = () => {
     if (playing && inGame) return go('partida')
-    const { minutes, increment } = TIME_CONTROLS[clock]
+    const { id, minutes, increment } = TIME_CONTROLS[clock]
     const config = buildConfig({
       mode: 'roguelike',
       rival,
       color: randomColor(),
       minutes,
       increment,
+      timeControl: id,
       round: roguelikeRun.round,
       curse: roguelikeRun.curse,
       isBoss: roguelikeRun.isBoss,
@@ -435,6 +459,9 @@ function Roguelike({ clock, setClock }: { clock: number; setClock: (i: number) =
           <span>{rival.elo} ELO{pers ? ` · ${pers.name}` : ''}</span>
         </div>
       </div>
+      {rival.bossRule && (
+        <p className="curse-strip"><strong>Regla de jefe — {BOSS_RULES[rival.bossRule].name}:</strong> {BOSS_RULES[rival.bossRule].text}</p>
+      )}
       {curse && <p className="curse-strip"><strong>Maldición — {curse.name}:</strong> {curse.text}</p>}
       <p className="condition">
         Sin ELO · {roguelikeRun.gold} oro{roguelikeRun.rerolls > 0 ? ` · ${roguelikeRun.rerolls} reroll` : ''}
@@ -460,48 +487,72 @@ function Roguelike({ clock, setClock }: { clock: number; setClock: (i: number) =
   )
 }
 
-const LEVELS: { upTo: number; name: string; piece: Rival['piece'] }[] = [
-  { upTo: 499, name: 'Aprendiz', piece: 'p' },
-  { upTo: 899, name: 'Aficionado', piece: 'p' },
-  { upTo: 1299, name: 'Jugador de café', piece: 'n' },
-  { upTo: 1699, name: 'Jugador de club', piece: 'b' },
-  { upTo: 2199, name: 'Experto', piece: 'r' },
-  { upTo: 2699, name: 'Maestro', piece: 'q' },
-  { upTo: MAX_ELO, name: 'Stockfish', piece: 'k' },
-]
-const levelOf = (elo: number) => LEVELS.find((l) => elo <= l.upTo)!
-
-function Free({ rating, elo, setElo, clock, setClock }: { rating: number; elo: number; setElo: (n: number) => void; clock: number; setClock: (i: number) => void }) {
+function Free({
+  rating,
+  timeLabel,
+  elo,
+  setElo,
+  clock,
+  setClock,
+}: {
+  rating: number
+  timeLabel: string
+  elo: number
+  setElo: (n: number) => void
+  clock: number
+  setClock: (i: number) => void
+}) {
   const [color, setColor] = useState<'w' | 'b' | 'random'>('random')
   const [pure, setPure] = useState(false)
-  const level = levelOf(elo)
+  const [localPvp, setLocalPvp] = useState(false)
+  const tier = rivalTierForElo(elo)
+  const [rivalName, setRivalName] = useState(() => randomRivalName(elo))
+  useEffect(() => {
+    setRivalName(randomRivalName(elo))
+  }, [tier.upTo])
   const start = () => {
-    const { minutes, increment } = TIME_CONTROLS[clock]
+    const { id, minutes, increment } = TIME_CONTROLS[clock]
     useGame.getState().start(buildConfig({
-      mode: 'free', rival: { name: level.name, piece: level.piece, elo, mods: [] },
-      color: color === 'random' ? randomColor() : color, minutes, increment, pure,
+      mode: 'free',
+      rival: { name: localPvp ? '2 jugadores' : rivalName, piece: localPvp ? 'k' : tier.piece, elo, mods: [] },
+      color: localPvp ? 'w' : (color === 'random' ? randomColor() : color),
+      minutes,
+      increment,
+      timeControl: id,
+      pure: localPvp ? true : pure,
+      localPvp,
     }))
     go('partida')
   }
   return (
     <>
-      <h1 className="huge">{level.name}</h1>
-      <label className="elo">
-        <strong>{elo}</strong>
-        <input type="range" aria-label="ELO del rival" min={MIN_ELO} max={MAX_ELO} step={10} value={elo} onChange={(e) => setElo(Number(e.target.value))} />
-      </label>
-      <EloPresets mode="free" rating={rating} value={elo} onChange={setElo} />
+      <h1 className="huge">{localPvp ? '2 jugadores' : rivalName}</h1>
+      <div className="segmented" role="group" aria-label="Tipo de rival">
+        <button aria-pressed={!localPvp} onClick={() => setLocalPvp(false)}>Contra bot</button>
+        <button aria-pressed={localPvp} onClick={() => setLocalPvp(true)}>2 jugadores local</button>
+      </div>
+      {!localPvp && (
+        <>
+          <label className="elo">
+            <strong>{elo}</strong>
+            <input type="range" aria-label="ELO del rival" min={MIN_ELO} max={MAX_ELO} step={10} value={elo} onChange={(e) => setElo(Number(e.target.value))} />
+          </label>
+          <EloPresets mode="free" rating={rating} timeLabel={timeLabel} value={elo} onChange={setElo} />
+        </>
+      )}
       <TimePicker value={clock} onChange={setClock} />
       <button className="btn primary big" onClick={start}>Jugar</button>
-      <details className="options">
-        <summary>Opciones</summary>
-        <div className="segmented" role="group" aria-label="Tus piezas">
-          {([['w', 'Blancas'], ['random', 'Al azar'], ['b', 'Negras']] as const).map(([id, label]) => (
-            <button key={id} aria-pressed={color === id} onClick={() => setColor(id)}>{label}</button>
-          ))}
-        </div>
-        <label className="check"><input type="checkbox" checked={pure} onChange={(e) => setPure(e.target.checked)} />Sin ayudas (+30 % fichas)</label>
-      </details>
+      {!localPvp && (
+        <details className="options">
+          <summary>Opciones</summary>
+          <div className="segmented" role="group" aria-label="Tus piezas">
+            {([['w', 'Blancas'], ['random', 'Al azar'], ['b', 'Negras']] as const).map(([id, label]) => (
+              <button key={id} aria-pressed={color === id} onClick={() => setColor(id)}>{label}</button>
+            ))}
+          </div>
+          <label className="check"><input type="checkbox" checked={pure} onChange={(e) => setPure(e.target.checked)} />Sin ayudas (+30 % fichas)</label>
+        </details>
+      )}
     </>
   )
 }
@@ -510,20 +561,22 @@ type HomeMode = 'run' | 'roguelike' | 'free'
 const isHomeMode = (v?: string): v is HomeMode => v === 'run' || v === 'roguelike' || v === 'free'
 
 export function HomeScreen({ tab }: { tab?: string }) {
-  const { run, roguelikeRun, rating } = useProfile(
-    useShallow((p) => ({ run: p.run, roguelikeRun: p.roguelikeRun, rating: p.rating })),
+  const { run, roguelikeRun, ratings } = useProfile(
+    useShallow((p) => ({ run: p.run, roguelikeRun: p.roguelikeRun, ratings: p.ratings })),
   )
   const game = useGame((s) => (s.status === 'playing' || s.status === 'mated' ? s.config : null))
   const [mode, setMode] = useState<HomeMode>(isHomeMode(tab) ? tab : isHomeMode(game?.mode) ? game.mode : 'run')
   useEffect(() => {
     if (isHomeMode(tab)) setMode(tab)
   }, [tab])
-  const recFree = recommendedElo('free', rating)
+  const [clock, setClock] = useState(2) // Rápida 10 por defecto
+  const tc = TIME_CONTROLS[clock]
+  const tcRating = ratings[tc.id]
+  const recFree = recommendedElo('free', tcRating)
   const [elo, setElo] = useState(recFree)
   useEffect(() => {
     setElo(recFree)
   }, [recFree])
-  const [clock, setClock] = useState(2) // Rápida 10 por defecto
   // Solo puede haber una partida abierta; las otras modalidades esperan a que se cierre.
   const busy = game && game.mode !== mode ? game : mode === 'free' ? game : null
   const active = run?.stage === 'choose' || run?.stage === 'playing'
@@ -547,7 +600,7 @@ export function HomeScreen({ tab }: { tab?: string }) {
         ) : mode === 'roguelike' ? (
           <Roguelike clock={clock} setClock={setClock} />
         ) : (
-          <Free rating={rating} elo={elo} setElo={setElo} clock={clock} setClock={setClock} />
+          <Free rating={tcRating} timeLabel={tc.label} elo={elo} setElo={setElo} clock={clock} setClock={setClock} />
         )}
       </section>
       {mode === 'run' ? (
@@ -555,7 +608,7 @@ export function HomeScreen({ tab }: { tab?: string }) {
       ) : mode === 'roguelike' ? (
         <Pedestal type={roguelikeRun?.rival.piece ?? 'q'} />
       ) : (
-        <Pedestal type={levelOf(elo).piece} />
+        <Pedestal type={rivalTierForElo(elo).piece} />
       )}
     </div>
   )

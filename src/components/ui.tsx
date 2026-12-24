@@ -2,9 +2,14 @@ import type { Color, PieceSymbol } from 'chess.js'
 import { memo, useMemo, type ReactNode } from 'react'
 import { CLASS_INFO, type MoveClass } from '../lib/classify.ts'
 import { pieceSvg, silhouetteSvg } from '../lib/pieces.ts'
+import { useProfile } from '../store/profile.ts'
 
 export const Piece = memo(function Piece({ type, color = 'b', size = 40 }: { type: PieceSymbol; color?: Color | 'flat'; size?: number }) {
-  const html = useMemo(() => ({ __html: color === 'flat' ? silhouetteSvg(type) : pieceSvg(type, color) }), [type, color])
+  const pieceSet = useProfile((p) => p.pieceSet)
+  const html = useMemo(
+    () => ({ __html: color === 'flat' ? silhouetteSvg(type) : pieceSvg(type, color, pieceSet) }),
+    [type, color, pieceSet],
+  )
   return <span className="piece-art" style={{ width: size, height: size }} aria-hidden="true" dangerouslySetInnerHTML={html} />
 })
 

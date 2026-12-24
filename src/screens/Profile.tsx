@@ -2,12 +2,14 @@ import { Chess, validateFen } from 'chess.js'
 import { useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { Icon } from '../components/Icon.tsx'
+import { ItemSprite } from '../components/ItemSprite.tsx'
 import { Piece, Points } from '../components/ui.tsx'
 import { openingName } from '../lib/openings.ts'
-import { ROGUE_ITEMS } from '../lib/roguelike.ts'
+import { DEFAULT_TIME_CONTROL, TIME_CONTROLS, timeControlById, type TimeControlId } from '../lib/rogue.ts'
+import { dailyDateKey, ROGUE_ITEMS, rogueItemById } from '../lib/roguelike.ts'
 import { go } from '../lib/router.ts'
 import { buildConfig, useGame } from '../store/game.ts'
-import { exportProfile, useProfile, type SavedGame } from '../store/profile.ts'
+import { currentStreak, exportProfile, isPuzzleDue, useProfile, type SavedGame } from '../store/profile.ts'
 
 const FIRST_GAMES = 6
 
@@ -78,6 +80,7 @@ function Settings() {
     <details className="fold">
       <summary>Ajustes</summary>
       <label className="check"><input type="checkbox" checked={settings.sound} onChange={(e) => setSettings({ sound: e.target.checked })} />Sonido</label>
+      <label className="check"><input type="checkbox" checked={!!settings.darkMode} onChange={(e) => setSettings({ darkMode: e.target.checked })} />Modo oscuro</label>
       <div className="segmented" role="group" aria-label="Profundidad del análisis">
         {([[12, 'Análisis rápido'], [16, 'Normal'], [20, 'A fondo']] as const).map(([d, label]) => (
           <button key={d} aria-pressed={settings.reviewDepth === d} onClick={() => setSettings({ reviewDepth: d })}>{label}</button>
@@ -112,7 +115,7 @@ function eloPiece(elo: number): 'p' | 'n' | 'b' | 'r' | 'q' | 'k' {
   return 'k'
 }
 
-function EloChart({ history, current }: { history: { date: number; elo: number }[]; current: number }) {
+function EloChart({ history, current, label }: { history: { date: number; elo: number }[]; current: number; label: string }) {
   const pts = history.length >= 2 ? history : [{ date: 0, elo: current }, { date: 1, elo: current }]
   const values = pts.map((p) => p.elo)
   const min = Math.min(...values) - 25
@@ -124,9 +127,9 @@ function EloChart({ history, current }: { history: { date: number; elo: number }
     return `${x.toFixed(1)},${y.toFixed(1)}`
   }).join(' ')
   return (
-    <div className="elo-chart" role="img" aria-label={`Evolución de ELO: actual ${current}`}>
+    <div className="elo-chart" role="img" aria-label={`Evolución de ELO en ${label}: actual ${current}`}>
       <div className="elo-chart-head">
-        <span>Evolución ELO</span>
+        <span>Evolución ELO · {label}</span>
         <strong>{current}</strong>
       </div>
       <svg viewBox="0 0 100 100" preserveAspectRatio="none">
@@ -136,22 +139,51 @@ function EloChart({ history, current }: { history: { date: number; elo: number }
   )
 }
 
+function ActivityStrip({ dates }: { dates: readonly string[] }) {
+  const set = new Set(dates)
+  const streak = currentStreak(dates)
+  const days: { key: string; active: boolean }[] = []
+  const now = new Date()
+  for (let i = 27; i >= 0; i--) {
+    const d = new Date(now)
+    d.setDate(now.getDate() - i)
+    const key = dailyDateKey(d)
+    days.push({ key, active: set.has(key) })
+  }
+  return (
+    <div className="activity-card">
+      <div className="elo-chart-head">
+        <span>Actividad (28 días)</span>
+        <strong>{streak > 0 ? `Racha: ${streak} ${streak === 1 ? 'día' : 'días'}` : 'Sin racha'}</strong>
+      </div>
+      <div className="activity-grid" role="img" aria-label={`Racha actual de ${streak} días`}>
+        {days.map((d) => <i key={d.key} className={d.active ? 'on' : undefined} title={d.key} />)}
+      </div>
+    </div>
+  )
+}
+
 export function ProfileScreen() {
-  const { name, rename, rating, eloHistory, stats, games, puzzles, unlockedRogueItems } = useProfile(
+  const { name, rename, ratings, peakRatings, eloHistoryByTime, stats, games, puzzles, unlockedRogueItems, activityDates, hallOfFame } = useProfile(
     useShallow((p) => ({
-      name: p.name, rename: p.rename, rating: p.rating, eloHistory: p.eloHistory, stats: p.stats,
-      games: p.games, puzzles: p.puzzles, unlockedRogueItems: p.unlockedRogueItems,
+      name: p.name, rename: p.rename, ratings: p.ratings, peakRatings: p.peakRatings, eloHistoryByTime: p.eloHistoryByTime, stats: p.stats,
+      games: p.games, puzzles: p.puzzles, unlockedRogueItems: p.unlockedRogueItems, activityDates: p.activityDates, hallOfFame: p.hallOfFame,
     })),
   )
+  const [selectedTc, setSelectedTc] = useState<TimeControlId>(DEFAULT_TIME_CONTROL)
   const [all, setAll] = useState(false)
   const activeGame = useGame((s) => s.status === 'playing' || s.status === 'mated')
-  const pending = puzzles.filter((p) => !p.solved).length
+  const pending = puzzles.filter((p) => isPuzzleDue(p)).length
   const shown = all ? games : games.slice(0, FIRST_GAMES)
   const roguePct = Math.round((unlockedRogueItems.length / ROGUE_ITEMS.length) * 100)
+  const tcInfo = timeControlById(selectedTc)
+  const currentRating = ratings[selectedTc]
+  const currentHistory = eloHistoryByTime[selectedTc] ?? []
   const startRecalibration = () => {
     const config = buildConfig({
       mode: 'calibration',
-      rival: { name: 'Calibración', piece: 'n', elo: rating, mods: [] },
+      timeControl: selectedTc,
+      rival: { name: 'Calibración', piece: 'n', elo: currentRating, mods: [] },
       color: Math.random() < 0.5 ? 'w' : 'b',
     })
     useGame.getState().start(config)
@@ -179,24 +211,35 @@ export function ProfileScreen() {
   return (
     <div className="page narrow">
       <header className="me-card">
-        <span className="portrait"><Piece type={eloPiece(rating)} color="w" size={84} /></span>
+        <span className="portrait"><Piece type={eloPiece(currentRating)} color="w" size={84} /></span>
         <div>
           <input className="name" aria-label="Tu nombre" placeholder="Tu nombre" value={name} onChange={(e) => rename(e.target.value)} />
-          <p><strong>{rating} ELO</strong> · {stats.win} victorias · {stats.brilliant} brillantes</p>
+          <p><strong>{currentRating} ELO</strong> ({tcInfo.label}) · {stats.win} victorias · {stats.brilliant} brillantes</p>
         </div>
       </header>
 
-      <EloChart history={eloHistory} current={rating} />
+      <div className="elo-modes" role="group" aria-label="ELO por ritmo de juego">
+        {TIME_CONTROLS.map((tc) => (
+          <button key={tc.id} aria-pressed={selectedTc === tc.id} onClick={() => setSelectedTc(tc.id)}>
+            <span>{tc.label}</span>
+            <strong>{ratings[tc.id]}</strong>
+            {peakRatings[tc.id] > ratings[tc.id] && <small>Máx. {peakRatings[tc.id]}</small>}
+          </button>
+        ))}
+      </div>
+
+      <EloChart history={currentHistory} current={currentRating} label={tcInfo.label} />
+      <ActivityStrip dates={activityDates} />
 
       <button
         className="choice with-icon"
         disabled={activeGame}
-        title={activeGame ? 'Termina tu partida actual antes de recalibrar.' : 'Juega una partida adaptativa para recalibrar tu ELO.'}
+        title={activeGame ? 'Termina tu partida actual antes de recalibrar.' : `Juega una partida adaptativa para recalibrar tu ELO en ${tcInfo.label}.`}
         onClick={startRecalibration}
       >
         <span className="token"><Icon name="scale" /></span>
         <span>
-          Recalibrar ELO
+          Recalibrar ELO ({tcInfo.label})
           <small>{activeGame ? 'Tienes una partida en curso' : 'Partida adaptativa sin reloj ni ayudas'}</small>
         </span>
       </button>
@@ -218,11 +261,46 @@ export function ProfileScreen() {
         </ul>
       )}
 
-      {pending > 0 && (
-        <button className="choice with-icon" onClick={() => go('repaso')}>
-          <span className="token"><Icon name="target" /></span>
-          <span>Repasar tus errores<small>{pending === 1 ? 'Una posición pendiente' : `${pending} posiciones pendientes`}</small></span>
-        </button>
+      <button className="choice with-icon" onClick={() => go('repaso')}>
+        <span className="token"><Icon name="target" /></span>
+        <span>
+          Repaso y Racha táctica
+          <small>
+            {pending > 0
+              ? `${pending} ${pending === 1 ? 'ejercicio pendiente hoy' : 'ejercicios pendientes hoy'}`
+              : `Racha 3 min (récord: ${stats.bestRush ?? 0})`}
+          </small>
+        </span>
+      </button>
+
+      {(stats.bestUpset || hallOfFame.length > 0) && (
+        <section className="hall-of-fame">
+          <h2>Salón de la Fama</h2>
+          {stats.bestUpset && (
+            <p className="upset-card">
+              Mayor victoria: <strong>{stats.bestUpset.rivalName}</strong> ({stats.bestUpset.rivalElo} ELO
+              {stats.bestUpset.diff > 0 ? `, +${stats.bestUpset.diff} sobre tu ELO` : ''})
+            </p>
+          )}
+          {hallOfFame.length > 0 && (
+            <ul className="hof-list">
+              {hallOfFame.map((rec, idx) => (
+                <li key={`${rec.date}-${idx}`}>
+                  <div>
+                    <strong>Ronda {rec.round}</strong> · inicio {rec.baseElo} ELO
+                  </div>
+                  {rec.items.length > 0 && (
+                    <span className="hof-items">
+                      {rec.items.slice(0, 6).map((id, i) => (
+                        <ItemSprite key={`${id}-${i}`} sprite={rogueItemById(id).sprite} size={20} />
+                      ))}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       )}
 
       <h2>Partidas</h2>
@@ -236,6 +314,7 @@ export function ProfileScreen() {
                 <small>
                   {g.mode === 'calibration' ? 'Calibración' : g.outcome ? RESULT[g.outcome] : 'Importada'}
                   {g.mode === 'roguelike' && ' · Roguelike'}
+                  {g.timeControl && g.mode !== 'roguelike' && g.mode !== 'imported' && ` · ${timeControlById(g.timeControl).label}`}
                   {g.opening && `. ${g.opening}`}
                 </small>
               </span>

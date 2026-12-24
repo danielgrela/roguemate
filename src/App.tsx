@@ -70,11 +70,12 @@ function renderScreen(route: Route, param?: string) {
 
 export function App() {
   const [route, param] = useRoute()
-  const { onboarded, points, theme, runLength, rogueRound } = useProfile(
+  const { onboarded, points, theme, darkMode, runLength, rogueRound } = useProfile(
     useShallow((p) => ({
       onboarded: p.onboarded,
       points: p.points,
       theme: p.theme,
+      darkMode: !!p.settings.darkMode,
       runLength: p.run?.path.length ?? 0,
       rogueRound: p.roguelikeRun?.roundsWon ?? 0,
     })),
@@ -95,11 +96,12 @@ export function App() {
   }, [])
   useEffect(() => {
     const t = THEMES.find((x) => x.id === theme) ?? THEMES[0]
-    const root = document.documentElement.style
-    root.setProperty('--board-light', t.light)
-    root.setProperty('--board-dark', t.dark)
-    root.setProperty('--sky', sky)
-  }, [theme, sky])
+    const root = document.documentElement
+    root.dataset.theme = darkMode ? 'dark' : 'light'
+    root.style.setProperty('--board-light', t.light)
+    root.style.setProperty('--board-dark', t.dark)
+    root.style.setProperty('--sky', darkMode ? '#181f33' : sky)
+  }, [theme, sky, darkMode])
   useEffect(() => {
     scrollTo(0, 0)
   }, [route])

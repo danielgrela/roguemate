@@ -6,6 +6,7 @@ export type RecommendMode = 'run' | 'roguelike' | 'free'
 
 export const CALIBRATION_MIN_MOVES = 10
 export const CALIBRATION_MAX_ELO = 2400
+export const CALIBRATION_MAX_GAIN = 250
 
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))
 const roundTo = (n: number, step: number) => Math.round(n / step) * step
@@ -40,25 +41,25 @@ export function eloPresets(mode: RecommendMode, playerElo: number): EloPreset[] 
 }
 
 const MOVE_CLASS_DELTA: Record<MoveClass, number> = {
-  brillante: 45,
-  genial: 30,
-  mejor: 18,
-  excelente: 12,
-  buena: 4,
+  brillante: 24,
+  genial: 16,
+  mejor: 8,
+  excelente: 5,
+  buena: 1,
   libro: 0,
   forzada: 0,
-  imprecision: -15,
-  error: -35,
-  omision: -35,
-  grave: -55,
+  imprecision: -14,
+  error: -30,
+  omision: -30,
+  grave: -50,
 }
 
 /** Ajuste dinámico del ELO estimado tras una jugada clasificada del jugador en calibración. */
 export function calibrationMoveDelta(cls: MoveClass, playerMoveNumber: number): number {
   const base = MOVE_CLASS_DELTA[cls]
   if (base === 0) return 0
-  const decay = Math.max(0.55, 1.35 - Math.max(1, playerMoveNumber) * 0.03)
-  return clamp(Math.round(base * decay), -70, 60)
+  const decay = Math.max(0.45, 1.05 - Math.max(1, playerMoveNumber) * 0.025)
+  return clamp(Math.round(base * decay), -55, 30)
 }
 
 /** Aplica un cambio de ELO durante la calibración respetando los límites y múltiplo de 10. */
@@ -83,24 +84,25 @@ export function finalizeCalibrationElo(input: CalibrationSummaryInput): number {
   if (playerMoves < 3) return clamp(roundTo(initialElo, 10), MIN_ELO, CALIBRATION_MAX_ELO)
 
   const acc = gameAccuracy(losses)
-  const accElo = acc !== null
-    ? clamp(250 + Math.pow(acc / 100, 1.35) * 1950, MIN_ELO, CALIBRATION_MAX_ELO)
+  const rawAccElo = acc !== null
+    ? clamp(250 + Math.pow(acc / 100, 2.2) * 1650, MIN_ELO, CALIBRATION_MAX_ELO)
     : liveElo
+  // Contra rivales débiles es fácil lograr alta precisión: limitamos cuánto puede empujar hacia arriba.
+  const accElo = Math.min(rawAccElo, liveElo + 150)
 
-  let target = acc !== null ? liveElo * 0.65 + accElo * 0.35 : liveElo
+  let target = acc !== null ? liveElo * 0.75 + accElo * 0.25 : liveElo
 
   if (outcome === 'win') {
-    target += 80
-  } else if (outcome === 'draw') {
-    target += 10
+    target += 40
   } else if (outcome === 'loss') {
     const scale = Math.min(1, playerMoves / 6)
-    target -= 80 * scale
-  } else {
-    target += ((playerWinPercent - 50) / 50) * 60
+    target -= 70 * scale
+  } else if (outcome === 'finished') {
+    target += ((playerWinPercent - 50) / 50) * 35
   }
 
   const confidence = Math.min(1, playerMoves / CALIBRATION_MIN_MOVES)
   const blended = initialElo + (target - initialElo) * confidence
-  return clamp(roundTo(blended, 10), MIN_ELO, CALIBRATION_MAX_ELO)
+  const maxAllowed = Math.min(CALIBRATION_MAX_ELO, initialElo + CALIBRATION_MAX_GAIN)
+  return clamp(roundTo(blended, 10), MIN_ELO, maxAllowed)
 }

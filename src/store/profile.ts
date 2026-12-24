@@ -1,10 +1,12 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { MoveClass } from '../lib/classify.ts'
+import { PIECE_SETS, type PieceSetId } from '../lib/pieces.ts'
 import { newRating, type Outcome } from '../lib/points.ts'
 import {
-  advanceRun, isLoadoutUpgrade, MAX_EQUIPPED, newRun, NO_UPGRADES, RUN_COMPLETE_POINTS, sanitizeEquipped, takeRelic, THEMES, UPGRADES, upgradeCost,
-  type RelicId, type Run, type UpgradeId, type Upgrades,
+  advanceRun, DEFAULT_TIME_CONTROL, isLoadoutUpgrade, MAX_EQUIPPED, newRun, NO_UPGRADES, RUN_COMPLETE_POINTS,
+  sanitizeEquipped, takeRelic, THEMES, TIME_CONTROL_IDS, UPGRADES, upgradeCost,
+  type RelicId, type Run, type TimeControlId, type UpgradeId, type Upgrades,
 } from '../lib/rogue.ts'
 import {
   advanceRoguelikeRun, dailyDateKey, DEFAULT_UNLOCKED_ROGUE_ITEMS, evaluateProfileMissions, newRoguelikeRun,
@@ -35,10 +37,50 @@ export interface MoveReview {
   score: { cp?: number; mate?: number }
   best: string
 }
+export type RatingsByTime = Record<TimeControlId, number>
+export type RatedGamesByTime = Record<TimeControlId, number>
+export type EloHistoryByTime = Record<TimeControlId, { date: number; elo: number }[]>
+
+export function makeRatings(elo: number): RatingsByTime {
+  return Object.fromEntries(TIME_CONTROL_IDS.map((id) => [id, elo])) as RatingsByTime
+}
+export function makeRatedGames(n = 0): RatedGamesByTime {
+  return Object.fromEntries(TIME_CONTROL_IDS.map((id) => [id, n])) as RatedGamesByTime
+}
+export function makeEloHistories(initial?: { date: number; elo: number }[]): EloHistoryByTime {
+  return Object.fromEntries(TIME_CONTROL_IDS.map((id) => [id, initial ? [...initial] : []])) as EloHistoryByTime
+}
+function sanitizeRatings(saved: Partial<RatingsByTime> | undefined, fallback: number): RatingsByTime {
+  return Object.fromEntries(
+    TIME_CONTROL_IDS.map((id) => [id, Number.isFinite(saved?.[id]) ? saved![id]! : fallback]),
+  ) as RatingsByTime
+}
+function sanitizeRatedGames(saved: Partial<RatedGamesByTime> | undefined, legacyGames: number): RatedGamesByTime {
+  if (!saved) return { ...makeRatedGames(0), [DEFAULT_TIME_CONTROL]: legacyGames }
+  return Object.fromEntries(
+    TIME_CONTROL_IDS.map((id) => [id, Number.isFinite(saved[id]) ? saved[id]! : 0]),
+  ) as RatedGamesByTime
+}
+function sanitizeEloHistories(
+  saved: Partial<EloHistoryByTime> | undefined,
+  legacyHistory: { date: number; elo: number }[],
+  ratings: RatingsByTime,
+): EloHistoryByTime {
+  return Object.fromEntries(
+    TIME_CONTROL_IDS.map((id) => {
+      const list = saved?.[id]
+      if (Array.isArray(list) && list.length > 0) return [id, list.slice(-80)]
+      if (id === DEFAULT_TIME_CONTROL && legacyHistory.length > 0) return [id, legacyHistory.slice(-80)]
+      return [id, [{ date: Date.now(), elo: ratings[id] }]]
+    }),
+  ) as EloHistoryByTime
+}
+
 export interface SavedGame {
   id: string
   date: number
   mode: 'free' | 'run' | 'roguelike' | 'calibration' | 'imported'
+  timeControl?: TimeControlId
   white: string
   black: string
   rivalElo?: number
@@ -59,17 +101,65 @@ export interface Puzzle {
   played: string
   date: number
   solved: boolean
+  /** Nivel SRS: 0 -> 1 día, 1 -> 3 días, 2 -> 7 días, 3 -> dominado. */
+  level?: number
+  nextReview?: number
 }
+
+export const SRS_INTERVAL_DAYS = [1, 3, 7] as const
+const DAY_MS = 24 * 60 * 60 * 1000
+
+export function isPuzzleDue(p: Puzzle, now = Date.now()): boolean {
+  if (!p.solved) return true
+  if (p.nextReview !== undefined && (p.level ?? 0) < SRS_INTERVAL_DAYS.length) {
+    return p.nextReview <= now
+  }
+  return false
+}
+
+export function currentStreak(dates: readonly string[], today = dailyDateKey()): number {
+  if (!dates.length) return 0
+  const set = new Set(dates)
+  const d = new Date(`${today}T12:00:00`)
+  if (!set.has(today)) {
+    d.setDate(d.getDate() - 1)
+    if (!set.has(dailyDateKey(d))) return 0
+  }
+  let streak = 0
+  while (set.has(dailyDateKey(d))) {
+    streak++
+    d.setDate(d.getDate() - 1)
+  }
+  return streak
+}
+
+function recordToday(dates: readonly string[]): string[] {
+  const today = dailyDateKey()
+  if (dates.includes(today)) return dates as string[]
+  return [...dates, today].slice(-60)
+}
+
+export interface RogueBuildRecord {
+  date: number
+  round: number
+  baseElo: number
+  items: RogueItemId[]
+}
+
 export interface Settings {
   sound: boolean
   reviewDepth: 12 | 16 | 20
+  darkMode?: boolean
 }
 
 interface ProfileData {
   onboarded: boolean
   name: string
   rating: number
+  ratings: RatingsByTime
+  peakRatings: RatingsByTime
   ratedGames: number
+  ratedGamesByTime: RatedGamesByTime
   points: number
   lifetime: number
   upgrades: Upgrades
@@ -77,9 +167,16 @@ interface ProfileData {
   unlockedRogueItems: RogueItemId[]
   themes: string[]
   theme: string
+  pieceSets: PieceSetId[]
+  pieceSet: PieceSetId
+  practicedOpenings: string[]
+  completedEndgames: string[]
+  activityDates: string[]
+  hallOfFame: RogueBuildRecord[]
   games: SavedGame[]
   puzzles: Puzzle[]
   eloHistory: { date: number; elo: number }[]
+  eloHistoryByTime: EloHistoryByTime
   run: Run | null
   roguelikeRun: RoguelikeRun | null
   stats: {
@@ -91,6 +188,8 @@ interface ProfileData {
     crowns: number
     bestRogueRound: number
     rogueRuns: number
+    bestRush?: number
+    bestUpset?: { rivalName: string; rivalElo: number; diff: number; date: number }
     dailyBest?: { date: string; round: number }
   }
   settings: Settings
@@ -98,12 +197,16 @@ interface ProfileData {
 
 interface ProfileActions {
   onboard(rating: number): void
-  completeCalibration(rating: number): void
+  completeCalibration(rating: number, timeControl?: TimeControlId): void
   rename(name: string): void
   buyUpgrade(id: UpgradeId): void
   toggleEquip(id: UpgradeId): void
   unlockRogueItems(ids: RogueItemId[]): void
   buyTheme(id: string): void
+  buyPieceSet(id: PieceSetId): void
+  markOpeningPracticed(name: string): void
+  markEndgameCompleted(id: string): void
+  recordRushScore(score: number): void
   startRun(baseElo: number): void
   chooseRival(column: number): void
   takeRelic(id: RelicId): void
@@ -137,7 +240,10 @@ const INITIAL: ProfileData = {
   onboarded: false,
   name: '',
   rating: 600,
+  ratings: makeRatings(600),
+  peakRatings: makeRatings(600),
   ratedGames: 0,
+  ratedGamesByTime: makeRatedGames(0),
   points: 0,
   lifetime: 0,
   upgrades: NO_UPGRADES,
@@ -145,13 +251,20 @@ const INITIAL: ProfileData = {
   unlockedRogueItems: DEFAULT_UNLOCKED_ROGUE_ITEMS,
   themes: ['club'],
   theme: 'club',
+  pieceSets: ['classic'],
+  pieceSet: 'classic',
+  practicedOpenings: [],
+  completedEndgames: [],
+  activityDates: [],
+  hallOfFame: [],
   games: [],
   puzzles: [],
   eloHistory: [],
+  eloHistoryByTime: makeEloHistories(),
   run: null,
   roguelikeRun: null,
-  stats: { win: 0, loss: 0, draw: 0, brilliant: 0, bestRank: 0, crowns: 0, bestRogueRound: 0, rogueRuns: 0 },
-  settings: { sound: true, reviewDepth: 16 },
+  stats: { win: 0, loss: 0, draw: 0, brilliant: 0, bestRank: 0, crowns: 0, bestRogueRound: 0, rogueRuns: 0, bestRush: 0 },
+  settings: { sound: true, reviewDepth: 16, darkMode: false },
 }
 
 // localStorage ronda los 5 MB; con revisión incluida una partida larga ocupa unos 15 KB.
@@ -171,15 +284,57 @@ export const useProfile = create<ProfileData & ProfileActions>()(
     (set, get) => ({
       ...INITIAL,
 
-      onboard: (rating) => set({ onboarded: true, rating, eloHistory: [{ date: Date.now(), elo: rating }] }),
-      completeCalibration: (rating) =>
-        set((s) => ({
+      onboard: (rating) => {
+        const entry = [{ date: Date.now(), elo: rating }]
+        set({
           onboarded: true,
           rating,
-          eloHistory: !s.onboarded && s.eloHistory.length === 0
-            ? [{ date: Date.now(), elo: rating }]
-            : [...s.eloHistory, { date: Date.now(), elo: rating }].slice(-80),
-        })),
+          ratings: makeRatings(rating),
+          peakRatings: makeRatings(rating),
+          ratedGamesByTime: makeRatedGames(0),
+          eloHistory: entry,
+          eloHistoryByTime: makeEloHistories(entry),
+        })
+      },
+      completeCalibration: (rating, timeControl) =>
+        set((s) => {
+          const now = Date.now()
+          if (!s.onboarded || !timeControl) {
+            const nextRatings = makeRatings(rating)
+            const nextPeaks = !s.onboarded
+              ? makeRatings(rating)
+              : Object.fromEntries(TIME_CONTROL_IDS.map((id) => [id, Math.max(s.peakRatings[id] ?? 0, rating)])) as RatingsByTime
+            const nextHistories = Object.fromEntries(
+              TIME_CONTROL_IDS.map((id) => {
+                const prev = s.eloHistoryByTime[id] ?? []
+                const next = !s.onboarded && prev.length === 0
+                  ? [{ date: now, elo: rating }]
+                  : [...prev, { date: now, elo: rating }].slice(-80)
+                return [id, next]
+              }),
+            ) as EloHistoryByTime
+            return {
+              onboarded: true,
+              rating,
+              ratings: nextRatings,
+              peakRatings: nextPeaks,
+              eloHistory: nextHistories[DEFAULT_TIME_CONTROL],
+              eloHistoryByTime: nextHistories,
+            }
+          }
+          const nextRatings = { ...s.ratings, [timeControl]: rating }
+          const nextPeaks = { ...s.peakRatings, [timeControl]: Math.max(s.peakRatings[timeControl] ?? 0, rating) }
+          const nextTcHistory = [...(s.eloHistoryByTime[timeControl] ?? []), { date: now, elo: rating }].slice(-80)
+          const nextHistories = { ...s.eloHistoryByTime, [timeControl]: nextTcHistory }
+          return {
+            onboarded: true,
+            rating: nextRatings[DEFAULT_TIME_CONTROL],
+            ratings: nextRatings,
+            peakRatings: nextPeaks,
+            eloHistory: nextHistories[DEFAULT_TIME_CONTROL],
+            eloHistoryByTime: nextHistories,
+          }
+        }),
       rename: (name) => set({ name: name.slice(0, 24) }),
 
       buyUpgrade: (id) => {
@@ -222,6 +377,29 @@ export const useProfile = create<ProfileData & ProfileActions>()(
         if (points < theme.cost) return
         set({ points: points - theme.cost, themes: [...themes, id], theme: id })
       },
+
+      buyPieceSet: (id) => {
+        const { points, pieceSets } = get()
+        if (pieceSets.includes(id)) return set({ pieceSet: id })
+        const meta = PIECE_SETS.find((p) => p.id === id)
+        if (!meta || points < meta.cost) return
+        set({ points: points - meta.cost, pieceSets: [...pieceSets, id], pieceSet: id })
+      },
+
+      markOpeningPracticed: (name) =>
+        set((s) => (s.practicedOpenings.includes(name) ? s : { practicedOpenings: [...s.practicedOpenings, name] })),
+
+      markEndgameCompleted: (id) =>
+        set((s) => ({
+          completedEndgames: s.completedEndgames.includes(id) ? s.completedEndgames : [...s.completedEndgames, id],
+          activityDates: recordToday(s.activityDates),
+        })),
+
+      recordRushScore: (score) =>
+        set((s) => ({
+          activityDates: recordToday(s.activityDates),
+          stats: { ...s.stats, bestRush: Math.max(s.stats.bestRush ?? 0, score) },
+        })),
 
       startRun: (baseElo) => set({ run: newRun(baseElo, get().upgrades) }),
       chooseRival: (column) => {
@@ -408,10 +586,34 @@ export const useProfile = create<ProfileData & ProfileActions>()(
                 bestRogueRound: Math.max(s.stats.bestRogueRound, roguelikeRun?.roundsWon ?? 0),
                 dailyBest: nextDaily,
               }
-          const nextRating = rated && outcome ? newRating(s.rating, game.rivalElo!, outcome, s.ratedGames) : s.rating
-          const nextEloHistory = rated && outcome
-            ? [...s.eloHistory, { date: game.date, elo: nextRating }].slice(-80)
-            : s.eloHistory
+          const tc: TimeControlId = game.timeControl ?? DEFAULT_TIME_CONTROL
+          const currentTcRating = s.ratings[tc] ?? s.rating
+          const currentTcGames = s.ratedGamesByTime[tc] ?? 0
+          const nextTcRating = rated && outcome ? newRating(currentTcRating, game.rivalElo!, outcome, currentTcGames) : currentTcRating
+          const nextRatings = rated && outcome ? { ...s.ratings, [tc]: nextTcRating } : s.ratings
+          const nextRatedGamesByTime = rated ? { ...s.ratedGamesByTime, [tc]: currentTcGames + 1 } : s.ratedGamesByTime
+          const nextEloHistoryByTime = rated && outcome
+            ? { ...s.eloHistoryByTime, [tc]: [...(s.eloHistoryByTime[tc] ?? []), { date: game.date, elo: nextTcRating }].slice(-80) }
+            : s.eloHistoryByTime
+          const nextRating = nextRatings[DEFAULT_TIME_CONTROL]
+          const nextPeakRatings = rated && outcome
+            ? { ...s.peakRatings, [tc]: Math.max(s.peakRatings[tc] ?? 0, nextTcRating) }
+            : s.peakRatings
+          const nextEloHistory = nextEloHistoryByTime[DEFAULT_TIME_CONTROL]
+          const rivalName = game.playerColor === 'w' ? game.black : game.white
+          const upsetDiff = outcome === 'win' && game.rivalElo ? game.rivalElo - currentTcRating : -Infinity
+          const prevUpset = s.stats.bestUpset
+          const nextBestUpset = outcome === 'win' && game.rivalElo && (!prevUpset || upsetDiff > prevUpset.diff || (upsetDiff === prevUpset.diff && game.rivalElo > prevUpset.rivalElo))
+            ? { rivalName, rivalElo: game.rivalElo, diff: upsetDiff, date: game.date }
+            : prevUpset
+          const nextHallOfFame = game.mode === 'roguelike' && roguelikeRun?.stage === 'lost' && roguelikeRun.roundsWon > 0
+            ? [
+                ...s.hallOfFame,
+                { date: game.date, round: roguelikeRun.roundsWon, baseElo: roguelikeRun.baseElo, items: [...roguelikeRun.runItems] },
+              ]
+                .sort((a, b) => b.round - a.round || b.baseElo - a.baseElo)
+                .slice(0, 5)
+            : s.hallOfFame
           const nextPuzzles = [...puzzles, ...s.puzzles].slice(0, MAX_PUZZLES)
           const fresh = evaluateProfileMissions(
             {
@@ -429,14 +631,20 @@ export const useProfile = create<ProfileData & ProfileActions>()(
             games: [game, ...s.games].slice(0, MAX_GAMES),
             puzzles: nextPuzzles,
             eloHistory: nextEloHistory,
+            eloHistoryByTime: nextEloHistoryByTime,
             points: s.points + gained,
             lifetime: s.lifetime + gained,
             rating: nextRating,
+            ratings: nextRatings,
+            peakRatings: nextPeakRatings,
             ratedGames: s.ratedGames + (rated ? 1 : 0),
+            ratedGamesByTime: nextRatedGamesByTime,
+            activityDates: recordToday(s.activityDates),
+            hallOfFame: nextHallOfFame,
             run,
             roguelikeRun,
             unlockedRogueItems: fresh.length ? [...s.unlockedRogueItems, ...fresh] : s.unlockedRogueItems,
-            stats: nextStats,
+            stats: { ...nextStats, bestUpset: nextBestUpset },
           }
         }),
 
@@ -446,7 +654,19 @@ export const useProfile = create<ProfileData & ProfileActions>()(
 
       solvePuzzle: (id, points) =>
         set((s) => {
-          const nextPuzzles = s.puzzles.map((p) => (p.id === id ? { ...p, solved: true } : p))
+          const now = Date.now()
+          const nextPuzzles = s.puzzles.map((p) => {
+            if (p.id !== id) return p
+            const prevLevel = p.level ?? 0
+            const nextLevel = points > 0 ? prevLevel + 1 : 0
+            const days = SRS_INTERVAL_DAYS[nextLevel - 1]
+            return {
+              ...p,
+              solved: true,
+              level: nextLevel,
+              nextReview: days ? now + days * DAY_MS : undefined,
+            }
+          })
           const fresh = evaluateProfileMissions(
             {
               puzzlesSolved: nextPuzzles.filter((p) => p.solved).length,
@@ -463,6 +683,7 @@ export const useProfile = create<ProfileData & ProfileActions>()(
             puzzles: nextPuzzles,
             points: s.points + points,
             lifetime: s.lifetime + points,
+            activityDates: recordToday(s.activityDates),
             unlockedRogueItems: fresh.length ? [...s.unlockedRogueItems, ...fresh] : s.unlockedRogueItems,
           }
         }),
@@ -475,18 +696,37 @@ export const useProfile = create<ProfileData & ProfileActions>()(
         known.upgrades = upgrades
         known.equipped = sanitizeEquipped(data.equipped, upgrades)
         known.unlockedRogueItems = sanitizeUnlockedRogueItems(data.unlockedRogueItems)
+        known.ratings = sanitizeRatings(data.ratings, data.rating)
+        known.peakRatings = sanitizeRatings(data.peakRatings, data.rating)
+        known.ratedGamesByTime = sanitizeRatedGames(data.ratedGamesByTime, data.ratedGames ?? 0)
+        const legacyHistory = Array.isArray(data.eloHistory) ? data.eloHistory : []
+        known.eloHistoryByTime = sanitizeEloHistories(data.eloHistoryByTime, legacyHistory, known.ratings)
+        known.rating = known.ratings[DEFAULT_TIME_CONTROL]
+        known.eloHistory = known.eloHistoryByTime[DEFAULT_TIME_CONTROL]
+        known.pieceSets = Array.isArray(data.pieceSets) && data.pieceSets.length ? data.pieceSets : ['classic']
+        known.pieceSet = data.pieceSet ?? 'classic'
+        known.practicedOpenings = Array.isArray(data.practicedOpenings) ? data.practicedOpenings : []
+        known.completedEndgames = Array.isArray(data.completedEndgames) ? data.completedEndgames : []
+        known.activityDates = Array.isArray(data.activityDates) ? data.activityDates : []
+        known.hallOfFame = Array.isArray(data.hallOfFame) ? data.hallOfFame : []
         known.stats = { ...INITIAL.stats, ...data.stats }
         set(known)
       },
       reset: () => set(INITIAL),
     }),
     {
-      name: 'roguemate-profile',
+      name: 'chessrun-profile',
       version: 1,
       // Las mejoras añadidas en versiones futuras no existirán en los perfiles guardados.
       merge: (saved, current) => {
         const s = (saved ?? {}) as Partial<ProfileData>
         const upgrades = { ...current.upgrades, ...s.upgrades }
+        const baseRating = Number.isFinite(s.rating) ? s.rating! : current.rating
+        const ratings = sanitizeRatings(s.ratings, baseRating)
+        const peakRatings = sanitizeRatings(s.peakRatings, baseRating)
+        const ratedGamesByTime = sanitizeRatedGames(s.ratedGamesByTime, s.ratedGames ?? 0)
+        const legacyHistory = Array.isArray(s.eloHistory) ? s.eloHistory : []
+        const eloHistoryByTime = sanitizeEloHistories(s.eloHistoryByTime, legacyHistory, ratings)
         const rr = s.roguelikeRun
           ? {
               ...s.roguelikeRun,
@@ -501,10 +741,21 @@ export const useProfile = create<ProfileData & ProfileActions>()(
         return {
           ...current,
           ...s,
+          rating: ratings[DEFAULT_TIME_CONTROL],
+          ratings,
+          peakRatings,
+          ratedGamesByTime,
           upgrades,
           equipped: sanitizeEquipped(s.equipped, upgrades),
           unlockedRogueItems: sanitizeUnlockedRogueItems(s.unlockedRogueItems),
-          eloHistory: Array.isArray(s.eloHistory) ? s.eloHistory : [],
+          pieceSets: Array.isArray(s.pieceSets) && s.pieceSets.length ? s.pieceSets : current.pieceSets,
+          pieceSet: s.pieceSet ?? current.pieceSet,
+          practicedOpenings: Array.isArray(s.practicedOpenings) ? s.practicedOpenings : [],
+          completedEndgames: Array.isArray(s.completedEndgames) ? s.completedEndgames : [],
+          activityDates: Array.isArray(s.activityDates) ? s.activityDates : [],
+          hallOfFame: Array.isArray(s.hallOfFame) ? s.hallOfFame : [],
+          eloHistory: eloHistoryByTime[DEFAULT_TIME_CONTROL],
+          eloHistoryByTime,
           roguelikeRun: rr,
           stats: { ...current.stats, ...s.stats },
           settings: { ...current.settings, ...s.settings },

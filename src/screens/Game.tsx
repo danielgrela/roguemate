@@ -1,5 +1,6 @@
 import type { DrawShape } from '@lichess-org/chessground/draw'
 import type { Key } from '@lichess-org/chessground/types'
+import type { Color, PieceSymbol } from 'chess.js'
 import { Chess } from 'chess.js'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
@@ -12,12 +13,13 @@ import { BOARD_POWER_INFO } from '../lib/boardPowers.ts'
 import { PERSONALITIES } from '../lib/bot.ts'
 import { CALIBRATION_MIN_MOVES } from '../lib/calibration.ts'
 import { formatScore, isSpecialMove, materialDiff, uciParts } from '../lib/chess.ts'
-import { CLASS_INFO, type MoveClass } from '../lib/classify.ts'
+import { CLASS_INFO, gameAccuracy, type MoveClass } from '../lib/classify.ts'
 import { openingName } from '../lib/openings.ts'
-import { MODS, UPGRADES, type ChargeId } from '../lib/rogue.ts'
+import { BOSS_RULES, MODS, timeControlById, UPGRADES, type ChargeId } from '../lib/rogue.ts'
 import { activeSynergies, CURSES, foggedFen, formatItemId, QUALITY_INFO, rogueItemById, SYNERGIES, visibleSquares } from '../lib/roguelike.ts'
 import { go } from '../lib/router.ts'
 import { hangingPieces } from '../lib/see.ts'
+import { shareVictoryCard } from '../lib/shareCard.ts'
 import { currentFen, effectiveElo, useClock, useGame } from '../store/game.ts'
 import { useProfile } from '../store/profile.ts'
 
@@ -30,6 +32,29 @@ function clockText(ms: number) {
   const s = Math.ceil(ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
+
+const Captured = memo(function Captured({
+  pieces,
+  color,
+  lead,
+}: {
+  pieces: PieceSymbol[]
+  color: Color
+  lead: number
+}) {
+  if (!pieces.length && lead <= 0) return null
+  const ordered = [...pieces].reverse()
+  return (
+    <div className="captured-row" aria-label={lead > 0 ? `Ventaja de material +${lead}` : 'Piezas capturadas'}>
+      <span className="captured-pieces">
+        {ordered.map((p, i) => (
+          <Piece key={`${p}-${i}`} type={p} color={color} size={18} />
+        ))}
+      </span>
+      {lead > 0 && <b className="captured-lead">+{lead}</b>}
+    </div>
+  )
+})
 
 const Clock = memo(function Clock({ color }: { color: 'w' | 'b' }) {
   const ms = useClock((c) => c.clocks?.[color])
@@ -185,6 +210,7 @@ function Result() {
   const s = useGame(
     useShallow((st) => ({
       config: st.config!,
+      moves: st.moves,
       outcome: st.outcome,
       reason: st.reason,
       reward: st.reward,
@@ -195,12 +221,43 @@ function Result() {
     })),
   )
   const { run, roguelikeRun } = useProfile(useShallow((p) => ({ run: p.run, roguelikeRun: p.roguelikeRun })))
+  const [sharedMsg, setSharedMsg] = useState('')
   const config = s.config
   const isCalibration = config.mode === 'calibration'
   const lives = config.mode === 'run' ? run?.lives : config.mode === 'roguelike' ? roguelikeRun?.lives : undefined
+  const tcLabel = timeControlById(config.timeControl).label
   const title = isCalibration
-    ? 'ELO calibrado'
-    : s.outcome === 'win' ? 'Victoria' : s.outcome === 'draw' ? 'Tablas' : 'Derrota'
+    ? (s.calibrationFromOnboarding ? 'ELO calibrado' : `ELO calibrado (${tcLabel})`)
+    : config.localPvp
+      ? (s.outcome === 'draw' ? 'Tablas' : s.outcome === 'win' ? 'Ganan blancas' : 'Ganan negras')
+      : s.outcome === 'win' ? 'Victoria' : s.outcome === 'draw' ? 'Tablas' : 'Derrota'
+  const mineMoves = s.moves.filter((m) => !isSpecialMove(m.uci) && m.before.split(' ')[1] === config.color)
+  const losses = mineMoves.filter((m) => m.loss !== undefined && m.cls !== 'libro' && m.cls !== 'forzada').map((m) => m.loss!)
+  const acc = gameAccuracy(losses)
+  const brilliantCount = mineMoves.filter((m) => m.cls === 'brillante' || m.cls === 'genial').length
+  const blunderCount = mineMoves.filter((m) => m.cls === 'grave' || m.cls === 'error').length
+  const doShare = async () => {
+    try {
+      const modeLabel = config.mode === 'roguelike' ? `Roguelike · R${config.roundNumber ?? 1}` : config.mode === 'run' ? 'Escalada' : tcLabel
+      const res = await shareVictoryCard({
+        title,
+        subtitle: config.localPvp ? `Partida local · ${s.reason}` : `Contra ${config.rival.name} (${config.rival.elo} ELO)`,
+        stats: [
+          { label: 'Modo', value: modeLabel },
+          { label: 'Precisión', value: acc !== null ? `${Math.round(acc)}%` : '—' },
+          { label: 'Jugadas', value: String(mineMoves.length) },
+        ],
+        footer: config.mode === 'roguelike' && roguelikeRun?.runItems.length
+          ? `Build: ${roguelikeRun.runItems.slice(0, 4).map((id) => rogueItemById(id).name).join(' · ')}`
+          : s.ratingChange !== 0
+            ? `ELO ${tcLabel}: ${s.ratingChange > 0 ? `+${s.ratingChange}` : s.ratingChange}`
+            : undefined,
+      })
+      setSharedMsg(res === 'shared' ? 'Compartido.' : 'Imagen guardada.')
+    } catch {
+      setSharedMsg('')
+    }
+  }
   const leave = (action: () => void) => () => {
     action()
     s.close()
@@ -233,18 +290,28 @@ function Result() {
       {config.mode === 'roguelike' ? (
         <p className="elo-note">Sin ELO</p>
       ) : s.ratingChange !== 0 ? (
-        <p className="elo-note">ELO {s.ratingChange > 0 ? `+${s.ratingChange}` : s.ratingChange}</p>
+        <p className="elo-note">ELO {tcLabel} {s.ratingChange > 0 ? `+${s.ratingChange}` : s.ratingChange}</p>
       ) : null}
       {!s.reward ? <p>Contando…</p> : (
         <>
-          {config.mode !== 'roguelike' ? (
+          {!config.localPvp && acc !== null && (
+            <dl className="result-summary" aria-label="Resumen rápido">
+              <div><dt>Precisión</dt><dd>{Math.round(acc)}%</dd></div>
+              <div><dt>Brillantes</dt><dd>{brilliantCount}</dd></div>
+              <div><dt>Errores</dt><dd>{blunderCount}</dd></div>
+            </dl>
+          )}
+          {config.mode !== 'roguelike' && !config.localPvp ? (
             <Points value={s.reward.total} big />
           ) : s.outcome === 'win' && roguelikeRun ? (
             <p className="gold-tag">Oro de run: <strong>{roguelikeRun.gold}</strong></p>
           ) : null}
-          <button className="btn primary big" onClick={leave(() => go('jugar', config.mode))}>Continuar</button>
-          <button className="btn big" onClick={leave(() => go('analisis', config.id))}>Analizar</button>
-          {config.mode !== 'roguelike' && (
+          <button className="btn primary big" onClick={leave(() => go(config.endgameId ? 'jugadas' : 'jugar', config.endgameId ? undefined : config.mode))}>Continuar</button>
+          <div className="row">
+            <button className="btn" onClick={leave(() => go('analisis', config.id))}>Analizar</button>
+            <button className="btn" onClick={() => void doShare()}>{sharedMsg || 'Compartir'}</button>
+          </div>
+          {config.mode !== 'roguelike' && !config.localPvp && (
             <details className="options">
               <summary>Desglose</summary>
               <dl className="tally">
@@ -330,7 +397,7 @@ export function GameScreen() {
     () => (xray && !fogActive ? [...hangingPieces(shownFen, 'w').map((h) => ({ ...h, color: 'w' })), ...hangingPieces(shownFen, 'b').map((h) => ({ ...h, color: 'b' }))] : []),
     [shownFen, xray, fogActive],
   )
-  const { diff } = useMemo(() => materialDiff(fen), [fen])
+  const { taken, diff } = useMemo(() => materialDiff(fen), [fen])
   const shapes = useMemo<DrawShape[]>(() => {
     if (!config) return []
     const out: DrawShape[] = hanging.map((h) => ({ orig: h.square as Key, brush: h.color === config.color ? 'red' : 'green' }))
@@ -358,8 +425,12 @@ export function GameScreen() {
     )
   }
 
-  const myTurn = fen.split(' ')[1] === config.color
+  const turn = fen.split(' ')[1] as 'w' | 'b'
+  const myTurn = config.localPvp ? true : turn === config.color
   const canMove = s.status === 'playing' && myTurn && !s.thinking && !s.tentative && !s.pendingDraft
+  const premoveColor = !config.localPvp && !isCalibration && s.status === 'playing' && !s.pendingDraft && !s.tentative
+    ? config.color
+    : undefined
 
   const mineIndex = s.moves.findLastIndex((m) => !isSpecialMove(m.uci) && m.before.split(' ')[1] === config.color)
   const mine = s.moves[mineIndex]
@@ -370,7 +441,7 @@ export function GameScreen() {
     ? false
     : isRoguelike
       ? !!s.matchFlags.evalbar
-      : !silenced && ((upgrades.evalbar > 0 && equipped.includes('evalbar')) || (config.mode === 'run' && run?.relics.includes('crystal')))
+      : !silenced && (upgrades.evalbar > 0 || (config.mode === 'run' && run?.relics.includes('crystal')))
   const skipCalibration = () => {
     if (!onboarded) {
       useProfile.getState().onboard(config.rival.elo)
@@ -389,6 +460,7 @@ export function GameScreen() {
   const runItems = isRoguelike ? (roguelikeRun?.runItems ?? []) : []
   const synergies = isRoguelike ? activeSynergies(runItems) : []
   const curseInfo = config.curse ? CURSES[config.curse] : null
+  const bossRuleInfo = config.rival.bossRule ? BOSS_RULES[config.rival.bossRule] : null
   const personalityInfo = config.rival.personality ? PERSONALITIES[config.rival.personality] : null
 
   return (
@@ -405,13 +477,14 @@ export function GameScreen() {
         )}
         <p className={s.thinking ? 'rival-name thinking' : 'rival-name'}>
           <Piece type={config.rival.piece} color={rivalColor} size={40} />
-          <strong>{config.rival.name}</strong>
-          <span>
-            {liveElo !== config.rival.elo ? (
-              <><s className="elo-old">{config.rival.elo}</s> {liveElo}</>
-            ) : config.rival.elo}
-          </span>
-          {lead < 0 && <b>+{-lead}</b>}
+          <strong>{config.localPvp ? 'Negras' : config.rival.name}</strong>
+          {!config.localPvp && (
+            <span>
+              {liveElo !== config.rival.elo ? (
+                <><s className="elo-old">{config.rival.elo}</s> {liveElo}</>
+              ) : config.rival.elo}
+            </span>
+          )}
         </p>
         <Clock color={rivalColor} />
         <button className="round" aria-label="Más" aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon name="more" /></button>
@@ -452,7 +525,9 @@ export function GameScreen() {
         )}
       </header>
 
+      {bossRuleInfo && <p className="curse-strip"><strong>{bossRuleInfo.name}:</strong> {bossRuleInfo.text}</p>}
       {curseInfo && <p className="curse-strip"><strong>{curseInfo.name}:</strong> {curseInfo.text}</p>}
+      <Captured pieces={taken[rivalColor]} color={config.color} lead={lead < 0 ? -lead : 0} />
       {showEval && <EvalBar white={s.whiteWin} label={formatScore(s.whiteScore)} flipped={config.color === 'b'} />}
       <Board
         fen={shownFen}
@@ -461,11 +536,13 @@ export function GameScreen() {
         orientation={config.color}
         lastMove={lastNormalMove}
         onMove={canMove ? handleMove : undefined}
+        premoveColor={premoveColor}
         shapes={shapes}
         badge={badge}
       />
 
       <footer className="game-bottom">
+        <Captured pieces={taken[config.color]} color={rivalColor} lead={lead > 0 ? lead : 0} />
         {s.error && <p role="alert">{s.error}</p>}
         {s.warning ? (
           <div className="ask" role="alert">
@@ -486,11 +563,10 @@ export function GameScreen() {
                 {s.notice ? s.notice : (
                   <>
                     {praised && <><i style={{ background: CLASS_INFO[praised.cls!].color }} />{CLASS_INFO[praised.cls!].label}{praised.points > 0 && ` +${praised.points}`}</>}
-                    {!praised && canMove && 'Te toca'}
+                    {!praised && canMove && (config.localPvp ? (turn === 'w' ? 'Juegan blancas' : 'Juegan negras') : 'Te toca')}
                   </>
                 )}
               </p>
-              {lead > 0 && <b>+{lead}</b>}
               <Clock color={config.color} />
             </div>
             {isCalibration ? (

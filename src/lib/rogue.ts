@@ -1,5 +1,6 @@
 import type { IconName } from '../components/Icon.tsx'
 import { MAX_ELO, MIN_ELO, PERSONALITY_LIST, type PersonalityId } from './bot.ts'
+import { randomRivalName } from './rivals.ts'
 
 export type ChargeId = 'rewind' | 'warn' | 'hint' | 'intent' | 'oracle' | 'hourglass' | 'blunder' | 'brilliant'
 export type Charges = Record<ChargeId, number>
@@ -22,6 +23,24 @@ export const TIME_CONTROLS = [
   { id: 'classic15', label: 'Clásica 15+10', minutes: 15, increment: 10 },
   { id: 'none', label: 'Sin reloj', minutes: 0, increment: 0 },
 ] as const
+
+export type TimeControlId = (typeof TIME_CONTROLS)[number]['id']
+export const TIME_CONTROL_IDS: readonly TimeControlId[] = TIME_CONTROLS.map((tc) => tc.id)
+export const DEFAULT_TIME_CONTROL: TimeControlId = 'rapid10'
+
+export function timeControlById(id: TimeControlId) {
+  return TIME_CONTROLS.find((tc) => tc.id === id) ?? TIME_CONTROLS[2]
+}
+
+export function timeControlForClock(minutes: number, increment: number): TimeControlId {
+  const match = TIME_CONTROLS.find((tc) => tc.minutes === minutes && tc.increment === increment)
+  if (match) return match.id
+  if (minutes <= 0) return 'none'
+  if (minutes <= 3) return 'blitz3'
+  if (minutes <= 5) return 'blitz5'
+  if (minutes <= 10) return 'rapid10'
+  return 'classic15'
+}
 
 // ---------- Mejoras permanentes ----------
 
@@ -51,7 +70,7 @@ export const UPGRADES: Upgrade[] = [
   { id: 'blunder', category: 'loadout', name: 'Despiste', icon: 'down', base: 180, max: 3, isCharge: true, text: 'El rival falla su siguiente jugada.' },
   { id: 'brilliant', category: 'loadout', name: 'Destello', icon: 'gem', base: 900, max: 1, isCharge: true, text: 'Avisa y señala jugadas brillantes.' },
   { id: 'xray', category: 'loadout', name: 'Rayos X', icon: 'target', base: 250, max: 1, text: 'Marca piezas colgadas.' },
-  { id: 'evalbar', category: 'loadout', name: 'Balanza', icon: 'scale', base: 400, max: 1, text: 'Barra de evaluación en vivo.' },
+  { id: 'evalbar', category: 'meta', name: 'Balanza', icon: 'scale', base: 400, max: 1, text: 'Barra de evaluación en vivo.' },
   { id: 'heart', category: 'meta', name: 'Corazón', icon: 'heart', base: 300, max: 2, text: '+1 vida en Escalada y Roguelike.' },
   { id: 'greed', category: 'meta', name: 'Codicia', icon: 'plus', base: 200, max: 5, text: '+10 % fichas siempre.' },
   { id: 'choice', category: 'meta', name: 'Buen ojo', icon: 'gem', base: 500, max: 1, text: '4 opciones en lugar de 3.' },
@@ -127,12 +146,24 @@ export const LAST_RANK = 8
 export const BASE_LIVES = 3
 export const RUN_COMPLETE_POINTS = 300
 
+export type BossRuleId = 'time_thief' | 'no_castle' | 'white_first' | 'london_master'
+
+export const BOSS_RULES: Record<BossRuleId, { name: string; text: string }> = {
+  time_thief: { name: 'Ladrón de tiempo', text: 'Cada jaque rival te roba 10 s del reloj.' },
+  no_castle: { name: 'Sin enroque', text: 'Nadie puede enrocar en esta partida.' },
+  white_first: { name: 'Iniciativa blanca', text: 'El jefe siempre sale con blancas.' },
+  london_master: { name: 'Furia táctica', text: 'Juega líneas agudas desde la jugada 1.' },
+}
+
+export const BOSS_RULE_LIST: readonly BossRuleId[] = Object.keys(BOSS_RULES) as BossRuleId[]
+
 export interface Rival {
   name: string
   piece: 'p' | 'n' | 'b' | 'r' | 'q' | 'k'
   elo: number
   mods: ModId[]
   personality?: PersonalityId
+  bossRule?: BossRuleId
 }
 export interface Run {
   rank: number
@@ -148,21 +179,9 @@ export interface Run {
   column: number
 }
 
-const NAMES: Record<Exclude<Rival['piece'], 'q' | 'k'>, string[]> = {
-  p: ['Peón Paco', 'Peona Remedios', 'El Aislado', 'El Doblado', 'Peón de Torre', 'La Pasada'],
-  n: ['Caballo Loco', 'La Saltacharcos', 'Jinete sin Prisa', 'Horquilla Herrera', 'El Caballo de Borde'],
-  b: ['Alfil Malo', 'La Diagonal', 'Monseñor Fianchetto', 'El de Casillas Negras', 'Clavada Clara'],
-  r: ['Torre Coja', 'La Séptima', 'Don Enroque', 'Columna Abierta', 'El Torreón'],
-}
-const BOSSES: Record<number, Rival[]> = {
-  4: [
-    { name: 'La Dama de Hierro', piece: 'q', elo: 0, mods: ['boss'] },
-    { name: 'La Dama Envenenada', piece: 'q', elo: 0, mods: ['boss'] },
-  ],
-  8: [
-    { name: 'El Rey Ahogado', piece: 'k', elo: 0, mods: ['boss'] },
-    { name: 'El Rey en Jaque', piece: 'k', elo: 0, mods: ['boss'] },
-  ],
+const BOSS_PIECES: Record<number, Rival['piece']> = {
+  4: 'q',
+  8: 'k',
 }
 
 type Rng = () => number
@@ -172,25 +191,30 @@ export const rankElo = (baseElo: number, rank: number) => baseElo + (rank - 1) *
 
 export function rivalOptions(baseElo: number, rank: number, relics: RelicId[], rng: Rng = Math.random): Rival[] {
   const poison = relics.filter((r) => r === 'poison').length * 60
-  const withElo = (r: Rival): Rival => {
-    const elo = rankElo(baseElo, rank) - poison + r.mods.reduce((s, m) => s + MODS[m].elo, 0)
+  const build = (piece: Rival['piece'], mods: ModId[], exclude: readonly string[] = []): Rival => {
+    const raw = rankElo(baseElo, rank) - poison + mods.reduce((s, m) => s + MODS[m].elo, 0)
+    const elo = Math.min(MAX_ELO, Math.max(MIN_ELO, Math.round(raw / 10) * 10))
     return {
-      ...r,
-      elo: Math.min(MAX_ELO, Math.max(MIN_ELO, Math.round(elo / 10) * 10)),
-      personality: r.personality ?? pick(PERSONALITY_LIST, rng),
+      name: randomRivalName(elo, rng, exclude),
+      piece,
+      elo,
+      mods,
+      personality: pick(PERSONALITY_LIST, rng),
     }
   }
-  if (BOSSES[rank]) return [withElo(pick(BOSSES[rank], rng))]
+  if (BOSS_PIECES[rank]) {
+    const boss = build(BOSS_PIECES[rank], ['boss'])
+    const bossRule = pick(BOSS_RULE_LIST, rng)
+    return [{ ...boss, bossRule, personality: bossRule === 'london_master' ? 'aggressive' : boss.personality }]
+  }
 
   const pieces = rank < 3 ? (['p', 'n'] as const) : rank < 6 ? (['n', 'b'] as const) : (['b', 'r'] as const)
   // Siempre hay un camino tranquilo y otro con riesgo y más recompensa.
   const calm = pick<ModId[]>([[], [], ['black'], ['maimed']], rng)
   const risky = pick<ModId[]>([['elite'], ['blitz'], ['silence'], ['handicap']], rng)
-  const first = pick(NAMES[pieces[0]], rng)
-  const options = [
-    withElo({ name: first, piece: pieces[0], elo: 0, mods: calm }),
-    withElo({ name: pick(NAMES[pieces[1]], rng), piece: pieces[1], elo: 0, mods: risky }),
-  ]
+  const first = build(pieces[0], calm)
+  const second = build(pieces[1], risky, [first.name])
+  const options = [first, second]
   return rng() < 0.5 ? options : options.reverse()
 }
 

@@ -3,6 +3,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { Icon } from '../components/Icon.tsx'
 import { ItemSprite } from '../components/ItemSprite.tsx'
 import { Points } from '../components/ui.tsx'
+import { PIECE_SETS, pieceSvg } from '../lib/pieces.ts'
 import { MAX_EQUIPPED, THEMES, UPGRADES, upgradeCost, type Upgrade } from '../lib/rogue.ts'
 import { formatItemId, QUALITIES, QUALITY_INFO, ROGUE_ITEMS, type RogueQuality } from '../lib/roguelike.ts'
 import { go } from '../lib/router.ts'
@@ -15,7 +16,10 @@ const SCOPE_LABEL = { instant: 'Uso', match: 'Partida', run: 'Run' } as const
 const PAGE_SIZE = 36
 
 export function ShopScreen() {
-  const { points, upgrades, equipped, unlockedRogueItems, themes, theme, buyUpgrade, toggleEquip, buyTheme } = useProfile(
+  const {
+    points, upgrades, equipped, unlockedRogueItems, themes, theme, pieceSets, pieceSet, darkMode,
+    buyUpgrade, toggleEquip, buyTheme, buyPieceSet, setSettings,
+  } = useProfile(
     useShallow((p) => ({
       points: p.points,
       upgrades: p.upgrades,
@@ -23,9 +27,14 @@ export function ShopScreen() {
       unlockedRogueItems: p.unlockedRogueItems,
       themes: p.themes,
       theme: p.theme,
+      pieceSets: p.pieceSets,
+      pieceSet: p.pieceSet,
+      darkMode: !!p.settings.darkMode,
       buyUpgrade: p.buyUpgrade,
       toggleEquip: p.toggleEquip,
       buyTheme: p.buyTheme,
+      buyPieceSet: p.buyPieceSet,
+      setSettings: p.setSettings,
     })),
   )
 
@@ -230,7 +239,11 @@ export function ShopScreen() {
 
       {tab === 'themes' && (
         <section className="shop-section">
-          <p>Colores del tablero.</p>
+          <label className="check">
+            <input type="checkbox" checked={darkMode} onChange={(e) => setSettings({ darkMode: e.target.checked })} />
+            Modo oscuro
+          </label>
+          <h2>Colores del tablero</h2>
           <ul className="themes">
             {THEMES.map((t) => {
               const owned = themes.includes(t.id)
@@ -240,6 +253,24 @@ export function ShopScreen() {
                     <span className="swatch" style={{ '--board-light': t.light, '--board-dark': t.dark } as React.CSSProperties} />
                     {t.name}
                     {!owned && <Points value={t.cost} />}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+          <h2>Estilos de piezas</h2>
+          <ul className="themes">
+            {PIECE_SETS.map((ps) => {
+              const owned = pieceSets.includes(ps.id)
+              return (
+                <li key={ps.id}>
+                  <button aria-pressed={pieceSet === ps.id} disabled={!owned && points < ps.cost} onClick={() => buyPieceSet(ps.id)}>
+                    <span className="piece-swatch" aria-hidden="true">
+                      <span className="piece-art" style={{ width: 42, height: 42 }} dangerouslySetInnerHTML={{ __html: pieceSvg('n', 'w', ps.id) }} />
+                      <span className="piece-art" style={{ width: 42, height: 42 }} dangerouslySetInnerHTML={{ __html: pieceSvg('q', 'b', ps.id) }} />
+                    </span>
+                    {ps.name}
+                    {!owned && <Points value={ps.cost} />}
                   </button>
                 </li>
               )

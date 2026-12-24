@@ -8,9 +8,8 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { legalDests, uciParts } from '../lib/chess.ts'
 import { CLASS_INFO, type MoveClass } from '../lib/classify.ts'
 import { installBoardPieces } from '../lib/pieces.ts'
+import { useProfile } from '../store/profile.ts'
 import { Piece } from './ui.tsx'
-
-let piecesInstalled = false
 
 interface Props {
   fen: string
@@ -22,6 +21,8 @@ interface Props {
   lastMove?: string
   /** Si falta, el tablero es de solo lectura. */
   onMove?: (uci: string) => void
+  /** Permite dejar un pre-move preparado mientras piensa el rival. */
+  premoveColor?: 'w' | 'b'
   shapes?: DrawShape[]
   badge?: { square: string; cls: MoveClass }
 }
@@ -51,7 +52,18 @@ function shapesKey(shapes: DrawShape[], badge?: Props['badge']): string {
 const FILES_W = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
 const RANKS_W = ['8', '7', '6', '5', '4', '3', '2', '1']
 
-export const Board = memo(function Board({ fen, displayFen, visibleSquares, orientation, lastMove, onMove, shapes = [], badge }: Props) {
+export const Board = memo(function Board({
+  fen,
+  displayFen,
+  visibleSquares,
+  orientation,
+  lastMove,
+  onMove,
+  premoveColor,
+  shapes = [],
+  badge,
+}: Props) {
+  const pieceSet = useProfile((p) => p.pieceSet)
   const host = useRef<HTMLDivElement>(null)
   const api = useRef<Api | null>(null)
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null)
@@ -72,14 +84,15 @@ export const Board = memo(function Board({ fen, displayFen, visibleSquares, orie
   }
 
   useEffect(() => {
-    if (!piecesInstalled) {
-      installBoardPieces()
-      piecesInstalled = true
-    }
+    installBoardPieces(pieceSet)
+  }, [pieceSet])
+
+  useEffect(() => {
     api.current = Chessground(host.current!, {
       animation: { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 180 },
       movable: { free: false, events: { after: (from, to) => onUserMove.current(from, to) } },
-      premovable: { enabled: false },
+      premovable: { enabled: true, showDests: true, castle: true },
+      drawable: { enabled: true, eraseOnMovablePieceClick: true },
       draggable: { showGhost: true },
       highlight: { lastMove: true, check: true },
     })
@@ -89,6 +102,7 @@ export const Board = memo(function Board({ fen, displayFen, visibleSquares, orie
   const drawn = shapesKey(shapes, badge)
   useEffect(() => {
     const last = lastMove ? uciParts(lastMove) : null
+    const movableColor = interactive ? longColor(turn) : premoveColor ? longColor(premoveColor) : undefined
     api.current?.set({
       fen: visualFen,
       orientation: longColor(orientation),
@@ -96,14 +110,18 @@ export const Board = memo(function Board({ fen, displayFen, visibleSquares, orie
       check: chess.inCheck(),
       lastMove: last && (!visibleSquares || visibleSquares.has(last.to)) ? [last.from, last.to] : [],
       movable: {
-        color: interactive ? longColor(turn) : undefined,
+        color: movableColor,
         dests,
       },
+      premovable: { enabled: !!premoveColor },
       drawable: { autoShapes: badge ? [...shapes, badgeShape(badge)] : shapes },
     })
+    if (interactive && premoveColor && turn === premoveColor) {
+      api.current?.playPremove()
+    }
     setPromotion(null)
     // `drawn` resume shapes y badge, que cambian de identidad en cada render.
-  }, [fen, visualFen, visibleSquares, orientation, lastMove, interactive, drawn, dests])
+  }, [fen, visualFen, visibleSquares, orientation, lastMove, interactive, premoveColor, drawn, dests])
 
   const promote = (piece: string | null) => {
     if (piece && promotion) onMove?.(promotion.from + promotion.to + piece)

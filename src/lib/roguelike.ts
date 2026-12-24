@@ -1,6 +1,7 @@
 import { Chess, type Color, type Move, type PieceSymbol } from 'chess.js'
 import { MAX_ELO, MIN_ELO, PERSONALITY_LIST } from './bot.ts'
-import { START_FEN, type Rival, type Upgrades } from './rogue.ts'
+import { randomRivalName } from './rivals.ts'
+import { BOSS_RULE_LIST, START_FEN, type Rival, type Upgrades } from './rogue.ts'
 import {
   ROGUE_ITEMS,
   type MissionCheck,
@@ -513,21 +514,8 @@ export interface RoguelikeRun {
   roundsWon: number
 }
 
-const ROGUE_RIVALS: { piece: Rival['piece']; names: string[] }[] = [
-  { piece: 'p', names: ['Centinela', 'Peón Errante', 'Vanguardia', 'Escudero'] },
-  { piece: 'n', names: ['Sombra Veloz', 'Salto Doble', 'Jinete Nocturno', 'Táctico'] },
-  { piece: 'b', names: ['Diagonal Fría', 'Oráculo', 'Alfil de Niebla', 'Vigía'] },
-  { piece: 'r', names: ['Bastión', 'Torre de Piedra', 'Muro Vivo', 'Columna Oscura'] },
-  { piece: 'q', names: ['Dama de Cristal', 'Soberana', 'Espectro', 'Reina Silente'] },
-  { piece: 'k', names: ['Rey Sin Trono', 'Monarca Final', 'El Guardián', 'Corona de Hierro'] },
-]
-
-const BOSS_RIVALS: { piece: Rival['piece']; name: string }[] = [
-  { piece: 'q', name: 'La Reina Rota' },
-  { piece: 'r', name: 'El Inquisidor' },
-  { piece: 'k', name: 'El Relojero' },
-  { piece: 'k', name: 'Rey Sin Corona' },
-]
+const ROGUE_PIECES: Rival['piece'][] = ['p', 'n', 'b', 'r', 'q', 'k']
+const BOSS_PIECES: Rival['piece'][] = ['q', 'r', 'k', 'k']
 
 export const SHOP_ITEM_PRICE: Record<RogueQuality, number> = { 0: 30, 1: 45, 2: 70, 3: 100, 4: 140 }
 
@@ -541,13 +529,18 @@ export function roguelikeRival(baseElo: number, round: number, runItems: readonl
   const raw = baseElo + (round - 1) * 65 + runDelta + riskBoost + (boss ? 60 : 0)
   const elo = Math.min(MAX_ELO, Math.max(MIN_ELO, Math.round(raw / 10) * 10))
   const personality = PERSONALITY_LIST[Math.floor(rng() * PERSONALITY_LIST.length)]
-  if (boss) {
-    const b = BOSS_RIVALS[Math.floor((round / 3 - 1) % BOSS_RIVALS.length)]
-    return { name: b.name, piece: b.piece, elo, mods: [], personality }
+  const piece = boss
+    ? BOSS_PIECES[Math.floor((round / 3 - 1) % BOSS_PIECES.length)]
+    : ROGUE_PIECES[Math.min(ROGUE_PIECES.length - 1, Math.floor((round - 1) / 2))]
+  const bossRule = boss ? BOSS_RULE_LIST[Math.floor(rng() * BOSS_RULE_LIST.length)] : undefined
+  return {
+    name: randomRivalName(elo, rng),
+    piece,
+    elo,
+    mods: [],
+    personality: bossRule === 'london_master' ? 'aggressive' : personality,
+    bossRule,
   }
-  const tier = ROGUE_RIVALS[Math.min(ROGUE_RIVALS.length - 1, Math.floor((round - 1) / 2))]
-  const name = tier.names[Math.floor(rng() * tier.names.length)]
-  return { name, piece: tier.piece, elo, mods: [], personality }
 }
 
 export function buildCampfireShop(

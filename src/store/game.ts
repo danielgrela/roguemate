@@ -9,7 +9,11 @@ import { BAD_CLASSES, classifyMove, isSacrifice, winPercent, type MoveClass } fr
 import { analyst, botPlayer, LIVE_SEARCH } from '../lib/engine.ts'
 import { isBookPosition, openingName } from '../lib/openings.ts'
 import { computeReward, movePoints, type Outcome, type Reward } from '../lib/points.ts'
-import { gameCharges, MODS, START_FEN, startFen, ZERO_CHARGES, type ChargeId, type Charges, type ModId, type Rival } from '../lib/rogue.ts'
+import { rivalQuote } from '../lib/rivals.ts'
+import {
+  DEFAULT_TIME_CONTROL, gameCharges, MODS, START_FEN, startFen, timeControlForClock, ZERO_CHARGES,
+  type ChargeId, type Charges, type ModId, type Rival, type TimeControlId,
+} from '../lib/rogue.ts'
 import {
   activeSynergies, checkRogueTrigger, evaluateMatchEndMissions, evaluateMoveMissions, rogueItemById,
   roguelikeRoundMultiplier, roguelikeStartFen, rollRogueOffers, seededRng,
@@ -22,6 +26,7 @@ import { useProfile, type Puzzle } from './profile.ts'
 export interface GameConfig {
   id: string
   mode: 'free' | 'run' | 'roguelike' | 'calibration'
+  timeControl: TimeControlId
   rival: Rival
   color: 'w' | 'b'
   startFen: string
@@ -35,6 +40,8 @@ export interface GameConfig {
   initialFlags?: { xray?: boolean; evalbar?: boolean }
   initialSkipCharges?: number
   initialBlunder?: number
+  localPvp?: boolean
+  endgameId?: string
 }
 export interface MoveRecord {
   uci: string
@@ -146,16 +153,19 @@ export function buildConfig(input: {
   color: 'w' | 'b'
   minutes?: number
   increment?: number
+  timeControl?: TimeControlId
   pure?: boolean
   ambush?: boolean
   round?: number
   curse?: CurseId | null
   isBoss?: boolean
   customFen?: string
+  localPvp?: boolean
+  endgameId?: string
 }): GameConfig {
   const { rival } = input
   const mods: ModId[] = input.pure ? [...rival.mods, 'silence'] : rival.mods
-  const color = mods.includes('black') ? 'b' : input.color
+  const color = mods.includes('black') || rival.bossRule === 'white_first' ? 'b' : input.color
   const profile = useProfile.getState()
   const minutes = input.mode === 'calibration' ? 0 : (input.minutes ?? 0)
   const blitz = mods.includes('blitz')
@@ -166,8 +176,11 @@ export function buildConfig(input: {
   let initialSkipCharges = 0
   let initialBlunder = 0
   let fen = input.mode === 'calibration' ? START_FEN : (input.customFen ?? startFen(input.ambush ? [...mods, 'maimed'] : mods, color))
+  if (rival.bossRule === 'no_castle' && fen.includes('KQkq')) {
+    fen = fen.replace('KQkq', '-')
+  }
 
-  if (input.mode === 'calibration') {
+  if (input.mode === 'calibration' || input.localPvp) {
     charges = { ...ZERO_CHARGES }
   } else if (input.mode === 'roguelike') {
     const runItems = profile.roguelikeRun?.runItems ?? []
@@ -214,9 +227,17 @@ export function buildConfig(input: {
         ? { player: minutes * 60_000, rival: minutes * 60_000, inc: (input.increment ?? 0) * 1000 }
         : null
 
+  const timeControl: TimeControlId = input.timeControl
+    ?? (curse === 'blitz3'
+      ? 'blitz3'
+      : blitz
+        ? 'blitz5'
+        : timeControlForClock(minutes, input.increment ?? 0))
+
   return {
     id: crypto.randomUUID(),
     mode: input.mode,
+    timeControl,
     rival,
     color,
     startFen: fen,
@@ -229,13 +250,18 @@ export function buildConfig(input: {
     initialFlags,
     initialSkipCharges,
     initialBlunder,
+    localPvp: !!input.localPvp,
+    endgameId: input.endgameId,
   }
 }
 
 export const useGame = create<GameState>()(
   persist(
     (set, get) => {
-      const isPlayerTurn = () => turnOf(currentFen(get())) === get().config!.color
+      const isPlayerTurn = () => {
+        const cfg = get().config!
+        return cfg.localPvp ? true : turnOf(currentFen(get())) === cfg.color
+      }
       const fail = (e: unknown) => {
         if (e instanceof DOMException && e.name === 'AbortError') return
         set({ thinking: false, tentative: null, error: e instanceof Error ? e.message : String(e) })
@@ -324,7 +350,15 @@ export const useGame = create<GameState>()(
               : {}),
           })
         } else {
-          set({ moves })
+          const blunderQuote =
+            mine &&
+            !s.config!.localPvp &&
+            s.status === 'playing' &&
+            (verdict.cls === 'grave' || verdict.cls === 'error') &&
+            Math.random() < 0.45
+              ? rivalQuote('blunder')
+              : undefined
+          set({ moves, ...(blunderQuote ? { notice: blunderQuote } : {}) })
         }
         if (!mine) return
         if (verdict.cls === 'brillante') useProfile.getState().unlockRogueItems(['colapso_rival'])
@@ -368,7 +402,17 @@ export const useGame = create<GameState>()(
           assisted: mine && s.hint?.uci === move.lan,
         }
         const liveClocks = useClock.getState().clocks ?? s.clocks
-        const clocks = liveClocks && { ...liveClocks, [move.color]: liveClocks[move.color] + s.config!.clock!.inc }
+        let clocks = liveClocks && { ...liveClocks, [move.color]: liveClocks[move.color] + s.config!.clock!.inc }
+        let notice: string | null = null
+
+        // Regla de jefe: Ladrón de tiempo roba 10 s al jugador cada vez que el rival da jaque.
+        if (!mine && !s.config!.localPvp && chess.inCheck() && s.config!.rival.bossRule === 'time_thief' && clocks) {
+          const pColor = s.config!.color
+          clocks = { ...clocks, [pColor]: Math.max(0, clocks[pColor] - 10_000) }
+          notice = 'Ladrón de tiempo: −10 s.'
+        } else if (!mine && !s.config!.localPvp && chess.inCheck() && s.config!.mode !== 'calibration') {
+          notice = rivalQuote('check')
+        }
         useClock.setState({ clocks })
 
         const charges = { ...s.charges }
@@ -412,7 +456,6 @@ export const useGame = create<GameState>()(
         const nextMoves = [...s.moves, record]
         let skipRivalNext = s.skipRivalNext
         let skipTurnCharges = s.skipTurnCharges
-        let notice: string | null = null
         let skipped = false
 
         const reason = endReason(chess)
@@ -494,8 +537,9 @@ export const useGame = create<GameState>()(
         classify(s.moves.length).catch(fail)
         refreshEval()
 
-        if (!reason) return !skipped && !pendingDraft
+        if (!reason) return !s.config!.localPvp && !skipped && !pendingDraft
         if (!chess.isCheckmate()) void finish('draw', reason)
+        else if (s.config!.localPvp) void finish(move.color === 'w' ? 'win' : 'loss', reason)
         else if (mine) void finish('win', reason)
         else if (get().charges.rewind > 0) set({ status: 'mated', reason })
         else void finish('loss', reason)
@@ -588,12 +632,14 @@ export const useGame = create<GameState>()(
           const puzzles: Puzzle[] = mineMoves
             .filter((m) => m.cls && BAD_CLASSES.includes(m.cls) && m.best)
             .map((m) => ({ id: `${config.id}-${m.before}`, fen: m.before, best: m.best!, played: m.uci, date: Date.now(), solved: false }))
-          profile.completeCalibration(finalElo)
+          const targetTc = get().calibrationFromOnboarding ? undefined : config.timeControl
+          profile.completeCalibration(finalElo, targetTc)
           profile.recordGame(
             {
               id: config.id,
               date: Date.now(),
               mode: 'calibration',
+              timeControl: targetTc,
               white: config.color === 'w' ? 'Tú' : config.rival.name,
               black: config.color === 'b' ? 'Tú' : config.rival.name,
               rivalElo: liveElo,
@@ -644,12 +690,14 @@ export const useGame = create<GameState>()(
         )
         if (endUnlocks.length) profile.unlockRogueItems(endUnlocks)
 
+        const tc = config.timeControl ?? DEFAULT_TIME_CONTROL
+        const oldRating = profile.ratings[tc] ?? profile.rating
         const reward = computeReward({
           movePoints: mineMoves.reduce((s, m) => s + m.points, 0),
           playerMoves: mineMoves.length,
           outcome,
           rivalElo: config.rival.elo,
-          playerElo: profile.rating,
+          playerElo: oldRating,
           extra: [
             ...config.rival.mods.map((m) => ({ label: MODS[m].name, value: MODS[m].points })),
             { label: 'Sin ayudas', value: config.pureBonus ? 1.3 : 1 },
@@ -663,22 +711,31 @@ export const useGame = create<GameState>()(
         const puzzles: Puzzle[] = mineMoves
           .filter((m) => m.cls && BAD_CLASSES.includes(m.cls) && m.best)
           .map((m) => ({ id: `${config.id}-${m.before}`, fen: m.before, best: m.best!, played: m.uci, date: Date.now(), solved: false }))
-        const rivalName = config.rival.name
+        if (config.endgameId) {
+          const passed = outcome === 'win' || (config.endgameId === 'philidor_defense' && outcome === 'draw')
+          if (passed) profile.markEndgameCompleted(config.endgameId)
+        }
+        const rivalName = config.localPvp ? 'Negras' : config.rival.name
+        const whiteName = config.localPvp ? 'Blancas' : (config.color === 'w' ? 'Tú' : rivalName)
+        const blackName = config.localPvp ? 'Negras' : (config.color === 'b' ? 'Tú' : rivalName)
         const uneven = config.startFen !== startFen([], config.color)
-        const rated = config.mode !== 'roguelike' && !uneven && !(usedAid && outcome === 'win')
-        const oldRating = profile.rating
+        const rated = !config.localPvp && !config.endgameId && config.mode !== 'roguelike' && !uneven && !(usedAid && outcome === 'win')
         profile.recordGame(
           {
-            id: config.id, date: Date.now(), mode: config.mode,
-            white: config.color === 'w' ? 'Tú' : rivalName, black: config.color === 'b' ? 'Tú' : rivalName,
-            rivalElo: config.rival.elo, playerColor: config.color, startFen: config.startFen,
+            id: config.id, date: Date.now(), mode: config.mode, timeControl: tc,
+            white: whiteName, black: blackName,
+            rivalElo: config.localPvp ? undefined : config.rival.elo, playerColor: config.color, startFen: config.startFen,
             moves: moves.map((m) => m.uci),
             result: outcome === 'draw' ? '1/2-1/2' : (outcome === 'win') === (config.color === 'w') ? '1-0' : '0-1',
-            outcome, reason, points: reward.total, opening: openingName(moves.map((m) => m.after)),
+            outcome, reason, points: config.localPvp ? 0 : reward.total, opening: openingName(moves.map((m) => m.after)),
           },
-          { rated, brilliants: mineMoves.filter((m) => m.cls === 'brillante').length, puzzles },
+          { rated, brilliants: config.localPvp ? 0 : mineMoves.filter((m) => m.cls === 'brillante').length, puzzles: config.localPvp ? [] : puzzles },
         )
-        set({ reward, ratingChange: useProfile.getState().rating - oldRating })
+        const updated = useProfile.getState()
+        set({
+          reward: config.localPvp ? { moves: 0, result: 0, factors: [], total: 0 } : reward,
+          ratingChange: rated ? (updated.ratings[tc] ?? updated.rating) - oldRating : 0,
+        })
       }
 
       return {
@@ -693,17 +750,20 @@ export const useGame = create<GameState>()(
           epoch++
           const c = config.clock
           const fromOnboarding = config.mode === 'calibration' && !useProfile.getState().onboarded
+          const startNotice = !config.localPvp && config.mode !== 'calibration' && !config.endgameId
+            ? rivalQuote('start')
+            : null
           set({
             config, moves: [], status: 'playing', outcome: null, reason: '', charges: { ...ZERO_CHARGES, ...config.charges }, usedAid: false,
             thinking: false, tentative: null, warning: null, hint: null, intent: null, brilliantMove: null, whiteWin: 50, whiteScore: { cp: 0 },
             clocks: c && { [config.color]: c.player, [other(config.color)]: c.rival } as { w: number; b: number },
-            reward: null, ratingChange: 0, calibratedElo: null, calibrationFromOnboarding: fromOnboarding, error: null, notice: null,
+            reward: null, ratingChange: 0, calibratedElo: null, calibrationFromOnboarding: fromOnboarding, error: null, notice: startNotice,
             eloDelta: 0, tempEloDebuff: null, skipTurnCharges: config.initialSkipCharges ?? 0, skipRivalNext: false, forceBlunderLeft: config.initialBlunder ?? 0,
             boardPowers: [], matchFlags: config.initialFlags ?? {}, matchItems: [], pendingDraft: null, draftsCount: 0, lastDraftMove: 0,
           })
           startClock()
           refreshEval()
-          if (!isPlayerTurn()) void rivalTurn()
+          if (!config.localPvp && !isPlayerTurn()) void rivalTurn()
         },
 
         resume: () => {
@@ -713,7 +773,11 @@ export const useGame = create<GameState>()(
           set({
             thinking: false, tentative: null, warning: null, error: null, brilliantMove: null,
             charges: { ...ZERO_CHARGES, ...s.charges },
-            config: { ...s.config, charges: { ...ZERO_CHARGES, ...s.config.charges } },
+            config: {
+              ...s.config,
+              timeControl: s.config.timeControl ?? DEFAULT_TIME_CONTROL,
+              charges: { ...ZERO_CHARGES, ...s.config.charges },
+            },
           })
           if (s.status === 'over' && !s.reward) return void finish(s.outcome!, s.reason)
           if (s.status !== 'playing') return
@@ -1012,7 +1076,7 @@ export const useGame = create<GameState>()(
       }
     },
     {
-      name: 'roguemate-game',
+      name: 'chessrun-game',
       storage: createJSONStorage(() => localStorage),
       partialize: ({
         config, moves, status, outcome, reason, charges, usedAid, warnOn, clocks, reward, ratingChange, calibratedElo, calibrationFromOnboarding, hint,

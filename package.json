@@ -1,5 +1,5 @@
 {
-  "name": "roguemate",
+  "name": "chessrun",
   "version": "0.1.0",
   "description": "Ajedrez roguelike contra Stockfish, 100 % local, para navegador y móvil",
   "license": "GPL-3.0-or-later",

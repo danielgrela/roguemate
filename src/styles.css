@@ -178,6 +178,10 @@ input[type='range'] { width: 100%; height: 40px; margin: 0; accent-color: var(--
 .eval { width: var(--board); height: 8px; border-radius: 4px; overflow: hidden; background: var(--ink); }
 .eval i { display: block; height: 100%; background: #fff; transition: width 0.4s; }
 .eval.flipped i { margin-left: auto; }
+.captured-row { display: flex; align-items: center; gap: 0.45rem; min-height: 20px; }
+.captured-pieces { display: inline-flex; align-items: center; flex-wrap: wrap; }
+.captured-pieces .piece-art + .piece-art { margin-left: -4px; }
+.captured-lead { font-size: 0.88rem; font-weight: 700; color: var(--soft); font-variant-numeric: tabular-nums; }
 
 /* Tablero */
 .board { position: relative; width: var(--board); height: var(--board); }
@@ -320,16 +324,17 @@ progress { width: 100%; height: 10px; accent-color: var(--coral); }
 .mission-pill { padding: 0 0.55rem; border-radius: 10px; color: #fff; font-size: 0.76rem; font-weight: 700; line-height: 22px; }
 .unlock-toast {
   position: fixed; z-index: 80;
-  bottom: calc(0.75rem + env(safe-area-inset-bottom)); right: 0.75rem;
-  max-width: min(280px, calc(100vw - 1.5rem));
-  display: flex; align-items: center; gap: 0.6rem;
-  padding: 0.5rem 0.75rem; border-radius: 16px; background: var(--paper);
+  top: calc(0.5rem + env(safe-area-inset-top)); left: 50%;
+  transform: translateX(-50%);
+  max-width: min(320px, calc(100vw - 1.5rem));
+  display: flex; align-items: center; gap: 0.55rem;
+  padding: 0.4rem 0.75rem; border-radius: 999px; background: var(--paper);
   box-shadow: 0 8px 24px #26304d2e, 0 3px 0 #26304d1a; cursor: pointer;
   animation: toast-in 0.2s ease-out;
 }
-.unlock-toast-body { display: grid; gap: 0.08rem; min-width: 0; font-size: 0.88rem; }
-.unlock-label { font-size: 0.72rem; font-weight: 700; color: var(--stone); }
-@keyframes toast-in { from { transform: translateY(14px); opacity: 0; } }
+.unlock-toast-body { display: grid; gap: 0.04rem; min-width: 0; font-size: 0.84rem; }
+.unlock-label { font-size: 0.7rem; font-weight: 700; color: var(--stone); }
+@keyframes toast-in { from { transform: translate(-50%, -14px); opacity: 0; } }
 .item-sprite {
   display: inline-block;
   flex: none;
@@ -385,6 +390,197 @@ progress { width: 100%; height: 10px; accent-color: var(--coral); }
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
+}
+.elo-modes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+  gap: 0.5rem;
+}
+.elo-modes button {
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 16px;
+  background: #ffffff80;
+  text-align: left;
+}
+.elo-modes button span {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--soft);
+}
+.elo-modes button strong {
+  font-size: 1.35rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.elo-modes button small {
+  font-size: 0.72rem;
+  color: var(--soft);
+}
+.elo-modes button[aria-pressed='true'] {
+  background: var(--ink);
+}
+.elo-modes button[aria-pressed='true'] span,
+.elo-modes button[aria-pressed='true'] small {
+  color: #ffffffb3;
+}
+.elo-modes button[aria-pressed='true'] strong {
+  color: #fff;
+}
+.activity-card {
+  padding: 0.8rem 1rem;
+  border-radius: 18px;
+  background: var(--paper);
+  display: grid;
+  gap: 0.55rem;
+}
+.activity-grid {
+  display: grid;
+  grid-template-columns: repeat(14, 1fr);
+  gap: 4px;
+}
+.activity-grid i {
+  aspect-ratio: 1;
+  border-radius: 4px;
+  background: #26304d18;
+}
+.activity-grid i.on {
+  background: #3f9a86;
+}
+.hall-of-fame {
+  display: grid;
+  gap: 0.65rem;
+}
+.upset-card {
+  padding: 0.65rem 0.9rem;
+  border-radius: 14px;
+  background: var(--paper);
+  font-size: 0.94rem;
+}
+.hof-list {
+  display: grid;
+  gap: 0.45rem;
+}
+.hof-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.55rem 0.85rem;
+  border-radius: 14px;
+  background: var(--paper);
+  font-size: 0.92rem;
+}
+.hof-items {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.result-summary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.6rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 16px;
+  background: var(--paper);
+  text-align: center;
+}
+.result-summary dt {
+  font-size: 0.78rem;
+  color: var(--soft);
+  font-weight: 600;
+}
+.result-summary dd {
+  font-size: 1.35rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.guided-path, .endgames-list {
+  display: grid;
+  gap: 1.1rem;
+}
+.path-block {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.9rem 1rem;
+  border-radius: 18px;
+  background: #ffffff73;
+}
+.path-block h2 {
+  font-size: 1.08rem;
+}
+.path-block > p {
+  font-size: 0.88rem;
+  color: var(--soft);
+  margin-bottom: 0.3rem;
+}
+.search-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+.played.soft {
+  background: #a5d3c4;
+}
+.piece-swatch {
+  width: 84px;
+  height: 84px;
+  border-radius: 20px;
+  background: var(--paper);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+}
+.themes button[aria-pressed='true'] .piece-swatch {
+  box-shadow: 0 0 0 3px var(--sky), 0 0 0 6px var(--ink);
+}
+:root[data-theme='dark'] {
+  --ink: #eef2ff;
+  --soft: #a4b0cc;
+  --stone: #9aa7c6;
+  --paper: #232c45;
+  --edge: #ffffff1f;
+  --accent: #ffc857;
+  --accent-ink: #ffd97d;
+}
+:root[data-theme='dark'] body {
+  color: var(--ink);
+}
+:root[data-theme='dark'] .btn,
+:root[data-theme='dark'] .choice,
+:root[data-theme='dark'] .chips button,
+:root[data-theme='dark'] .elo-modes button,
+:root[data-theme='dark'] .path-block,
+:root[data-theme='dark'] .ask,
+:root[data-theme='dark'] .rogue-stats,
+:root[data-theme='dark'] .mission-box,
+:root[data-theme='dark'] .mission-banner,
+:root[data-theme='dark'] .slot-counter {
+  background: #232c45;
+  color: var(--ink);
+}
+:root[data-theme='dark'] .btn.primary {
+  background: var(--coral);
+  color: #fff;
+}
+:root[data-theme='dark'] .chips button[aria-pressed='true'],
+:root[data-theme='dark'] .elo-modes button[aria-pressed='true'] {
+  background: var(--coral);
+  color: #fff;
+}
+:root[data-theme='dark'] .activity-grid i {
+  background: #ffffff1a;
+}
+:root[data-theme='dark'] .played {
+  color: #1c243a;
 }
 .elo-chart {
   padding: 0.8rem 1rem;

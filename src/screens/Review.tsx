@@ -161,7 +161,8 @@ function ReviewGame({ game }: { game: SavedGame }) {
   }
 
   const practiceHere = () => {
-    const rating = useProfile.getState().rating
+    const profile = useProfile.getState()
+    const rating = (game.timeControl && profile.ratings[game.timeControl]) ?? profile.rating
     const turnColor = (fen.split(' ')[1] === 'b' ? 'b' : 'w') as 'w' | 'b'
     const config = buildConfig({
       mode: 'free',

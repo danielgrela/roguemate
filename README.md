@@ -1,4 +1,4 @@
-# RogueMate
+# ChessRun
 
 Ajedrez de verdad con progresión de roguelike. Juegas contra Stockfish ajustado al ELO que quieras, ganas puntos por jugar bien y los gastas en poder rebobinar, recibir avisos antes de meter la pata o leerle la mente al rival.
 
@@ -97,4 +97,4 @@ Las mejoras, reliquias, condiciones y rivales están en `src/lib/rogue.ts`; aña
 
 Las piezas, los iconos y la escalera están dibujados para este proyecto.
 
-RogueMate no tiene relación con Chess.com ni con Lichess.
+ChessRun no tiene relación con Chess.com ni con Lichess.

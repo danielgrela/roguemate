@@ -16,22 +16,57 @@ const DETAILS: Partial<Record<PieceSymbol, string>> = {
   n: '<circle cx="42" cy="34" r="3.2" stroke="none"/>',
 }
 
-const INK = '#26304d'
-const PALETTE = {
-  w: { light: '#ffffff', shade: '#d9dfee', detail: INK },
-  b: { light: '#46527c', shade: '#333d62', detail: '#c9d2f0' },
+export type PieceSetId = 'classic' | 'wood' | 'minimal'
+
+export interface PieceSetMeta {
+  id: PieceSetId
+  name: string
+  cost: number
+}
+
+export const PIECE_SETS: readonly PieceSetMeta[] = [
+  { id: 'classic', name: 'Clásico', cost: 0 },
+  { id: 'wood', name: 'Madera', cost: 180 },
+  { id: 'minimal', name: 'Minimal', cost: 280 },
+]
+
+const PALETTES: Record<PieceSetId, {
+  ink: string
+  strokeWidth: number
+  w: { light: string; shade: string; detail: string }
+  b: { light: string; shade: string; detail: string }
+}> = {
+  classic: {
+    ink: '#26304d',
+    strokeWidth: 6,
+    w: { light: '#ffffff', shade: '#d9dfee', detail: '#26304d' },
+    b: { light: '#46527c', shade: '#333d62', detail: '#c9d2f0' },
+  },
+  wood: {
+    ink: '#3a2414',
+    strokeWidth: 6,
+    w: { light: '#fff6e4', shade: '#e3cba6', detail: '#5c3b20' },
+    b: { light: '#7a4b2a', shade: '#58331a', detail: '#f2d9b8' },
+  },
+  minimal: {
+    ink: '#151b2d',
+    strokeWidth: 3.5,
+    w: { light: '#fdfdfd', shade: '#eef2f7', detail: '#151b2d' },
+    b: { light: '#232c43', shade: '#192033', detail: '#9eb0d6' },
+  },
 }
 
 let ids = 0
 
-export function pieceSvg(type: PieceSymbol, color: Color): string {
-  const { light, shade, detail } = PALETTE[color]
+export function pieceSvg(type: PieceSymbol, color: Color, setId: PieceSetId = 'classic'): string {
+  const pal = PALETTES[setId] ?? PALETTES.classic
+  const { light, shade, detail } = pal[color]
   // Los id de clip son globales al documento cuando el SVG va incrustado.
   const id = `luz${ids++}`
   const shapes = SHAPES[type]
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><clipPath id="${id}"><rect x="50" width="50" height="100"/></clipPath>` +
-    `<g fill="${INK}" stroke="${INK}" stroke-width="6" stroke-linejoin="round">${shapes}</g>` +
+    `<g fill="${pal.ink}" stroke="${pal.ink}" stroke-width="${pal.strokeWidth}" stroke-linejoin="round">${shapes}</g>` +
     `<g fill="${light}">${shapes}</g><g fill="${shade}" clip-path="url(#${id})">${shapes}</g>` +
     `<g fill="${detail}" stroke="${detail}">${DETAILS[type] ?? ''}</g></svg>`
   )
@@ -46,15 +81,19 @@ export function silhouetteSvg(type: PieceSymbol): string {
 const ROLES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' } as const
 
 /** Chessground pinta las piezas con fondos CSS; se generan aquí para tener un único dibujo de cada una. */
-export function installBoardPieces() {
-  const style = document.createElement('style')
+export function installBoardPieces(setId: PieceSetId = 'classic') {
+  let style = document.getElementById('chessrun-pieces') as HTMLStyleElement | null
+  if (!style) {
+    style = document.createElement('style')
+    style.id = 'chessrun-pieces'
+    document.head.append(style)
+  }
   style.textContent = (['w', 'b'] as const)
     .flatMap((color) =>
       (Object.keys(ROLES) as PieceSymbol[]).map(
         (type) =>
-          `.cg-wrap piece.${ROLES[type]}.${color === 'w' ? 'white' : 'black'}{background-image:url("data:image/svg+xml,${encodeURIComponent(pieceSvg(type, color))}")}`,
+          `.cg-wrap piece.${ROLES[type]}.${color === 'w' ? 'white' : 'black'}{background-image:url("data:image/svg+xml,${encodeURIComponent(pieceSvg(type, color, setId))}")}`,
       ),
     )
     .join('')
-  document.head.append(style)
 }
