@@ -28,8 +28,8 @@ const NAV = [
 const SKIES = ['#ffd5c9', '#ffdfb0', '#f5eab0', '#d6eec9', '#c2ebdf', '#bfe3f5', '#c5d6f9', '#d2cbf9', '#e9c8ef']
 const CALM = '#e2eeeb'
 // Los mismos peldaños de noche: tono parecido y oscuridad suficiente para el texto claro.
-const NIGHT_SKIES = ['#2d2136', '#2e2532', '#292837', '#1f2b36', '#1a2c39', '#18293f', '#1b2545', '#241f47', '#2f1f46']
-const NIGHT_CALM = '#181f33'
+const NIGHT_SKIES = ['#1d1613', '#1d1812', '#1b1912', '#171913', '#151916', '#151819', '#17171a', '#19171a', '#1c1618']
+const NIGHT_CALM = '#151311'
 
 function UnlockToast() {
   const { current, count, dismiss } = useUnlocks(
