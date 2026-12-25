@@ -15,6 +15,8 @@ describe('páginas', () => {
   it('abre la pestaña que pide el enlace', () => {
     expect(pageFor('jugar', 'free')).toEqual({ section: 'jugar', tab: 'free' })
     expect(pageFor('jugar', 'semilla:ABC')).toEqual({ section: 'jugar', tab: 'roguelike' })
+    expect(pageFor('problemas', 'daily')).toEqual({ section: 'problemas', tab: 'daily' })
+    expect(pageFor('problemas')).toEqual({ section: 'problemas', tab: 'free' })
     expect(pageFor('jugadas', 'Siciliana')).toEqual({ section: 'jugadas', tab: 'library' })
     expect(pageFor('jugadas', encodeURIComponent('leccion:Italiana'))).toEqual({ section: 'jugadas', tab: 'road' })
     expect(pageFor('partida')).toBeNull()

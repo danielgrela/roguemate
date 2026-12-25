@@ -17,14 +17,22 @@ import {
   type RogueClassId,
 } from '../lib/roguelike.ts'
 import { HOME_TABS, type HomeTab } from '../lib/pages.ts'
+import { timeControlLabel } from '../lib/i18n.ts'
 import { go } from '../lib/router.ts'
+import { useI18n } from '../lib/useI18n.ts'
 import { buildConfig, useGame, type GameConfig } from '../store/game.ts'
 import { useProfile } from '../store/profile.ts'
 
 const randomColor = () => (Math.random() < 0.5 ? 'w' : 'b')
 
 export function Onboarding() {
-  const levels: [string, number][] = [['Estoy aprendiendo', 400], ['Juego a veces', 800], ['Juego bastante', 1200], ['Juego en un club', 1600]]
+  const { t } = useI18n()
+  const levels: [string, number][] = [
+    [t('welcome.l1'), 400],
+    [t('welcome.l2'), 800],
+    [t('welcome.l3'), 1200],
+    [t('welcome.l4'), 1600],
+  ]
   const startCalibration = (rating: number) => {
     const config = buildConfig({
       mode: 'calibration',
@@ -38,13 +46,13 @@ export function Onboarding() {
     <main className="home welcome">
       <section className="home-text">
         <h1 className="huge">ChessRun</h1>
-        <p>Sube la escalera a base de ajedrez. Primero, una partida corta para medir tu nivel; puedes saltarla.</p>
-        <h2>¿Cuánto juegas?</h2>
+        <p>{t('welcome.subtitle')}</p>
+        <h2>{t('welcome.question')}</h2>
         <div className="choices">
           {levels.map(([title, rating]) => (
             <button key={rating} className="choice" onClick={() => startCalibration(rating)}>
               {title}
-              <small>Unos {rating} ELO</small>
+              <small>{t('welcome.approxElo', { n: rating })}</small>
             </button>
           ))}
         </div>
@@ -75,9 +83,10 @@ function LevelPresets({ mode, rating, value, onChange }: LevelProps) {
 }
 
 function LevelSlider({ mode, value, onChange }: Omit<LevelProps, 'rating'>) {
+  const { t } = useI18n()
   return (
     <label className="slider">
-      <span>Nivel exacto</span><strong>{value} ELO</strong>
+      <span>{t('common.exactLevel')}</span><strong>{value} ELO</strong>
       <input type="range" min={MIN_ELO} max={modeMaxElo(mode)} step={mode === 'free' ? 10 : 50} value={value} onChange={(e) => onChange(Number(e.target.value))} />
     </label>
   )
@@ -89,11 +98,12 @@ interface ClockProps {
 }
 
 function ClockPicker({ clock, setClock }: ClockProps) {
+  const { lang, t } = useI18n()
   return (
     <label className="field">
-      <span>Ritmo</span>
+      <span>{t('common.pace')}</span>
       <select value={clock} onChange={(e) => setClock(Number(e.target.value))}>
-        {TIME_CONTROLS.map((tc, i) => <option key={tc.id} value={i}>{tc.label}</option>)}
+        {TIME_CONTROLS.map((tc, i) => <option key={tc.id} value={i}>{timeControlLabel(lang, tc.id, tc.label)}</option>)}
       </select>
     </label>
   )
@@ -139,6 +149,7 @@ function useBaseElo(mode: RecommendMode, rating: number) {
 }
 
 function Climb({ clock, setClock }: ClockProps) {
+  const { lang, t } = useI18n()
   const { run, ratings, hearts, startRun, takeRelic } = useProfile(
     useShallow((p) => ({
       run: p.run, ratings: p.ratings, hearts: p.upgrades.heart, startRun: p.startRun, takeRelic: p.takeRelic,
@@ -152,10 +163,10 @@ function Climb({ clock, setClock }: ClockProps) {
   if (!run) {
     return (
       <>
-        <h1 className="huge">Escalada</h1>
-        <p>Vence a ocho rivales, cada uno más fuerte que el anterior. Tienes {BASE_LIVES + hearts} vidas.</p>
-        <button className="btn primary big" onClick={() => startRun(base)}>Empezar</button>
-        <Fold title="Nivel inicial" now={`${base} ELO`}>
+        <h1 className="huge">{t('home.climb.title')}</h1>
+        <p>{lang === 'en' ? `Beat 8 rivals. ${BASE_LIVES + hearts} lives.` : `Ocho rivales. ${BASE_LIVES + hearts} vidas.`}</p>
+        <button className="btn primary big" onClick={() => startRun(base)}>{t('common.start')}</button>
+        <Fold title={t('common.level')} now={`${base} ELO`}>
           <LevelPresets mode="run" rating={rating} value={base} onChange={setBase} />
           <LevelSlider mode="run" value={base} onChange={setBase} />
         </Fold>
@@ -165,18 +176,17 @@ function Climb({ clock, setClock }: ClockProps) {
   if (run.stage === 'won' || run.stage === 'lost') {
     return (
       <>
-        <h1 className="huge">{run.stage === 'won' ? 'Has llegado a la cima' : 'Fin de la escalada'}</h1>
-        <p>{run.stage === 'won' ? 'Ocho rivales vencidos.' : `Peldaño ${run.path.length} de 8.`} Has ganado:</p>
+        <h1 className="huge">{run.stage === 'won' ? t('home.climb.crown') : t('home.climb.lost')}</h1>
+        <p>{run.stage === 'won' ? (lang === 'en' ? '8 rivals defeated.' : 'Ocho rivales vencidos.') : t('home.climb.step', { n: run.path.length, total: 8 })}</p>
         <Points value={run.earned} big />
-        <button className="btn primary big" onClick={() => startRun(base)}>Nueva escalada</button>
+        <button className="btn primary big" onClick={() => startRun(base)}>{t('home.climb.newRun')}</button>
       </>
     )
   }
   if (run.stage === 'relic') {
     return (
       <>
-        <h1>Elige una reliquia</h1>
-        <p>Te ayudará hasta el final de la escalada.</p>
+        <h1>{t('home.climb.pickRelic')}</h1>
         <div className="choices">
           {run.offers.map((id) => {
             const r = relicById(id)
@@ -202,25 +212,25 @@ function Climb({ clock, setClock }: ClockProps) {
   return (
     <>
       <div className="title-row">
-        <h1>{choosing ? 'Elige rival' : rival.name}</h1>
+        <h1>{choosing ? t('home.climb.pickRival') : rival.name}</h1>
         <Lives count={run.lives} />
       </div>
       {choosing ? (
-        <div className="choices" role="group" aria-label="Rivales">
+        <div className="choices" role="group" aria-label={lang === 'en' ? 'Rivals' : 'Rivales'}>
           {run.options.map((o, i) => {
             const m = o.mods[0] && MODS[o.mods[0]]
             return (
               <button key={i} className="choice with-icon" aria-pressed={i === column} onClick={() => setSelected(i)}>
                 <Piece type={o.piece} size={52} />
-                <span>{o.name}<small>{o.elo} ELO</small><small>{m ? <><b>{m.name}.</b> {m.text}</> : 'Sin condiciones.'}</small></span>
-                {m && <span className="choice-note" title="Multiplicador de fichas">{factor(m.points)}</span>}
+                <span>{o.name}<small>{o.elo} ELO</small><small>{m ? <><b>{m.name}.</b> {m.text}</> : (lang === 'en' ? 'Standard.' : 'Sin condiciones.')}</small></span>
+                {m && <span className="choice-note">{factor(m.points)}</span>}
               </button>
             )
           })}
         </div>
       ) : (
         <>
-          <p>{mod === 'boss' && 'Jefe, '}{rival.elo} ELO{mod && `, fichas ${factor(MODS[mod].points)}`}.</p>
+          <p>{mod === 'boss' && `${t('home.climb.boss')}, `}{rival.elo} ELO{mod && ` · ${factor(MODS[mod].points)}`}</p>
           {(rival.bossRule || (mod && mod !== 'boss')) && (
             <ul className="rules">
               {mod && mod !== 'boss' && <Rule icon="alert" name={MODS[mod].name}>{MODS[mod].text}</Rule>}
@@ -233,14 +243,14 @@ function Climb({ clock, setClock }: ClockProps) {
         className="btn primary big"
         onClick={() => (playing && inGame ? go('partida') : sitDown(rival, column, clock))}
       >
-        {playing && inGame ? 'Continuar' : 'Jugar'}
+        {playing && inGame ? t('common.continue') : t('common.play')}
       </button>
       <StartOver mode="run" />
       {(picksClock || run.relics.length > 0) && <Fold
-        title="Tu escalada"
+        title={t('home.climb.title')}
         now={[
-          !playing && (rival.mods.includes('blitz') ? '5 minutos' : TIME_CONTROLS[clock].label),
-          run.relics.length > 0 && `${run.relics.length} ${run.relics.length === 1 ? 'reliquia' : 'reliquias'}`,
+          !playing && (rival.mods.includes('blitz') ? '5 min' : timeControlLabel(lang, TIME_CONTROLS[clock].id, TIME_CONTROLS[clock].label)),
+          run.relics.length > 0 && `${run.relics.length}`,
         ].filter(Boolean).join(', ')}
       >
         {picksClock && <ClockPicker clock={clock} setClock={setClock} />}
@@ -263,8 +273,13 @@ function discard(mode: GameConfig['mode']) {
 }
 
 function StartOver({ mode }: { mode: GameConfig['mode'] }) {
-  const question = mode === 'run' ? '¿Perder esta escalada?' : mode === 'roguelike' ? '¿Perder este recorrido Roguelike?' : '¿Dejar esta partida sin terminar?'
-  return <ConfirmLink label="Empezar de nuevo" question={question} onConfirm={() => discard(mode)} />
+  const { lang, t } = useI18n()
+  const question = mode === 'run'
+    ? t('home.climb.abandonQ')
+    : mode === 'roguelike'
+      ? t('home.rogue.abandonQ')
+      : (lang === 'en' ? 'Abandon this game?' : '¿Abandonar esta partida?')
+  return <ConfirmLink label={t('home.climb.abandon')} question={question} onConfirm={() => discard(mode)} />
 }
 
 function CampfireOffer({ sprite, name, text, cost, bought, disabled, onClick }: {
@@ -280,6 +295,7 @@ function CampfireOffer({ sprite, name, text, cost, bought, disabled, onClick }: 
 }
 
 function Roguelike({ clock, setClock, initialSeed }: ClockProps & { initialSeed?: string }) {
+  const { lang, t } = useI18n()
   const {
     roguelikeRun, ratings, stats, startRoguelikeRun, enterRoguelikeRound,
     campfireHeal, campfireBuyReroll, campfireBuyItem, campfirePickBoss, campfireTakeEvent, leaveCampfire,
@@ -348,17 +364,17 @@ function Roguelike({ clock, setClock, initialSeed }: ClockProps & { initialSeed?
         </button>
         {roguelikeRun?.seed && !roguelikeRun.isDaily && (
           <button className="link" onClick={() => copySeedLink(roguelikeRun.seed)}>
-            {copiedSeed ? 'Enlace de semilla copiado' : `Compartir semilla ${roguelikeRun.seed}`}
+            {copiedSeed ? t('common.copied') : `${t('home.rogue.seed')} ${roguelikeRun.seed}`}
           </button>
         )}
-        <Fold title="Nivel y semilla" now={cleanSeed ? `${base} · ${cleanSeed}` : `${base} ELO`}>
+        <Fold title={lang === 'en' ? 'Level & seed' : 'Nivel y semilla'} now={cleanSeed ? `${base} · ${cleanSeed}` : `${base} ELO`}>
           <LevelPresets mode="roguelike" rating={rating} value={base} onChange={setBase} />
           <LevelSlider mode="roguelike" value={base} onChange={setBase} />
           <label className="field">
-            <span>Semilla compartida (opcional)</span>
+            <span>{t('home.rogue.seed')}</span>
             <input
               type="text"
-              placeholder="Ej. RUN-7K4M"
+              placeholder={t('home.rogue.seedPlaceholder')}
               value={seedInput}
               onChange={(e) => setSeedInput(e.target.value)}
             />
@@ -491,6 +507,7 @@ function Roguelike({ clock, setClock, initialSeed }: ClockProps & { initialSeed?
 const COLORS = [['w', 'Blancas'], ['random', 'Al azar'], ['b', 'Negras']] as const
 
 function Free({ rating, elo, setElo, clock, setClock }: ClockProps & { rating: number; elo: number; setElo: (n: number) => void }) {
+  const { lang, t } = useI18n()
   const [color, setColor] = useState<(typeof COLORS)[number][0]>('random')
   const [pure, setPure] = useState(false)
   const [localPvp, setLocalPvp] = useState(false)
@@ -505,7 +522,7 @@ function Free({ rating, elo, setElo, clock, setClock }: ClockProps & { rating: n
     const f960 = chess960 ? chess960Fen() : null
     useGame.getState().start(buildConfig({
       mode: 'free',
-      rival: { name: localPvp ? '2 jugadores' : rivalName, piece: localPvp ? 'k' : tier.piece, elo, mods: [] },
+      rival: { name: localPvp ? (lang === 'en' ? '2 players' : '2 jugadores') : rivalName, piece: localPvp ? 'k' : tier.piece, elo, mods: [] },
       color: localPvp ? 'w' : (color === 'random' ? randomColor() : color),
       minutes,
       increment,
@@ -527,30 +544,32 @@ function Free({ rating, elo, setElo, clock, setClock }: ClockProps & { rating: n
     }))
     go('partida')
   }
+  const colorLabel = (id: (typeof COLORS)[number][0]) => id === 'w' ? t('common.white') : id === 'b' ? t('common.black') : t('common.random')
+  const tcLabel = timeControlLabel(lang, TIME_CONTROLS[clock].id, TIME_CONTROLS[clock].label)
   return (
     <>
-      <h1 className="huge">{localPvp ? 'Dos jugadores' : chess960 ? 'Chess960' : rivalName}</h1>
-      <p>{localPvp ? 'Por turnos, en este mismo dispositivo.' : chess960 ? `Posición aleatoria contra ${elo} ELO.` : `Rival de ${elo} ELO.`}</p>
+      <h1 className="huge">{localPvp ? (lang === 'en' ? 'Two players' : 'Dos jugadores') : chess960 ? 'Chess960' : rivalName}</h1>
+      <p>{localPvp ? (lang === 'en' ? 'On this board.' : 'En este tablero.') : `${elo} ELO`}</p>
       {!localPvp && <LevelPresets mode="free" rating={rating} value={elo} onChange={setElo} />}
-      <button className="btn primary big" onClick={start}>Jugar</button>
-      <Fold title="Opciones" now={chess960 ? `960 · ${TIME_CONTROLS[clock].label}` : TIME_CONTROLS[clock].label}>
+      <button className="btn primary big" onClick={start}>{t('common.play')}</button>
+      <Fold title={lang === 'en' ? 'Options' : 'Opciones'} now={chess960 ? `960 · ${tcLabel}` : tcLabel}>
         <ClockPicker clock={clock} setClock={setClock} />
         {!localPvp && (
           <>
             <LevelSlider mode="free" value={elo} onChange={setElo} />
             <label className="field">
-              <span>Tus piezas</span>
+              <span>{t('home.free.color')}</span>
               <select value={color} onChange={(e) => setColor(e.target.value as typeof color)}>
-                {COLORS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                {COLORS.map(([id]) => <option key={id} value={id}>{colorLabel(id)}</option>)}
               </select>
             </label>
-            <label className="check"><input type="checkbox" checked={pure} onChange={(e) => setPure(e.target.checked)} />Sin ayudas (+30 % fichas)</label>
+            <label className="check"><input type="checkbox" checked={pure} onChange={(e) => setPure(e.target.checked)} />{t('home.free.noHelp')} (+30 %)</label>
           </>
         )}
-        <label className="check"><input type="checkbox" checked={chess960} onChange={(e) => setChess960(e.target.checked)} />Ajedrez 960 (piezas aleatorias)</label>
-        <label className="check"><input type="checkbox" checked={localPvp} onChange={(e) => setLocalPvp(e.target.checked)} />Dos jugadores en este dispositivo</label>
+        <label className="check"><input type="checkbox" checked={chess960} onChange={(e) => setChess960(e.target.checked)} />{t('home.free.chess960')}</label>
+        <label className="check"><input type="checkbox" checked={localPvp} onChange={(e) => setLocalPvp(e.target.checked)} />{t('home.free.passAndPlay')}</label>
       </Fold>
-      <Fold title="Salva la posición" now={`${SAVE_SCENARIOS.length} retos`}>
+      <Fold title={t('home.free.savePos')} now={String(SAVE_SCENARIOS.length)}>
         <div className="choices">
           {SAVE_SCENARIOS.map((sc) => (
             <button key={sc.id} className="choice" onClick={() => startScenario(sc)}>
@@ -565,6 +584,7 @@ function Free({ rating, elo, setElo, clock, setClock }: ClockProps & { rating: n
 }
 
 export function HomeScreen({ panes, onTab, seed }: SectionProps<HomeTab> & { seed?: string }) {
+  const { lang, t } = useI18n()
   const { run, roguelikeRun, ratings } = useProfile(
     useShallow((p) => ({ run: p.run, roguelikeRun: p.roguelikeRun, ratings: p.ratings })),
   )
@@ -577,19 +597,20 @@ export function HomeScreen({ panes, onTab, seed }: SectionProps<HomeTab> & { see
     setElo(recFree)
   }, [recFree])
   const active = run?.stage === 'choose' || run?.stage === 'playing'
+  const homeTabs = HOME_TABS.map(([id]) => [id, t(`tab.${id}` as const)] as const)
 
   const content = (mode: HomeTab) => {
     // Solo puede haber una partida abierta; las otras modalidades esperan a que se cierre.
     const busy = game && game.mode !== mode ? game : mode === 'free' ? game : null
     return (
       <div className="home">
-        <Tabs label="Modo de juego" tabs={HOME_TABS} value={mode} onChange={onTab} />
+        <Tabs label={lang === 'en' ? 'Game mode' : 'Modo de juego'} tabs={homeTabs} value={mode} onChange={onTab} />
         <section className="home-text">
           {busy ? (
             <>
-              <h1 className="huge">Tienes una partida a medias</h1>
-              <p>Contra {busy.rival.name}.</p>
-              <button className="btn primary big" onClick={() => go('partida')}>Continuar</button>
+              <h1 className="huge">{lang === 'en' ? 'Game in progress' : 'Partida en curso'}</h1>
+              <p>{busy.rival.name}</p>
+              <button className="btn primary big" onClick={() => go('partida')}>{t('common.continue')}</button>
               <StartOver mode={busy.mode} />
             </>
           ) : mode === 'run' ? (

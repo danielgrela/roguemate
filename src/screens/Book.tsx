@@ -15,6 +15,7 @@ import { BOOK_TABS, LESSON, type BookTab } from '../lib/pages.ts'
 import { missionForOpening } from '../lib/roguelike.ts'
 import { go } from '../lib/router.ts'
 import { play } from '../lib/sound.ts'
+import { useI18n } from '../lib/useI18n.ts'
 import { buildConfig, useGame } from '../store/game.ts'
 import { useProfile } from '../store/profile.ts'
 import { LessonScreen } from './Lesson.tsx'
@@ -72,28 +73,29 @@ export function BookScreen({ opening, ...section }: BookProps) {
 }
 
 function RoadTab({ practiced, onLibrary }: { practiced: ReadonlySet<string>; onLibrary: (name: string) => void }) {
+  const { t } = useI18n()
   const [locked, setLocked] = useState<Lesson | null>(null)
   const next = nextLesson(practiced)
   const learned = LESSONS.filter((l) => practiced.has(l.name)).length
   return (
     <>
       <section className="road-next">
-        <h1>{next ? next.name : 'Camino completado'}</h1>
-        <p>{next ? next.idea : 'Ya conoces todas las aperturas del libro.'}</p>
+        <h1>{next ? next.name : t('book.completed')}</h1>
+        <p>{next ? next.idea : t('book.completedDesc')}</p>
         {next && <div className="road-preview"><Board fen={lineStates(next.moves).at(-1)!.fen} orientation={next.color} /></div>}
-        {next && <button className="btn primary big" onClick={() => openLesson(next)}>Empezar lección</button>}
+        {next && <button className="btn primary big" onClick={() => openLesson(next)}>{t('book.startLesson')}</button>}
         <div className="road-total">
-          <progress max={LESSONS.length} value={learned} aria-label="Aperturas aprendidas" />
-          <span>{learned} de {LESSONS.length}</span>
+          <progress max={LESSONS.length} value={learned} aria-label={t('nav.openings')} />
+          <span>{t('book.learned', { a: learned, b: LESSONS.length })}</span>
         </div>
       </section>
       <Road done={practiced} onOpen={openLesson} onLocked={setLocked} />
       {locked && (
         <Sheet title={locked.name} onClose={() => setLocked(null)}>
           <p>{locked.idea}</p>
-          <p>Se abre al completar las lecciones anteriores. En la biblioteca puedes verla ya.</p>
-          <button className="btn primary" onClick={() => onLibrary(locked.name)}>Ver en la biblioteca</button>
-          <button className="link" onClick={() => setLocked(null)}>Cerrar</button>
+          <p>{t('book.lockedNote')}</p>
+          <button className="btn primary" onClick={() => onLibrary(locked.name)}>{t('book.seeInLibrary')}</button>
+          <button className="link" onClick={() => setLocked(null)}>{t('common.close')}</button>
         </Sheet>
       )}
     </>
@@ -101,6 +103,7 @@ function RoadTab({ practiced, onLibrary }: { practiced: ReadonlySet<string>; onL
 }
 
 function BookTabs({ panes, onTab, opening }: BookProps) {
+  const { t } = useI18n()
   const { games, unlockedRogueItems, practicedOpenings, repertoire, completedEndgames, markOpeningPracticed, toggleRepertoire } = useProfile(
     useShallow((p) => ({
       games: p.games,
@@ -271,7 +274,8 @@ function BookTabs({ panes, onTab, opening }: BookProps) {
   )
   const searching = filter !== 'all' || !!query.trim()
 
-  const tabs = (current: BookTab) => <Tabs label="Qué aprender" tabs={BOOK_TABS} value={current} onChange={onTab} />
+  const bookTabs = BOOK_TABS.map(([id]) => [id, t(`tab.${id}` as const)] as const)
+  const tabs = (current: BookTab) => <Tabs label={t('nav.openings')} tabs={bookTabs} value={current} onChange={onTab} />
   const road = () => (
     <div className="path">
       {tabs('road')}
@@ -325,14 +329,14 @@ function BookTabs({ panes, onTab, opening }: BookProps) {
               <button className="round" aria-label="Jugada siguiente" disabled={ply === line.moves.length} onClick={() => step(ply + 1)}><Icon name="right" /></button>
             </div>
             <div className="row">
-              <button className="btn primary" onClick={() => startPractice('w')}>Practicar con blancas</button>
-              <button className="btn" onClick={() => startPractice('b')}>Con negras</button>
+              <button className="btn primary" onClick={() => startPractice('w')}>{t('book.practice')} ({t('common.white')})</button>
+              <button className="btn" onClick={() => startPractice('b')}>{t('common.black')}</button>
               <button
                 className="btn"
                 aria-pressed={repSet.has(line.name)}
                 onClick={() => toggleRepertoire(line.name)}
               >
-                {repSet.has(line.name) ? '★ En repertorio' : '☆ Mi repertorio'}
+                {repSet.has(line.name) ? `★ ${t('book.inRepertoire')}` : `☆ ${t('book.filterRepertoire')}`}
               </button>
             </div>
             {activeMission && (
@@ -348,17 +352,17 @@ function BookTabs({ panes, onTab, opening }: BookProps) {
       <section className="book-list">
         <input
           type="search"
-          aria-label="Buscar en la biblioteca"
-          placeholder="Buscar apertura o final"
+          aria-label={t('book.search')}
+          placeholder={t('book.search')}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <select aria-label="Mostrar" value={filter} onChange={(e) => setFilter(e.target.value as LibraryFilter)}>
-          <option value="all">Todo</option>
-          <option value="repertoire">Mi repertorio ({repertoire.length})</option>
-          <option value="done">Hecho</option>
-          <option value="todo">Pendiente</option>
-          <option value="unlock">Con objeto de premio</option>
+        <select aria-label={t('book.filterAll')} value={filter} onChange={(e) => setFilter(e.target.value as LibraryFilter)}>
+          <option value="all">{t('book.filterAll')}</option>
+          <option value="repertoire">{t('book.filterRepertoire')} ({repertoire.length})</option>
+          <option value="done">{t('book.filterDone')}</option>
+          <option value="todo">{t('book.filterTodo')}</option>
+          <option value="unlock">{t('book.filterUnlock')}</option>
         </select>
         {!searching ? (
           <>

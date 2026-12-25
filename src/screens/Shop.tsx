@@ -6,19 +6,16 @@ import { itemMeta, ItemToken } from '../components/RogueItem.tsx'
 import { Panes, type SectionProps } from '../components/Pager.tsx'
 import { Points, Sheet, Tabs } from '../components/ui.tsx'
 import { SHOP_TABS, type ShopTab } from '../lib/pages.ts'
+import { upgradeLabel } from '../lib/i18n.ts'
 import { PIECE_SETS, pieceSvg } from '../lib/pieces.ts'
 import { MAX_EQUIPPED, THEMES, UPGRADES, upgradeCost, type Upgrade } from '../lib/rogue.ts'
 import { QUALITIES, QUALITY_INFO, ROGUE_ITEMS, type RogueItem } from '../lib/roguelike.ts'
 import { go } from '../lib/router.ts'
+import { useI18n } from '../lib/useI18n.ts'
 import { useProfile } from '../store/profile.ts'
 
-function levelText(u: Upgrade, level: number): string {
-  if (!level) return ''
-  if (u.isCharge) return u.max === 1 ? '1 uso por partida' : `${level} de ${u.max} usos por partida`
-  return u.max > 1 ? `Nivel ${level} de ${u.max}` : ''
-}
-
 function Upgrades() {
+  const { lang, t } = useI18n()
   const { points, upgrades, equipped, buyUpgrade, toggleEquip } = useProfile(
     useShallow((p) => ({
       points: p.points, upgrades: p.upgrades, equipped: p.equipped, buyUpgrade: p.buyUpgrade, toggleEquip: p.toggleEquip,
@@ -26,29 +23,36 @@ function Upgrades() {
   )
   const slotsFull = equipped.length >= MAX_EQUIPPED
 
+  const levelText = (u: Upgrade, level: number): string => {
+    if (!level) return ''
+    if (u.isCharge) return u.max === 1 ? t('shop.usesOne') : t('shop.usesMany', { a: level, b: u.max })
+    return u.max > 1 ? t('shop.levelOf', { a: level, b: u.max }) : ''
+  }
+
   const row = (u: Upgrade) => {
     const level = upgrades[u.id]
     const cost = upgradeCost(u, upgrades)
     const isEquipped = equipped.includes(u.id)
     const note = levelText(u, level)
+    const label = upgradeLabel(lang, u.id, u.name, u.text)
     return (
       <li key={u.id} className={isEquipped ? 'owned equipped' : level ? 'owned' : undefined}>
         <span className="token"><Icon name={u.icon} size={26} /></span>
         <div>
-          <h3>{u.name}</h3>
-          <p>{u.text}</p>
+          <h3>{label.name}</h3>
+          <p>{label.text}</p>
           {note && <small>{note}</small>}
         </div>
         <div className="shop-actions">
           {level < u.max ? (
-            <button className="btn" disabled={points < cost} onClick={() => buyUpgrade(u.id)} aria-label={`${level ? 'Ampliar' : 'Comprar'} ${u.name} por ${cost} fichas`}>
+            <button className="btn" disabled={points < cost} onClick={() => buyUpgrade(u.id)} aria-label={`${label.name} (${cost})`}>
               <Points value={cost} />
             </button>
-          ) : u.category === 'meta' && <span className="done"><Icon name="check" size={20} />Activa</span>}
+          ) : u.category === 'meta' && <span className="done"><Icon name="check" size={20} />{t('shop.active')}</span>}
           {u.category === 'loadout' && level > 0 && (
-            <label className="check" title={!isEquipped && slotsFull ? `Ya llevas ${MAX_EQUIPPED}. Quita una antes.` : undefined}>
-              <input type="checkbox" checked={isEquipped} disabled={!isEquipped && slotsFull} onChange={() => toggleEquip(u.id)} aria-label={`Llevar ${u.name}`} />
-              Llevar
+            <label className="check">
+              <input type="checkbox" checked={isEquipped} disabled={!isEquipped && slotsFull} onChange={() => toggleEquip(u.id)} aria-label={label.name} />
+              {t('shop.equip')}
             </label>
           )}
         </div>
@@ -60,13 +64,13 @@ function Upgrades() {
     <>
       <section className="shop-section">
         <div className="title-row">
-          <h2>Para la partida</h2>
-          <span>Llevas {equipped.length} de {MAX_EQUIPPED}</span>
+          <h2>{t('shop.forGame')}</h2>
+          <span>{t('shop.equipped', { a: equipped.length, b: MAX_EQUIPPED })}</span>
         </div>
         <ul className="shop">{UPGRADES.filter((u) => u.category === 'loadout').map(row)}</ul>
       </section>
       <section className="shop-section">
-        <h2>Siempre activas</h2>
+        <h2>{t('shop.alwaysOn')}</h2>
         <ul className="shop">{UPGRADES.filter((u) => u.category === 'meta').map(row)}</ul>
       </section>
     </>
@@ -194,12 +198,14 @@ function BoardStyles() {
 }
 
 export function ShopScreen({ panes, onTab }: SectionProps<ShopTab>) {
+  const { t } = useI18n()
+  const shopTabs = SHOP_TABS.map(([id]) => [id, t(`tab.${id}` as const)] as const)
   return (
     <Panes panes={panes}>
       {(tab) => (
         <div className="page">
-          <Tabs label="Categorías de mejoras" tabs={SHOP_TABS} value={tab} onChange={onTab} />
-          <h1 className="sr-only">Mejoras</h1>
+          <Tabs label={t('nav.shop')} tabs={shopTabs} value={tab} onChange={onTab} />
+          <h1 className="sr-only">{t('nav.shop')}</h1>
           {tab === 'upgrades' ? <Upgrades /> : tab === 'items' ? <Collection /> : <BoardStyles />}
         </div>
       )}

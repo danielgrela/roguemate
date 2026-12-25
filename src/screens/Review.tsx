@@ -10,12 +10,14 @@ import { figurine, formatScore, isFenMove, isSpecialMove, PASS_MOVE, sanLine, sa
 import { BAD_CLASSES, CLASS_INFO, CLASS_ORDER, gameAccuracy, winPercent } from '../lib/classify.ts'
 import { explainMove } from '../lib/coach.ts'
 import { analyst } from '../lib/engine.ts'
+import { classLabel } from '../lib/i18n.ts'
 import { positions, reviewGame } from '../lib/review.ts'
 import { START_FEN } from '../lib/rogue.ts'
 import { go } from '../lib/router.ts'
 import { shareCard } from '../lib/shareCard.ts'
 import { challengeUrl } from '../lib/shareLink.ts'
 import type { Analysis } from '../lib/uci.ts'
+import { useI18n } from '../lib/useI18n.ts'
 import { buildConfig, useGame } from '../store/game.ts'
 import { useProfile, type MoveReview, type SavedGame } from '../store/profile.ts'
 
@@ -43,6 +45,7 @@ function EvalGraph({ review, current, onSelect }: { review: MoveReview[]; curren
 const sideAt = (fens: string[], i: number) => (fens[i]?.split(' ')[1] === 'b' ? 'b' : 'w')
 
 const Accuracy = memo(function Accuracy({ game, review, fens }: { game: SavedGame; review: MoveReview[]; fens: string[] }) {
+  const { t } = useI18n()
   const of = (c: 'w' | 'b') =>
     gameAccuracy(review.filter((_, i) => !isSpecialMove(game.moves[i]) && sideAt(fens, i) === c).map((m) => m.loss))
   const text = (n: number | null) => (n === null ? '–' : Math.round(n))
@@ -51,20 +54,21 @@ const Accuracy = memo(function Accuracy({ game, review, fens }: { game: SavedGam
       {([[game.white, of('w')], [game.black, of('b')]] as const).map(([name, n], i) => (
         <div key={i}><dt>{name}</dt><dd>{text(n)}</dd></div>
       ))}
-      <span>Precisión sobre 100</span>
+      <span>{t('review.accuracy')}</span>
     </dl>
   )
 })
 
 const Counts = memo(function Counts({ game, review, fens }: { game: SavedGame; review: MoveReview[]; fens: string[] }) {
+  const { lang, t } = useI18n()
   const count = (cls: string, c: 'w' | 'b') =>
     review.filter((m, i) => !isSpecialMove(game.moves[i]) && m.cls === cls && sideAt(fens, i) === c).length
   return (
     <table className="counts">
-      <thead><tr><th scope="col"><span className="sr-only">Tipo</span></th><th scope="col">Blancas</th><th scope="col">Negras</th></tr></thead>
+      <thead><tr><th scope="col"><span className="sr-only">{t('review.type')}</span></th><th scope="col">{t('common.white')}</th><th scope="col">{t('common.black')}</th></tr></thead>
       <tbody>
         {CLASS_ORDER.filter((c) => review.some((m, i) => !isSpecialMove(game.moves[i]) && m.cls === c)).map((c) => (
-          <tr key={c}><th scope="row"><ClassBadge cls={c} /> {CLASS_INFO[c].label}</th><td>{count(c, 'w')}</td><td>{count(c, 'b')}</td></tr>
+          <tr key={c}><th scope="row"><ClassBadge cls={c} /> {classLabel(lang, c, CLASS_INFO[c].label)}</th><td>{count(c, 'w')}</td><td>{count(c, 'b')}</td></tr>
         ))}
       </tbody>
     </table>
@@ -72,6 +76,7 @@ const Counts = memo(function Counts({ game, review, fens }: { game: SavedGame; r
 })
 
 function ReviewGame({ game }: { game: SavedGame }) {
+  const { lang, t } = useI18n()
   const { saveReview, deleteGame, settings } = useProfile(
     useShallow((p) => ({ saveReview: p.saveReview, deleteGame: p.deleteGame, settings: p.settings })),
   )
@@ -106,7 +111,13 @@ function ReviewGame({ game }: { game: SavedGame }) {
   indexRef.current = index
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest('input, textarea')) return
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      if ((e.target as HTMLElement)?.closest('input, textarea, select')) return
+      if (e.key.toLowerCase() === 'f') {
+        e.preventDefault()
+        setFlipped((v) => !v)
+        return
+      }
       const to = { ArrowLeft: indexRef.current - 1, ArrowRight: indexRef.current + 1, Home: -1, End: Infinity }[e.key]
       if (to === undefined) return
       e.preventDefault()
@@ -230,8 +241,8 @@ function ReviewGame({ game }: { game: SavedGame }) {
     <div className="review">
       <section className="review-board">
         <header className="game-top">
-          <button className="round" aria-label="Volver al perfil" onClick={() => go('perfil')}><Icon name="left" /></button>
-          <p className="rival-name"><span><strong>{game.white}</strong> contra <strong>{game.black}</strong></span></p>
+          <button className="round" aria-label={t('common.back')} onClick={() => go('perfil')}><Icon name="left" /></button>
+          <p className="rival-name"><span><strong>{game.white}</strong> – <strong>{game.black}</strong></span></p>
         </header>
         <EvalBar white={white} label={formatScore(score)} flipped={flipped} />
         <Board fen={fen} orientation={flipped ? 'b' : 'w'} lastMove={boardLastMove}
@@ -245,54 +256,54 @@ function ReviewGame({ game }: { game: SavedGame }) {
           {exploring ? (
             <>
               <p>{variationSans.map(figurine).join(' ')}</p>
-              <button className="link" onClick={() => setVariation([])}>Volver a la partida</button>
+              <button className="link" onClick={() => setVariation([])}>{t('review.backToGame')}</button>
             </>
           ) : isPass ? (
-            <p><strong>Salto de turno.</strong> El rival perdió su jugada.</p>
+            <p><strong>{lang === 'en' ? 'Skipped turn.' : 'Salto de turno.'}</strong></p>
           ) : isFen ? (
-            <p><strong>Objeto usado.</strong> Cambió las piezas del tablero.</p>
+            <p><strong>{lang === 'en' ? 'Item used.' : 'Objeto usado.'}</strong></p>
           ) : move ? (
             <>
               <p>
-                <ClassBadge cls={move.cls} /> <strong>{figurine(sans[index])}</strong> {CLASS_INFO[move.cls].phrase}.
-                {showBetter && <> Mejor <strong>{figurine(sanOf(fens[index], move.best))}</strong>.</>}
+                <ClassBadge cls={move.cls} /> <strong>{figurine(sans[index])}</strong> {lang === 'en' ? classLabel(lang, move.cls, CLASS_INFO[move.cls].label) : CLASS_INFO[move.cls].phrase}.
+                {showBetter && <> {t('review.betterWas', { move: '' })} <strong>{figurine(sanOf(fens[index], move.best))}</strong>.</>}
               </p>
               {explanation && <p className="coach-why">{explanation}</p>}
             </>
           ) : review || !game.moves.length ? (
-            <p>Mueve cualquier pieza para probar ideas.</p>
+            <p>{lang === 'en' ? 'Move pieces to explore.' : 'Mueve piezas para explorar.'}</p>
           ) : !error && (
-            <label>Analizando…<progress value={progress} /></label>
+            <label>{t('review.analyzing', { pct: Math.round(progress * 100) })}<progress value={progress} /></label>
           )}
         </div>
 
         {game.moves.length > 0 && (
           <div className="stepper">
-            <button className="round" aria-label="Jugada anterior" disabled={index < 0 && !exploring} onClick={() => select(exploring ? index : index - 1)}><Icon name="left" /></button>
+            <button className="round" aria-label={t('keys.prevNext')} disabled={index < 0 && !exploring} onClick={() => select(exploring ? index : index - 1)}><Icon name="left" /></button>
             {review ? <EvalGraph review={review} current={index} onSelect={select} /> : <span />}
-            <button className="round" aria-label="Jugada siguiente" disabled={index >= game.moves.length - 1} onClick={() => select(index + 1)}><Icon name="right" /></button>
+            <button className="round" aria-label={t('keys.prevNext')} disabled={index >= game.moves.length - 1} onClick={() => select(index + 1)}><Icon name="right" /></button>
           </div>
         )}
         {review && <Accuracy game={game} review={review} fens={fens} />}
 
-        <Fold title="Detalles">
+        <Fold title={lang === 'en' ? 'Details' : 'Detalles'}>
           {game.opening && <p>{game.opening}</p>}
           {game.moves.length > 0 && <MoveList sans={sans} blackStarts={blackStarts} classes={reviewClasses} current={index} onSelect={select} />}
           {ready && (
-            <ul className="lines" aria-label="Lo que ve el motor">
+            <ul className="lines" aria-label="Stockfish">
               {live?.lines.filter((l) => l.pv.length).map((l, i) => (
                 <li key={i}><strong>{formatScore(toWhite(l, fen))}</strong> {sanLine(fen, l.pv).map(figurine).join(' ')}</li>
-              )) ?? <li>Calculando…</li>}
+              )) ?? <li>{t('common.loading')}</li>}
             </ul>
           )}
           {review && <Counts game={game} review={review} fens={fens} />}
           <div className="row">
-            <button className="btn primary" onClick={practiceHere}>Practicar desde aquí</button>
-            <button className="btn" onClick={() => void shareChallenge()}>{sharedLink ? 'Enlace copiado' : 'Compartir reto'}</button>
-            <button className="btn" onClick={() => setFlipped(!flipped)}>Girar</button>
-            {game.moves.length > 0 && <button className="btn" onClick={() => void copyPgn()}>{copied ? 'Copiado' : 'Copiar PGN'}</button>}
+            <button className="btn primary" onClick={practiceHere}>{t('review.playFromHere')}</button>
+            <button className="btn" onClick={() => void shareChallenge()}>{sharedLink ? t('common.copied') : t('review.shareChallenge')}</button>
+            <button className="btn" onClick={() => setFlipped(!flipped)}>{t('game.flip')}</button>
+            {game.moves.length > 0 && <button className="btn" onClick={() => void copyPgn()}>{copied ? t('common.copied') : t('review.copyPgn')}</button>}
           </div>
-          <button className="link" onClick={() => { go('perfil'); deleteGame(game.id) }}>Borrar partida</button>
+          <button className="link" onClick={() => { go('perfil'); deleteGame(game.id) }}>{t('review.delete')}</button>
         </Fold>
       </aside>
     </div>

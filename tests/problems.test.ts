@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { parseBank, pickProblem, resolveProblem, type ProblemEntry } from '../src/lib/problems.ts'
+import { problemThemeLabel, translate } from '../src/lib/i18n.ts'
+import { parseBank, pickDailyProblem, pickProblem, resolveProblem, type ProblemEntry } from '../src/lib/problems.ts'
 import { rateProblem, START_DEVIATION, type Skill } from '../src/lib/problemRating.ts'
 import { seededRng } from '../src/lib/roguelike.ts'
 import { PROBLEMS } from '../src/problems/index.ts'
-import { problemElo, useProfile } from '../src/store/profile.ts'
+import { currentStreak, problemElo, useProfile } from '../src/store/profile.ts'
 
 const files = import.meta.glob<string>('../src/problems/*.{txt,csv}', { query: '?raw', import: 'default', eager: true })
 const LADDER = '6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1'
@@ -69,6 +70,35 @@ describe('elección y ELO de los problemas', () => {
     expect(profile().problems).toMatchObject({ rating: 600 + up + down, peak: 600 + up, attempts: 2, solved: 1, streak: 0, bestStreak: 1, seen: [a.id, b.id] })
     expect(profile().ratings).toEqual(games)
     profile().reset()
+  })
+
+  it('elige el puzle diario de forma determinista y registra racha sin tocar el ELO', () => {
+    const a = pickDailyProblem(PROBLEMS, '2026-12-25')
+    const b = pickDailyProblem(PROBLEMS, '2026-12-25')
+    const c = pickDailyProblem(PROBLEMS, '2026-12-26')
+    expect(a).toBeDefined()
+    expect(a?.id).toBe(b?.id)
+    expect(a?.id).not.toBe(c?.id)
+
+    const profile = useProfile.getState
+    profile().reset()
+    const eloBefore = problemElo(profile())
+    profile().recordDailyProblem('2026-12-24', true)
+    profile().recordDailyProblem('2026-12-25', false)
+    profile().recordDailyProblem('2026-12-25', true)
+    expect(problemElo(profile())).toBe(eloBefore)
+    expect(profile().problems.attempts).toBe(0)
+    expect(currentStreak(profile().dailyProblem.solvedDates, '2026-12-25')).toBe(2)
+    expect(profile().dailyProblem.today).toEqual({ date: '2026-12-25', solved: true, attempts: 2 })
+    profile().reset()
+  })
+
+  it('traduce etiquetas y temas de problemas a español e inglés', () => {
+    expect(translate('es', 'daily.title')).toBe('Puzle del día')
+    expect(translate('en', 'daily.title')).toBe('Daily puzzle')
+    expect(translate('en', 'problems.mateIn', { n: 2 })).toBe('Mate in 2')
+    expect(problemThemeLabel('en', 'Mate en 3')).toBe('Mate in 3')
+    expect(problemThemeLabel('en', 'Ataque doble')).toBe('Fork')
   })
 })
 

@@ -4,12 +4,15 @@ import { useShallow } from 'zustand/react/shallow'
 import { EloChart } from '../components/EloChart.tsx'
 import { Icon } from '../components/Icon.tsx'
 import { ItemSprite } from '../components/ItemSprite.tsx'
+import { openShortcutsHelp } from '../components/ShortcutsSheet.tsx'
 import { ConfirmLink, Fold, Piece, Points } from '../components/ui.tsx'
 import { buildCoachReport } from '../lib/coach.ts'
+import { timeControlLabel, type Lang } from '../lib/i18n.ts'
 import { openingName } from '../lib/openings.ts'
 import { atPace, DEFAULT_TIME_CONTROL, TIME_CONTROLS, timeControlById, type TimeControlId } from '../lib/rogue.ts'
 import { dailyDateKey, ROGUE_ITEMS, rogueItemById } from '../lib/roguelike.ts'
 import { go } from '../lib/router.ts'
+import { useI18n } from '../lib/useI18n.ts'
 import { buildConfig, useGame } from '../store/game.ts'
 import { currentStreak, exportProfile, isPuzzleDue, useProfile, type SavedGame } from '../store/profile.ts'
 
@@ -33,6 +36,7 @@ function parseGame(text: string): SavedGame {
 }
 
 function Import() {
+  const { t } = useI18n()
   const importGame = useProfile((p) => p.importGame)
   const [text, setText] = useState('')
   const [error, setError] = useState('')
@@ -42,19 +46,20 @@ function Import() {
       importGame(game)
       go('analisis', game.id)
     } catch {
-      setError('No reconozco ese texto. Pega un PGN completo o una posición FEN.')
+      setError(t('profile.importError'))
     }
   }
   return (
-    <Fold title="Analizar otra partida">
-      <textarea rows={4} aria-label="PGN o FEN" placeholder="Pega aquí un PGN o un FEN" value={text} onChange={(e) => { setText(e.target.value); setError('') }} />
+    <Fold title={t('profile.import')}>
+      <textarea rows={4} aria-label="PGN / FEN" placeholder={t('profile.importPlaceholder')} value={text} onChange={(e) => { setText(e.target.value); setError('') }} />
       {error && <p role="alert">{error}</p>}
-      <button className="btn" disabled={!text.trim()} onClick={submit}>Analizar</button>
+      <button className="btn" disabled={!text.trim()} onClick={submit}>{t('game.analyze')}</button>
     </Fold>
   )
 }
 
 function Settings() {
+  const { lang, t } = useI18n()
   const { settings, setSettings, restore, reset } = useProfile(
     useShallow((p) => ({ settings: p.settings, setSettings: p.setSettings, restore: p.restore, reset: p.reset })),
   )
@@ -71,39 +76,45 @@ function Settings() {
     if (!file) return
     try {
       restore(JSON.parse(await file.text()))
-      setMessage('Progreso restaurado.')
+      setMessage(t('profile.restored'))
     } catch {
-      setMessage('Ese archivo no es una copia de ChessRun.')
+      setMessage(t('profile.restoreError'))
     }
   }
   return (
-    <Fold title="Ajustes">
-      <label className="check"><input type="checkbox" checked={settings.sound} onChange={(e) => setSettings({ sound: e.target.checked })} />Sonido</label>
-      <label className="check"><input type="checkbox" checked={settings.haptics !== false} onChange={(e) => setSettings({ haptics: e.target.checked })} />Vibración háptica</label>
-      <label className="check"><input type="checkbox" checked={!!settings.confirmMove} onChange={(e) => setSettings({ confirmMove: e.target.checked })} />Confirmar jugada antes de mover</label>
-      <label className="check"><input type="checkbox" checked={!!settings.darkMode} onChange={(e) => setSettings({ darkMode: e.target.checked })} />Modo oscuro</label>
+    <Fold title={t('profile.settings')}>
       <label className="field">
-        <span>Análisis de partidas</span>
-        <select value={settings.reviewDepth} onChange={(e) => setSettings({ reviewDepth: Number(e.target.value) as typeof settings.reviewDepth })}>
-          <option value={12}>Rápido</option>
-          <option value={16}>Normal</option>
-          <option value={20}>A fondo</option>
+        <span>{t('profile.language')}</span>
+        <select value={lang} onChange={(e) => setSettings({ lang: e.target.value as Lang })}>
+          <option value="es">{t('profile.langEs')}</option>
+          <option value="en">{t('profile.langEn')}</option>
         </select>
       </label>
-      <p>Todo se guarda solo en este dispositivo.</p>
+      <label className="check"><input type="checkbox" checked={settings.sound} onChange={(e) => setSettings({ sound: e.target.checked })} />{t('profile.sound')}</label>
+      <label className="check"><input type="checkbox" checked={settings.haptics !== false} onChange={(e) => setSettings({ haptics: e.target.checked })} />{t('profile.haptics')}</label>
+      <label className="check"><input type="checkbox" checked={!!settings.confirmMove} onChange={(e) => setSettings({ confirmMove: e.target.checked })} />{t('profile.confirmMove')}</label>
+      <label className="check"><input type="checkbox" checked={!!settings.darkMode} onChange={(e) => setSettings({ darkMode: e.target.checked })} />{t('profile.darkMode')}</label>
+      <label className="field">
+        <span>{t('profile.reviewDepth')}</span>
+        <select value={settings.reviewDepth} onChange={(e) => setSettings({ reviewDepth: Number(e.target.value) as typeof settings.reviewDepth })}>
+          <option value={12}>{t('profile.depthFast')}</option>
+          <option value={16}>{t('profile.depthNormal')}</option>
+          <option value={20}>{t('profile.depthDeep')}</option>
+        </select>
+      </label>
+      <button className="btn" onClick={openShortcutsHelp}>{t('profile.shortcuts')} (?)</button>
+      <p>{t('profile.localNote')}</p>
       <div className="row">
-        <button className="btn" onClick={download}>Guardar copia</button>
-        <label className="btn">Restaurar copia
+        <button className="btn" onClick={download}>{t('profile.export')}</button>
+        <label className="btn">{t('profile.restore')}
           <input type="file" accept="application/json,.json" className="sr-only" onChange={(e) => void load(e.target.files?.[0])} />
         </label>
       </div>
       {message && <p role="status">{message}</p>}
-      <ConfirmLink label="Borrar todo" question="¿Borrar fichas, mejoras y partidas?" onConfirm={() => { useGame.getState().close(); reset() }} />
+      <ConfirmLink label={t('profile.reset')} question={t('profile.resetQ')} onConfirm={() => { useGame.getState().close(); reset() }} />
     </Fold>
   )
 }
-
-const RESULT = { win: 'Victoria', loss: 'Derrota', draw: 'Tablas' }
 
 function eloPiece(elo: number): 'p' | 'n' | 'b' | 'r' | 'q' | 'k' {
   if (elo < 700) return 'p'
@@ -114,10 +125,10 @@ function eloPiece(elo: number): 'p' | 'n' | 'b' | 'r' | 'q' | 'k' {
   return 'k'
 }
 
-const days = (n: number) => `${n} ${n === 1 ? 'día seguido' : 'días seguidos'}`
 const percent = (wins: number, total: number) => (total ? `${Math.round((wins / total) * 100)} %` : '–')
 
 function Activity({ dates }: { dates: readonly string[] }) {
+  const { lang } = useI18n()
   const active = new Set(dates)
   const now = new Date()
   const keys = Array.from({ length: 28 }, (_, i) => {
@@ -127,8 +138,8 @@ function Activity({ dates }: { dates: readonly string[] }) {
   })
   return (
     <div>
-      <h3>Últimos 28 días</h3>
-      <div className="activity" role="img" aria-label={`Has jugado ${keys.filter((k) => active.has(k)).length} de los últimos 28 días`}>
+      <h3>{lang === 'en' ? 'Last 28 days' : 'Últimos 28 días'}</h3>
+      <div className="activity" role="img" aria-label={lang === 'en' ? `${keys.filter((k) => active.has(k)).length} of 28 days` : `${keys.filter((k) => active.has(k)).length} de 28 días`}>
         {keys.map((k) => <i key={k} className={active.has(k) ? 'on' : undefined} title={k} />)}
       </div>
     </div>
@@ -136,45 +147,31 @@ function Activity({ dates }: { dates: readonly string[] }) {
 }
 
 function CoachInsight() {
-  const { games, repertoire } = useProfile(
-    useShallow((p) => ({ games: p.games, repertoire: p.repertoire })),
-  )
-  const report = buildCoachReport(games, repertoire)
+  const { lang, t } = useI18n()
+  const { games } = useProfile(useShallow((p) => ({ games: p.games })))
+  const report = buildCoachReport(games, [])
   return (
-    <Fold title="Informe del entrenador" now={report.weakestPhase?.replace(/^./, (c) => c.toUpperCase())}>
+    <Fold title={t('profile.coach')} now={report.weakestPhase?.replace(/^./, (c) => c.toUpperCase())}>
       <p>{report.tip}</p>
       {report.totalGames >= 3 && (
         <dl className="tally">
-          <div><dt>Derrotas en apertura (≤12)</dt><dd>{report.lossesByPhase.opening}</dd></div>
-          <div><dt>Derrotas en mediojuego</dt><dd>{report.lossesByPhase.middlegame}</dd></div>
-          <div><dt>Derrotas en final (29+)</dt><dd>{report.lossesByPhase.endgame}</dd></div>
-          {report.timeLosses > 0 && <div><dt>Derrotas por tiempo</dt><dd>{report.timeLosses}</dd></div>}
+          <div><dt>{lang === 'en' ? 'Opening losses' : 'Derrotas en apertura'}</dt><dd>{report.lossesByPhase.opening}</dd></div>
+          <div><dt>{lang === 'en' ? 'Middlegame losses' : 'Derrotas en mediojuego'}</dt><dd>{report.lossesByPhase.middlegame}</dd></div>
+          <div><dt>{lang === 'en' ? 'Endgame losses' : 'Derrotas en final'}</dt><dd>{report.lossesByPhase.endgame}</dd></div>
+          {report.timeLosses > 0 && <div><dt>{lang === 'en' ? 'Time losses' : 'Por tiempo'}</dt><dd>{report.timeLosses}</dd></div>}
           {report.bestOpening && (
             <div>
-              <dt>Mejor apertura<small>{report.bestOpening.name}</small></dt>
+              <dt>{lang === 'en' ? 'Best opening' : 'Mejor apertura'}<small>{report.bestOpening.name}</small></dt>
               <dd>{report.bestOpening.rate} %</dd>
             </div>
           )}
           {report.worstOpening && (
             <div>
-              <dt>Apertura a reforzar<small>{report.worstOpening.name}</small></dt>
+              <dt>{lang === 'en' ? 'Worst opening' : 'Peor apertura'}<small>{report.worstOpening.name}</small></dt>
               <dd>{report.worstOpening.rate} %</dd>
             </div>
           )}
         </dl>
-      )}
-      {report.repertoireStats.length > 0 && (
-        <div>
-          <h3>Mi repertorio</h3>
-          <dl className="tally">
-            {report.repertoireStats.map((o) => (
-              <div key={o.name}>
-                <dt>{o.name}<small>{o.games} {o.games === 1 ? 'partida' : 'partidas'}</small></dt>
-                <dd>{o.rate} %</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
       )}
       {report.action && (
         <button className="btn primary" onClick={() => go(report.action!.route, report.action!.param)}>
@@ -186,6 +183,7 @@ function CoachInsight() {
 }
 
 function Progress() {
+  const { lang, t } = useI18n()
   const { ratings, peakRatings, eloHistoryByTime, activityDates } = useProfile(
     useShallow((p) => ({ ratings: p.ratings, peakRatings: p.peakRatings, eloHistoryByTime: p.eloHistoryByTime, activityDates: p.activityDates })),
   )
@@ -196,30 +194,30 @@ function Progress() {
     useGame.getState().start(buildConfig({
       mode: 'calibration',
       timeControl: selected,
-      rival: { name: 'Calibración', piece: 'n', elo: ratings[selected], mods: [] },
+      rival: { name: lang === 'en' ? 'Calibration' : 'Calibración', piece: 'n', elo: ratings[selected], mods: [] },
       color: Math.random() < 0.5 ? 'w' : 'b',
     }))
     go('partida')
   }
   return (
-    <Fold title="Progreso">
-      <div className="tiles" role="group" aria-label="Ritmo">
+    <Fold title={t('problems.progress')}>
+      <div className="tiles" role="group" aria-label={t('common.pace')}>
         {TIME_CONTROLS.map((tc) => (
           <button key={tc.id} aria-pressed={selected === tc.id} onClick={() => setSelected(tc.id)}>
-            {tc.label}<strong>{ratings[tc.id]}</strong>
+            {timeControlLabel(lang, tc.id, tc.label)}<strong>{ratings[tc.id]}</strong>
           </button>
         ))}
       </div>
       <EloChart history={eloHistoryByTime[selected] ?? []} current={ratings[selected]} pace={pace} />
-      <p>Tu máximo {pace}: {Math.max(peakRatings[selected], ratings[selected])} ELO.</p>
+      <p>{lang === 'en' ? `Peak: ${Math.max(peakRatings[selected], ratings[selected])} ELO` : `Máximo: ${Math.max(peakRatings[selected], ratings[selected])} ELO`}</p>
       <Activity dates={activityDates} />
-      <button className="btn" disabled={busy} onClick={recalibrate}>Volver a medir mi nivel</button>
-      <p>{busy ? 'Termina antes la partida que tienes a medias.' : `Una partida sin reloj ni ayudas que ajusta tu ELO ${pace}.`}</p>
+      <button className="btn" disabled={busy} onClick={recalibrate}>{t('home.free.calibrate')}</button>
     </Fold>
   )
 }
 
 function Achievements() {
+  const { lang, t } = useI18n()
   const { stats, games, unlockedRogueItems, hallOfFame } = useProfile(
     useShallow((p) => ({ stats: p.stats, games: p.games, unlockedRogueItems: p.unlockedRogueItems, hallOfFame: p.hallOfFame })),
   )
@@ -232,38 +230,38 @@ function Achievements() {
   const topOpenings = [...byOpening].sort((a, b) => b[1].length - a[1].length).slice(0, 3)
   const { bestUpset } = stats
   return (
-    <Fold title="Logros">
+    <Fold title={t('profile.achievements')}>
       <dl className="tally">
-        <div><dt>Victorias</dt><dd>{stats.win}</dd></div>
-        <div><dt>Jugadas brillantes</dt><dd>{stats.brilliant}</dd></div>
-        <div><dt>Victorias con blancas</dt><dd>{winRate(played.filter((g) => g.playerColor === 'w'))}</dd></div>
-        <div><dt>Victorias con negras</dt><dd>{winRate(played.filter((g) => g.playerColor === 'b'))}</dd></div>
-        <div><dt>Objetos conseguidos</dt><dd>{percent(unlockedRogueItems.length, ROGUE_ITEMS.length)}</dd></div>
-        <div><dt>Mejor ronda en Roguelike</dt><dd>{stats.bestRogueRound}</dd></div>
+        <div><dt>{lang === 'en' ? 'Wins' : 'Victorias'}</dt><dd>{stats.win}</dd></div>
+        <div><dt>{lang === 'en' ? 'Brilliants' : 'Brillantes'}</dt><dd>{stats.brilliant}</dd></div>
+        <div><dt>{lang === 'en' ? 'White wins' : 'Con blancas'}</dt><dd>{winRate(played.filter((g) => g.playerColor === 'w'))}</dd></div>
+        <div><dt>{lang === 'en' ? 'Black wins' : 'Con negras'}</dt><dd>{winRate(played.filter((g) => g.playerColor === 'b'))}</dd></div>
+        <div><dt>{lang === 'en' ? 'Items' : 'Objetos'}</dt><dd>{percent(unlockedRogueItems.length, ROGUE_ITEMS.length)}</dd></div>
+        <div><dt>{lang === 'en' ? 'Best Roguelike' : 'Mejor Roguelike'}</dt><dd>{stats.bestRogueRound}</dd></div>
       </dl>
       {topOpenings.length > 0 && (
         <div>
-          <h3>Tus aperturas</h3>
+          <h3>{lang === 'en' ? 'Top openings' : 'Tus aperturas'}</h3>
           <dl className="tally">
             {topOpenings.map(([name, list]) => (
-              <div key={name}><dt>{name}<small>{list.length} {list.length === 1 ? 'partida' : 'partidas'}</small></dt><dd>{winRate(list)}</dd></div>
+              <div key={name}><dt>{name}<small>{list.length}</small></dt><dd>{winRate(list)}</dd></div>
             ))}
           </dl>
         </div>
       )}
       {(bestUpset || hallOfFame.length > 0) && (
         <div>
-          <h3>Salón de la Fama</h3>
+          <h3>{t('profile.hallOfFame')}</h3>
           <dl className="tally">
             {bestUpset && (
               <div>
-                <dt>Mayor victoria<small>{bestUpset.rivalName}{bestUpset.diff > 0 && `, ${bestUpset.diff} ELO más que tú`}</small></dt>
+                <dt>{lang === 'en' ? 'Biggest upset' : 'Mayor victoria'}<small>{bestUpset.rivalName}{bestUpset.diff > 0 && ` (+${bestUpset.diff})`}</small></dt>
                 <dd>{bestUpset.rivalElo}</dd>
               </div>
             )}
             {hallOfFame.map((rec, i) => (
               <div key={`${rec.date}-${i}`}>
-                <dt>Ronda {rec.round}<small>Desde {rec.baseElo} ELO</small></dt>
+                <dt>{t('common.round', { n: rec.round })}<small>{rec.baseElo} ELO</small></dt>
                 <dd>{rec.items.slice(0, 6).map((id, k) => <ItemSprite key={k} sprite={rogueItemById(id).sprite} size={24} />)}</dd>
               </div>
             ))}
@@ -274,19 +272,26 @@ function Achievements() {
   )
 }
 
-const MODE_NAME: Partial<Record<SavedGame['mode'], string>> = { calibration: 'Calibración', roguelike: 'Roguelike', imported: 'Importada' }
-
 function GameRow({ game: g }: { game: SavedGame }) {
+  const { lang, t } = useI18n()
+  const resultLabel = g.outcome === 'win' ? t('common.win') : g.outcome === 'loss' ? t('common.loss') : g.outcome === 'draw' ? t('common.draw') : ''
+  const modeLabel = g.mode === 'calibration'
+    ? (lang === 'en' ? 'Calibration' : 'Calibración')
+    : g.mode === 'roguelike'
+      ? 'Roguelike'
+      : g.mode === 'imported'
+        ? (lang === 'en' ? 'Imported' : 'Importada')
+        : g.timeControl ? timeControlLabel(lang, g.timeControl, timeControlById(g.timeControl).label) : ''
   const detail = [
-    g.mode !== 'imported' && g.mode !== 'calibration' && g.outcome && RESULT[g.outcome],
-    MODE_NAME[g.mode] ?? (g.timeControl && timeControlById(g.timeControl).label),
+    g.mode !== 'imported' && g.mode !== 'calibration' && resultLabel,
+    modeLabel,
     g.opening,
   ].filter(Boolean).join(', ')
   return (
     <li>
       <button onClick={() => go('analisis', g.id)}>
         <i className={g.outcome ?? 'none'} />
-        <span>{g.mode === 'imported' ? `${g.white} y ${g.black}` : g.playerColor === 'w' ? g.black : g.white}<small>{detail}</small></span>
+        <span>{g.mode === 'imported' ? `${g.white} – ${g.black}` : g.playerColor === 'w' ? g.black : g.white}<small>{detail}</small></span>
         {g.points > 0 && <Points value={g.points} />}
       </button>
     </li>
@@ -294,6 +299,7 @@ function GameRow({ game: g }: { game: SavedGame }) {
 }
 
 export function ProfileScreen() {
+  const { lang, t } = useI18n()
   const { name, rename, rating, games, puzzles, bestRush, activityDates } = useProfile(
     useShallow((p) => ({
       name: p.name, rename: p.rename, rating: p.ratings[DEFAULT_TIME_CONTROL], games: p.games, puzzles: p.puzzles,
@@ -303,35 +309,36 @@ export function ProfileScreen() {
   const [all, setAll] = useState(false)
   const pending = puzzles.filter((p) => isPuzzleDue(p)).length
   const streak = currentStreak(activityDates)
+  const streakText = streak === 1 ? t('common.dayStreakOne') : t('common.dayStreakMany', { n: streak })
 
   return (
     <div className="page narrow">
       <header className="me-card">
         <span className="portrait"><Piece type={eloPiece(rating)} color="w" size={76} /></span>
         <div>
-          <input className="name" aria-label="Tu nombre" placeholder="Tu nombre" value={name} onChange={(e) => rename(e.target.value)} />
-          <p><strong>{rating} ELO</strong>{streak > 0 && `, ${days(streak)} jugando`}</p>
+          <input className="name" aria-label={lang === 'en' ? 'Your name' : 'Tu nombre'} placeholder={lang === 'en' ? 'Your name' : 'Tu nombre'} value={name} onChange={(e) => rename(e.target.value)} />
+          <p><strong>{rating} ELO</strong>{streak > 0 && `, ${streakText}`}</p>
         </div>
       </header>
 
       <div className="train">
         <button className="choice with-icon" onClick={() => go('repaso')}>
           <span className={pending ? 'token hot' : 'token'}><Icon name="target" /></span>
-          <span>Repasar errores<small>{pending ? `${pending} para hoy` : 'Nada para hoy'}</small></span>
+          <span>{t('profile.reviewMistakes')}<small>{pending ? (lang === 'en' ? `${pending} due` : `${pending} hoy`) : (lang === 'en' ? 'All done' : 'Al día')}</small></span>
         </button>
         <button className="choice with-icon" onClick={() => go('repaso', 'racha')}>
           <span className="token"><Icon name="bolt" /></span>
-          <span>Racha de 3 min<small>Tu récord: {bestRush}</small></span>
+          <span>{t('profile.rush')}<small>{lang === 'en' ? `Best: ${bestRush}` : `Récord: ${bestRush}`}</small></span>
         </button>
       </div>
 
       <section>
-        <h2>Partidas</h2>
-        {!games.length && <p>Aquí aparecerán cuando juegues la primera.</p>}
+        <h2>{t('profile.games')}</h2>
+        {!games.length && <p>{t('profile.noGames')}</p>}
         <ul className="history">
           {(all ? games : games.slice(0, FIRST_GAMES)).map((g) => <GameRow key={g.id} game={g} />)}
         </ul>
-        {games.length > FIRST_GAMES && !all && <button className="link" onClick={() => setAll(true)}>Ver las {games.length}</button>}
+        {games.length > FIRST_GAMES && !all && <button className="link" onClick={() => setAll(true)}>{lang === 'en' ? `Show all ${games.length}` : `Ver las ${games.length}`}</button>}
       </section>
 
       <div className="folds">

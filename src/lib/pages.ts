@@ -1,17 +1,19 @@
 import { decodeParam, type Route } from './router.ts'
 
-export const HOME_TABS = [['run', 'Escalada'], ['roguelike', 'Roguelike'], ['free', 'Partida normal']] as const
+export const HOME_TABS = [['run', 'Escalada'], ['roguelike', 'Roguelike'], ['free', 'Normal']] as const
+export const PROBLEM_TABS = [['free', 'Libre'], ['daily', 'Diario']] as const
 export const BOOK_TABS = [['road', 'Camino'], ['library', 'Biblioteca']] as const
 export const SHOP_TABS = [['upgrades', 'Ayudas'], ['items', 'Objetos'], ['board', 'Tablero']] as const
 
 export type HomeTab = (typeof HOME_TABS)[number][0]
+export type ProblemTab = (typeof PROBLEM_TABS)[number][0]
 export type BookTab = (typeof BOOK_TABS)[number][0]
 export type ShopTab = (typeof SHOP_TABS)[number][0]
 
 /** Una pantalla a la que se llega deslizando: una pestaña, o la sección entera si no tiene pestañas. */
 export type Page =
   | { section: 'jugar'; tab: HomeTab }
-  | { section: 'problemas'; tab: 'problemas' }
+  | { section: 'problemas'; tab: ProblemTab }
   | { section: 'jugadas'; tab: BookTab }
   | { section: 'mejoras'; tab: ShopTab }
   | { section: 'perfil'; tab: 'perfil' }
@@ -20,7 +22,7 @@ export type Section = Page['section']
 /** De izquierda a derecha, en el mismo orden que el menú y las pestañas. */
 export const PAGES: readonly Page[] = [
   ...HOME_TABS.map(([tab]) => ({ section: 'jugar', tab }) as const),
-  { section: 'problemas', tab: 'problemas' },
+  ...PROBLEM_TABS.map(([tab]) => ({ section: 'problemas', tab }) as const),
   ...BOOK_TABS.map(([tab]) => ({ section: 'jugadas', tab }) as const),
   ...SHOP_TABS.map(([tab]) => ({ section: 'mejoras', tab }) as const),
   { section: 'perfil', tab: 'perfil' },
@@ -52,7 +54,8 @@ export function pageFor(route: Route, param?: string, current?: Page, playing?: 
     case 'mejoras':
       return current?.section === 'mejoras' ? current : { section: 'mejoras', tab: 'upgrades' }
     case 'problemas':
-      return { section: 'problemas', tab: 'problemas' }
+      if (target === 'daily' || target === 'free') return { section: 'problemas', tab: target }
+      return current?.section === 'problemas' ? current : { section: 'problemas', tab: 'free' }
     case 'perfil':
       return { section: 'perfil', tab: 'perfil' }
     default:

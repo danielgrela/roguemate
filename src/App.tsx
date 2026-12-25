@@ -2,11 +2,13 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useState, type ReactNode } 
 import { useShallow } from 'zustand/react/shallow'
 import { Panes, useSwipe, type Pane, type SectionProps } from './components/Pager.tsx'
 import { ItemToken } from './components/RogueItem.tsx'
+import { ShortcutsSheet } from './components/ShortcutsSheet.tsx'
 import { Piece, Points } from './components/ui.tsx'
-import { LESSON, pageFor, pageIndex, SEED, type BookTab, type HomeTab, type Page, type ShopTab } from './lib/pages.ts'
+import { LESSON, pageFor, pageIndex, SEED, type BookTab, type HomeTab, type Page, type ProblemTab, type ShopTab } from './lib/pages.ts'
 import { LAST_RANK, THEMES } from './lib/rogue.ts'
 import { rogueItemById } from './lib/roguelike.ts'
 import { decodeParam, go, useRoute, type Route } from './lib/router.ts'
+import { useI18n } from './lib/useI18n.ts'
 import { HomeScreen, Onboarding } from './screens/Home.tsx'
 import { useGame } from './store/game.ts'
 import { useProfile, useUnlocks } from './store/profile.ts'
@@ -26,11 +28,11 @@ const preload = () => Promise.all([
 ]).catch(() => {}) // Sin conexión y sin caché, `lazy` volverá a intentarlo al abrirlas.
 
 const NAV = [
-  { route: 'jugar', label: 'Jugar', piece: 'p' },
-  { route: 'problemas', label: 'Problemas', piece: 'r' },
-  { route: 'jugadas', label: 'Jugadas', piece: 'n' },
-  { route: 'mejoras', label: 'Mejoras', piece: 'q' },
-  { route: 'perfil', label: 'Perfil', piece: 'k' },
+  { route: 'jugar', key: 'nav.play', piece: 'p' },
+  { route: 'problemas', key: 'nav.problems', piece: 'r' },
+  { route: 'jugadas', key: 'nav.openings', piece: 'n' },
+  { route: 'mejoras', key: 'nav.shop', piece: 'q' },
+  { route: 'perfil', key: 'nav.profile', piece: 'k' },
 ] as const
 
 // El cielo cambia con cada peldaño: del amanecer en el rellano al anochecer en la cima.
@@ -41,13 +43,14 @@ const NIGHT_SKIES = ['#1d1613', '#1d1812', '#1b1912', '#171913', '#151916', '#15
 const NIGHT_CALM = '#151311'
 
 function UnlockToast() {
+  const { t } = useI18n()
   const { current, count, dismiss } = useUnlocks(
     useShallow((u) => ({ current: u.queue[0], count: u.queue.length, dismiss: u.dismiss })),
   )
   useEffect(() => {
     if (!current) return
-    const t = setTimeout(dismiss, 1800)
-    return () => clearTimeout(t)
+    const tmr = setTimeout(dismiss, 1800)
+    return () => clearTimeout(tmr)
   }, [current, dismiss])
 
   if (!current) return null
@@ -55,7 +58,10 @@ function UnlockToast() {
     <div role="status">
       <button className="unlock-toast" onClick={dismiss}>
         <ItemToken id={current} size={48} />
-        <span><small>Objeto nuevo{count > 1 ? ` y ${count - 1} más` : ''}</small>{rogueItemById(current).name}</span>
+        <span>
+          <small>{count > 1 ? t('common.newItemsMore', { n: count - 1 }) : t('common.newItem')}</small>
+          {rogueItemById(current).name}
+        </span>
       </button>
     </div>
   )
@@ -76,7 +82,7 @@ function renderSection(section: Page['section'], props: SectionProps<string>, pa
   const target = decodeParam(param)
   switch (section) {
     case 'jugar': return <HomeScreen {...own<HomeTab>()} seed={target?.startsWith(SEED) ? target.slice(SEED.length) : undefined} />
-    case 'problemas': return <Panes panes={props.panes}>{() => <ProblemsScreen />}</Panes>
+    case 'problemas': return <ProblemsScreen {...own<ProblemTab>()} />
     case 'jugadas': return <BookScreen {...own<BookTab>()} opening={target} />
     case 'mejoras': return <ShopScreen {...own<ShopTab>()} />
     case 'perfil': return <Panes panes={props.panes}>{() => <ProfileScreen />}</Panes>
@@ -103,7 +109,9 @@ function usePage() {
 }
 
 export function App() {
+  const { lang, t } = useI18n()
   const { route, param, page, setPage } = usePage()
+  const [showKeys, setShowKeys] = useState(false)
   // Una lección es una pantalla propia dentro de Jugadas: ahí el arrastre es para las piezas.
   const inLesson = route === 'jugadas' && !!decodeParam(param)?.startsWith(LESSON)
   const { main, peek, onPointerDown } = useSwipe(inLesson ? null : page, setPage)
@@ -131,9 +139,31 @@ export function App() {
     : (climbing ? SKIES[skyIndex] : CALM)
 
   useEffect(() => {
+    document.documentElement.lang = lang
+  }, [lang])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      if ((e.target as HTMLElement)?.closest('input, textarea, select')) return
+      if (e.key === '?') {
+        e.preventDefault()
+        setShowKeys((v) => !v)
+      }
+    }
+    const onOpen = () => setShowKeys(true)
+    addEventListener('keydown', onKey)
+    addEventListener('chessrun:shortcuts', onOpen)
+    return () => {
+      removeEventListener('keydown', onKey)
+      removeEventListener('chessrun:shortcuts', onOpen)
+    }
+  }, [])
+
+  useEffect(() => {
     useGame.getState().resume()
-    const t = setTimeout(preload, 1000)
-    return () => clearTimeout(t)
+    const tmr = setTimeout(preload, 1000)
+    return () => clearTimeout(tmr)
   }, [])
   useLayoutEffect(() => {
     const t = THEMES.find((x) => x.id === theme) ?? THEMES[0]
@@ -175,6 +205,7 @@ export function App() {
       <main className="focus">
         {screen}
         <UnlockToast />
+        {showKeys && <ShortcutsSheet onClose={() => setShowKeys(false)} />}
       </main>
     )
   }
@@ -191,11 +222,11 @@ export function App() {
   return (
     <div className="shell">
       <header className={route === 'mejoras' ? 'wallet' : undefined}>
-        <nav aria-label="Secciones">
+        <nav aria-label={t('nav.play')}>
           {NAV.map((n) => (
             <a key={n.route} href={`#/${n.route}`} aria-current={route === n.route ? 'page' : undefined}>
               <Piece type={n.piece} color="flat" size={24} />
-              {n.label}
+              {t(n.key)}
             </a>
           ))}
         </nav>
@@ -210,6 +241,7 @@ export function App() {
         {!page && <div className="pane">{screen}</div>}
       </main>
       <UnlockToast />
+      {showKeys && <ShortcutsSheet onClose={() => setShowKeys(false)} />}
     </div>
   )
 }

@@ -163,3 +163,21 @@ export function pickProblem(bank: readonly ProblemEntry[], rating: number, seen:
   const oldest = seen.find((id) => byId.has(id))
   return oldest ? { entry: byId.get(oldest)!, repeated: true } : undefined
 }
+
+/** Hash determinista (FNV-1a 32 bits) para elegir siempre el mismo problema en una fecha dada. */
+function hashDate(key: string): number {
+  let h = 0x811c9dc5
+  for (let i = 0; i < key.length; i++) {
+    h ^= key.charCodeAt(i)
+    h = Math.imul(h, 0x01000193)
+  }
+  return h >>> 0
+}
+
+/** Puzle del día: determinista por fecha (YYYY-MM-DD), elegido en una banda equilibrada de dificultad. */
+export function pickDailyProblem(bank: readonly ProblemEntry[], date: string): ProblemEntry | undefined {
+  if (!bank.length) return undefined
+  const pool = bank.filter((e) => e.rating >= 900 && e.rating <= 1750)
+  const list = pool.length ? pool : bank
+  return list[hashDate(`DAILY-PUZZLE-${date}`) % list.length]
+}

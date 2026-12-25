@@ -18,8 +18,10 @@ import { openingName } from '../lib/openings.ts'
 import { atPace, BOSS_RULES, MODS, UPGRADES, type ChargeId } from '../lib/rogue.ts'
 import { activeSynergies, CURSES, foggedFen, rogueItemById, SYNERGIES, visibleSquares } from '../lib/roguelike.ts'
 import { go } from '../lib/router.ts'
+import { upgradeLabel } from '../lib/i18n.ts'
 import { hangingPieces } from '../lib/see.ts'
 import { shareCard } from '../lib/shareCard.ts'
+import { useI18n } from '../lib/useI18n.ts'
 import { currentFen, effectiveElo, useClock, useGame } from '../store/game.ts'
 import { useProfile } from '../store/profile.ts'
 
@@ -63,6 +65,7 @@ const Clock = memo(function Clock({ color }: { color: 'w' | 'b' }) {
 })
 
 const Powers = memo(function Powers({ onBoardPower }: { onBoardPower: (index: number) => void }) {
+  const { lang, t } = useI18n()
   const s = useGame(
     useShallow((st) => ({
       configCharges: st.config!.charges,
@@ -92,6 +95,7 @@ const Powers = memo(function Powers({ onBoardPower }: { onBoardPower: (index: nu
     <div className="powers">
       {owned.map((id) => {
         const up = UPGRADES.find((u) => u.id === id)!
+        const label = upgradeLabel(lang, id, up.name, up.text)
         const left = s.charges[id]
         const pendingHint = id === 'hint' && s.hint && !s.hint.full
         const passive = id === 'warn'
@@ -110,12 +114,12 @@ const Powers = memo(function Powers({ onBoardPower }: { onBoardPower: (index: nu
             key={id}
             className={brilliantReady ? 'power glow' : 'power'}
             disabled={disabled}
-            title={isBrilliant && !s.brilliantMove ? 'Brillará cuando haya una jugada brillante (!!) disponible.' : up.text}
+            title={label.text}
             aria-pressed={passive ? s.warnOn && left > 0 : undefined}
             onClick={() => (id === 'warn' ? s.toggleWarn() : void s.use(id))}
           >
             <span className="power-disc"><Icon name={up.icon} size={26} /><b>{left}</b></span>
-            {pendingHint ? '¿Adónde?' : brilliantReady ? '¡Brillante!' : up.name}
+            {pendingHint ? t('game.where') : brilliantReady ? t('game.brilliant') : label.name}
           </button>
         )
       })}
@@ -124,11 +128,10 @@ const Powers = memo(function Powers({ onBoardPower }: { onBoardPower: (index: nu
           className={s.skipRivalNext ? 'power armed' : 'power'}
           disabled={s.status !== 'playing' || busy}
           aria-pressed={s.skipRivalNext}
-          title="El rival pierde su próximo turno y juegas dos veces seguidas."
           onClick={() => s.useSkipTurn()}
         >
           <span className="power-disc"><Icon name="skip" size={26} /><b>{s.skipTurnCharges}</b></span>
-          {s.skipRivalNext ? 'Listo' : 'Doble turno'}
+          {s.skipRivalNext ? t('game.ready') : t('game.doubleTurn')}
         </button>
       )}
       {s.boardPowers.map((kind, idx) => {
@@ -334,10 +337,35 @@ export function GameScreen() {
     })),
   )
   const [menu, setMenu] = useState(false)
+  const [flipped, setFlipped] = useState(false)
   const [pendingConfirm, setPendingConfirm] = useState<string | null>(null)
   const [targetingPower, setTargetingPower] = useState<{ index: number; kind: BoardPowerKind; squares: Square[]; prompt: string } | null>(null)
   const [boardFx, setBoardFx] = useState<'brilliant' | 'power' | null>(null)
   const menuArea = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      if ((e.target as HTMLElement)?.closest('input, textarea, select')) return
+      const key = e.key.toLowerCase()
+      if (key === 'f') {
+        e.preventDefault()
+        setFlipped((v) => !v)
+        return
+      }
+      const st = useGame.getState()
+      const busy = st.thinking || !!st.tentative || !!st.pendingDraft
+      if (busy) return
+      if (key === 'z' && (st.status === 'playing' || st.status === 'mated') && st.charges.rewind > 0 && st.moves.some((m) => !isSpecialMove(m.uci))) {
+        e.preventDefault()
+        void st.use('rewind')
+      } else if (key === 'h' && st.status === 'playing' && (st.charges.hint > 0 || (st.hint && !st.hint.full))) {
+        e.preventDefault()
+        void st.use('hint')
+      }
+    }
+    addEventListener('keydown', onKey)
+    return () => removeEventListener('keydown', onKey)
+  }, [])
   useEffect(() => {
     if (!menu) return
     const close = (e: Event) => {
@@ -570,12 +598,12 @@ export function GameScreen() {
       </header>
 
       <div className="board-area">
-        {showEval && <EvalBar white={s.whiteWin} label={formatScore(s.whiteScore)} flipped={config.color === 'b'} />}
+        {showEval && <EvalBar white={s.whiteWin} label={formatScore(s.whiteScore)} flipped={(flipped ? rivalColor : config.color) === 'b'} />}
         <Board
           fen={shownFen}
           displayFen={displayFen}
           visibleSquares={visSet}
-          orientation={config.color}
+          orientation={flipped ? rivalColor : config.color}
           lastMove={lastNormalMove}
           onMove={canMove ? handleMove : undefined}
           premoveColor={premoveColor}

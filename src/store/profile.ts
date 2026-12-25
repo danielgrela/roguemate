@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { MoveClass } from '../lib/classify.ts'
+import type { Lang } from '../lib/i18n.ts'
 import { PIECE_SETS, type PieceSetId } from '../lib/pieces.ts'
 import { newRating, type Outcome } from '../lib/points.ts'
 import { rateProblem, START_DEVIATION, type Skill } from '../lib/problemRating.ts'
@@ -175,12 +176,24 @@ export interface RogueBuildRecord {
   items: RogueItemId[]
 }
 
+export interface DailyProblemState {
+  /** Fechas (YYYY-MM-DD) en las que se resolvió el puzle diario. */
+  solvedDates: string[]
+  /** Estado del día actual para conservar intentos y si ya está resuelto. */
+  today?: {
+    date: string
+    solved: boolean
+    attempts: number
+  }
+}
+
 export interface Settings {
   sound: boolean
   reviewDepth: 12 | 16 | 20
   darkMode?: boolean
   haptics?: boolean
   confirmMove?: boolean
+  lang?: Lang
 }
 
 interface ProfileData {
@@ -208,6 +221,7 @@ interface ProfileData {
   games: SavedGame[]
   puzzles: Puzzle[]
   problems: ProblemProgress
+  dailyProblem: DailyProblemState
   eloHistory: { date: number; elo: number }[]
   eloHistoryByTime: EloHistoryByTime
   run: Run | null
@@ -268,6 +282,8 @@ interface ProfileActions {
   solvePuzzle(id: string, points: number): void
   /** Apunta el primer intento y devuelve cuánto cambia el ELO. Repetir un problema ya visto no puntúa. */
   recordProblem(problem: ProblemEntry, solved: boolean): number
+  /** Registra un intento del puzle diario (no afecta al ELO de problemas). */
+  recordDailyProblem(date: string, solved: boolean): void
   setSettings(s: Partial<Settings>): void
   restore(data: unknown): void
   reset(): void
@@ -298,6 +314,7 @@ const INITIAL: ProfileData = {
   games: [],
   puzzles: [],
   problems: { rating: null, deviation: START_DEVIATION, peak: 0, attempts: 0, solved: 0, streak: 0, bestStreak: 0, seen: [], history: [] },
+  dailyProblem: { solvedDates: [] },
   eloHistory: [],
   eloHistoryByTime: makeEloHistories(),
   run: null,
@@ -814,6 +831,25 @@ export const useProfile = create<ProfileData & ProfileActions>()(
         return elo - before
       },
 
+      recordDailyProblem: (date, solved) =>
+        set((s) => {
+          const prev = s.dailyProblem
+          const same = prev.today?.date === date ? prev.today : undefined
+          const alreadySolved = !!same?.solved || prev.solvedDates.includes(date)
+          const attempts = alreadySolved ? (same?.attempts ?? 1) : (same?.attempts ?? 0) + 1
+          const nextSolved = alreadySolved || solved
+          const solvedDates = nextSolved && !prev.solvedDates.includes(date)
+            ? [...prev.solvedDates, date].slice(-60)
+            : prev.solvedDates
+          return {
+            dailyProblem: {
+              solvedDates,
+              today: { date, solved: nextSolved, attempts },
+            },
+            activityDates: nextSolved ? recordToday(s.activityDates) : s.activityDates,
+          }
+        }),
+
       setSettings: (settings) => set((s) => ({ settings: { ...s.settings, ...settings } })),
       restore: (data) => {
         if (!isProfile(data)) throw new Error('El archivo no es una copia de ChessRun.')
@@ -838,6 +874,7 @@ export const useProfile = create<ProfileData & ProfileActions>()(
         known.hallOfFame = Array.isArray(data.hallOfFame) ? data.hallOfFame : []
         known.stats = { ...INITIAL.stats, ...data.stats }
         known.problems = { ...INITIAL.problems, ...data.problems }
+        known.dailyProblem = { ...INITIAL.dailyProblem, ...(data.dailyProblem ?? {}) }
         set(known)
       },
       reset: () => set(INITIAL),
@@ -888,6 +925,7 @@ export const useProfile = create<ProfileData & ProfileActions>()(
           roguelikeRun: rr,
           stats: { ...current.stats, ...s.stats },
           problems: { ...current.problems, ...s.problems },
+          dailyProblem: { ...current.dailyProblem, ...(s.dailyProblem ?? {}) },
           settings: { ...current.settings, ...s.settings },
         }
       },
