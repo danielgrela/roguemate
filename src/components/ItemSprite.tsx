@@ -1,40 +1,5 @@
 import { memo } from 'react'
-
-const ATLAS_COLS = 12
-const ATLAS_ROWS = 12
-
-export const ITEM_SPRITES = [
-  // 0-35: relics
-  'die', 'coffee', 'clover', 'horseshoe', 'hourglass', 'magnifier',
-  'coin', 'moneybag', 'piggybank', 'pocketwatch', 'compass', 'mirror',
-  'heart', 'bandage', 'firstaid', 'pill', 'syringe', 'poison',
-  'manapotion', 'elixir', 'candle', 'matchbox', 'lantern', 'lightbulb',
-  'battery', 'magnet', 'key', 'padlock', 'bell', 'whistle',
-  'megaphone', 'dicecup', 'acecard', 'eightball', 'duck', 'paperplane',
-  // 36-71: weapons
-  'dagger', 'sword', 'axe', 'mace', 'crossbow', 'shield',
-  'helmet', 'gauntlet', 'bomb', 'dynamite', 'beartrap', 'boomerang',
-  'slingshot', 'shuriken', 'grapplinghook', 'whip', 'hammer', 'wrench',
-  'scissors', 'sawblade', 'anvil', 'anchor', 'cannonball', 'knuckles',
-  'boxingglove', 'bullseye', 'binoculars', 'telescope', 'periscope', 'radar',
-  'stopwatch', 'metronome', 'scales', 'quill', 'inkbottle', 'scroll',
-  // 72-107: magic
-  'crystalball', 'eyeball', 'thirdeye', 'xrayglasses', 'glasses3d', 'monocle',
-  'blindfold', 'crown', 'papercrown', 'jesterhat', 'wizardhat', 'tophat',
-  'halo', 'devilhorns', 'skull', 'ghost', 'batwings', 'angelwings',
-  'phoenixfeather', 'dragonegg', 'lightning', 'tornado', 'snowflake', 'fireball',
-  'moon', 'sun', 'shootingstar', 'blackhole', 'ruby', 'diamond',
-  'wand', 'spellbook', 'mysticcoin', 'voodoodoll', 'tarot', 'ring',
-  // 108-143: misc
-  'apple', 'chili', 'garlic', 'mushroom', 'tooth', 'fishbone',
-  'cheese', 'teacup', 'sugarcube', 'icecube', 'brick', 'gear',
-  'spring', 'paperclip', 'safetypin', 'button', 'spool', 'yarn',
-  'sock', 'wingedboot', 'spider', 'scarab', 'owl', 'blackcat',
-  'crow', 'snake', 'scorpion', 'octopus', 'turtleshell', 'rabbitfoot',
-  'cactus', 'rose', 'trophy', 'medal', 'brasskey', 'radio',
-] as const
-
-export type SpriteName = (typeof ITEM_SPRITES)[number]
+import { ATLAS_COLS, ATLAS_ROWS, ITEM_SPRITES, type SpriteName } from '../lib/itemSprites.ts'
 
 const SPRITE_INDEX = new Map<SpriteName, number>(ITEM_SPRITES.map((name, i) => [name, i]))
 
@@ -58,6 +23,7 @@ export const ItemSprite = memo(function ItemSprite({
         width: size,
         height: size,
         backgroundImage: "url('./items-atlas.png')",
+        backgroundSize: `${ATLAS_COLS * 100}% ${ATLAS_ROWS * 100}%`,
         backgroundPosition: `${xPct}% ${yPct}%`,
       }}
     />

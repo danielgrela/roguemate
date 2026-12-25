@@ -8,10 +8,13 @@ import {
 import { FEN_MOVE_PREFIX, legalDests, materialDiff, PASS_MOVE, replay, toPgn } from '../src/lib/chess.ts'
 import { classifyMove, gameAccuracy, isSacrifice, winPercent } from '../src/lib/classify.ts'
 import { ENDGAMES } from '../src/lib/endgames.ts'
+import { ITEM_SPRITES } from '../src/lib/itemSprites.ts'
 import { isBookPosition, openingName, OPENINGS } from '../src/lib/openings.ts'
 import { PIECE_SETS, pieceSvg } from '../src/lib/pieces.ts'
 import { computeReward, eloMultiplier, movePoints } from '../src/lib/points.ts'
 import { positions } from '../src/lib/review.ts'
+import { BIOMES, buildIsland } from '../src/lib/island.ts'
+import { LESSONS, nextLesson, ROAD } from '../src/lib/road.ts'
 import { randomRivalName, RIVAL_TIERS, rivalQuote, rivalTierForElo } from '../src/lib/rivals.ts'
 import {
   advanceRun, BOSS_RULES, defaultEquipped, gameCharges, isLoadoutUpgrade, LAST_RANK, MAX_EQUIPPED, newRun, NO_UPGRADES, relicOffers,
@@ -519,5 +522,58 @@ describe('balanza pasiva, ritmos de tiempo y nombres de rivales', () => {
     expect(currentStreak(['2026-12-22', '2026-12-23', '2026-12-24'], '2026-12-24')).toBe(3)
     expect(currentStreak(['2026-12-20', '2026-12-24'], '2026-12-24')).toBe(1)
     expect(currentStreak(['2026-12-20'], '2026-12-24')).toBe(0)
+  })
+})
+
+describe('dibujos de los objetos', () => {
+  it('cada objeto tiene el suyo', () => {
+    const owners = new Map<string, string>()
+    for (const item of ROGUE_ITEMS) {
+      expect(owners.get(item.sprite), `${item.name} repite el dibujo «${item.sprite}»`).toBeUndefined()
+      expect(ITEM_SPRITES).toContain(item.sprite)
+      owners.set(item.sprite, item.name)
+    }
+  })
+})
+
+describe('camino de aprendizaje', () => {
+  it('enseña cada apertura del libro una sola vez', () => {
+    const names = LESSONS.map((l) => l.name)
+    expect(new Set(names).size).toBe(names.length)
+    expect([...names].sort()).toEqual([...new Set(OPENINGS.map(([name]) => name))].sort())
+  })
+  it('el alumno mueve al menos una vez en cada lección', () => {
+    for (const l of LESSONS) expect(l.moves.length, l.name).toBeGreaterThanOrEqual(l.color === 'w' ? 1 : 2)
+  })
+  it('sigue por la primera sin hacer', () => {
+    expect(nextLesson(new Set())).toBe(LESSONS[0])
+    expect(nextLesson(new Set([LESSONS[0].name, LESSONS[2].name]))).toBe(LESSONS[1])
+    expect(nextLesson(new Set(LESSONS.map((l) => l.name)))).toBeUndefined()
+  })
+})
+
+describe('islas del camino', () => {
+  it('hay un paisaje por unidad y siempre sale igual', () => {
+    expect(BIOMES.length).toBe(ROAD.length)
+    const build = () => buildIsland(0, ROAD[0].lessons.length, 'p')
+    const shape = (svg: string) => svg.replace(/luz\d+/g, '')
+    expect(shape(build().land(2))).toBe(shape(build().land(2)))
+  })
+  it('cada isla coloca todas sus lecciones, de arriba abajo y dentro del ancho de un móvil', () => {
+    ROAD.forEach((unit, u) => {
+      const { spots, goal, height } = buildIsland(u, unit.lessons.length, 'k')
+      expect(spots).toHaveLength(unit.lessons.length)
+      ;[...spots, goal].forEach(({ x, y }, i, all) => {
+        expect(Math.abs(x)).toBeLessThanOrEqual(104)
+        expect(y).toBeGreaterThan(i ? all[i - 1].y : 0)
+        expect(y).toBeLessThan(height)
+      })
+    })
+  })
+  it('el camino dorado crece con lo aprendido', () => {
+    const { land } = buildIsland(3, 6, 'r')
+    const gold = (n: number) => land(n).split('walked').length
+    expect(gold(0)).toBeLessThan(gold(3))
+    expect(gold(3)).toBeLessThan(gold(7))
   })
 })

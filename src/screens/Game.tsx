@@ -266,7 +266,7 @@ function Result() {
           ) : config.mode === 'roguelike' && s.outcome === 'win' && roguelikeRun ? (
             <p><strong className="gold">{roguelikeRun.gold} oro</strong> para la hoguera</p>
           ) : null}
-          <button className="btn primary big" onClick={leave(() => go(config.endgameId ? 'jugadas' : 'jugar', config.endgameId ? undefined : config.mode))}>Continuar</button>
+          <button className="btn primary big" onClick={leave(() => go(config.endgameId ? 'jugadas' : 'jugar', config.endgameId ? encodeURIComponent(`final:${config.endgameId}`) : config.mode))}>Continuar</button>
           <div className="row">
             <button className="btn" onClick={leave(() => go('analisis', config.id))}>Analizar</button>
             <button className="btn" onClick={() => void doShare()}>{sharedMsg || 'Compartir'}</button>

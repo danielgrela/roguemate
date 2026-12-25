@@ -1,45 +1,27 @@
 import type { DrawShape } from '@lichess-org/chessground/draw'
-import { Chess } from 'chess.js'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { Board } from '../components/Board.tsx'
 import { Icon } from '../components/Icon.tsx'
 import { ItemToken } from '../components/RogueItem.tsx'
-import { Tabs } from '../components/ui.tsx'
-import { figurine, uciParts } from '../lib/chess.ts'
+import { Road } from '../components/Road.tsx'
+import { Sheet, Tabs } from '../components/ui.tsx'
+import { figurine, lineStates, uciParts } from '../lib/chess.ts'
 import { ENDGAMES, type EndgameDrill } from '../lib/endgames.ts'
 import { openingGroups } from '../lib/openings.ts'
+import { LESSONS, nextLesson, type Lesson } from '../lib/road.ts'
 import { missionForOpening } from '../lib/roguelike.ts'
 import { go } from '../lib/router.ts'
 import { play } from '../lib/sound.ts'
 import { buildConfig, useGame } from '../store/game.ts'
 import { useProfile } from '../store/profile.ts'
+import { LessonScreen } from './Lesson.tsx'
 
 const GROUPS = openingGroups()
 const ALL_LINES = GROUPS.flatMap((g) => g.lines.map((l) => ({ ...l, groupTitle: g.name })))
 
-const GUIDED_BLOCKS: { title: string; openings: string[] }[] = [
-  {
-    title: 'Primeros pasos',
-    openings: ['Apertura del peón de rey', 'Apertura del peón de dama', 'Apertura Italiana', 'Sistema Londres'],
-  },
-  {
-    title: 'Clásicas esenciales',
-    openings: ['Apertura Española', 'Apertura Escocesa', 'Gambito de dama', 'Defensa Siciliana'],
-  },
-  {
-    title: 'Defensas sólidas',
-    openings: ['Defensa Francesa', 'Defensa Caro-Kann', 'Defensa Escandinava', 'Defensa India de rey'],
-  },
-  {
-    title: 'Variantes agudas',
-    openings: ['Gambito Evans', 'Gambito de rey', 'Siciliana: Dragón', 'Ataque Fegatello'],
-  },
-]
-
-const TABS = [['openings', 'Aperturas'], ['endgames', 'Finales']] as const
+const TABS = [['road', 'Camino'], ['library', 'Biblioteca']] as const
 type BookTab = (typeof TABS)[number][0]
-const LEVELS = ['Básico', 'Intermedio', 'Avanzado'] as const
 type LibraryFilter = 'all' | 'done' | 'todo' | 'unlock'
 
 function findOpening(target?: string): string {
@@ -61,12 +43,62 @@ function Row({ name, done, selected, onClick }: { name: string; done?: string; s
   )
 }
 
-function lineUcis(sans: string[]): string[] {
-  const chess = new Chess()
-  return sans.map((san) => chess.move(san).lan)
-}
+/** Prefijo de ruta de una lección: así «atrás» sale de ella en vez de cerrar la sección. */
+const LESSON = 'leccion:'
+/** Prefijo de ruta de un final: al terminar de jugarlo se vuelve a su ficha. */
+const ENDGAME = 'final:'
+const findEndgame = (target?: string) => (target?.startsWith(ENDGAME) ? ENDGAMES.find((d) => ENDGAME + d.id === target) : undefined) ?? null
+const openLesson = (l: Lesson) => go('jugadas', encodeURIComponent(LESSON + l.name))
 
 export function BookScreen({ opening }: { opening?: string }) {
+  const { practicedOpenings, markOpeningPracticed } = useProfile(
+    useShallow((p) => ({ practicedOpenings: p.practicedOpenings, markOpeningPracticed: p.markOpeningPracticed })),
+  )
+  const lesson = opening?.startsWith(LESSON) ? LESSONS.find((l) => l.name === opening.slice(LESSON.length)) : undefined
+  const learn = useCallback(() => { if (lesson) markOpeningPracticed(lesson.name) }, [lesson, markOpeningPracticed])
+  if (!lesson) return <BookTabs opening={opening?.startsWith(LESSON) ? undefined : opening} />
+  return (
+    <LessonScreen
+      key={lesson.name}
+      lesson={lesson}
+      following={nextLesson(new Set([...practicedOpenings, lesson.name]))}
+      onLearned={learn}
+      onOpen={openLesson}
+      onClose={() => go('jugadas')}
+    />
+  )
+}
+
+function RoadTab({ practiced, onLibrary }: { practiced: ReadonlySet<string>; onLibrary: (name: string) => void }) {
+  const [locked, setLocked] = useState<Lesson | null>(null)
+  const next = nextLesson(practiced)
+  const learned = LESSONS.filter((l) => practiced.has(l.name)).length
+  return (
+    <>
+      <section className="road-next">
+        <h1>{next ? next.name : 'Camino completado'}</h1>
+        <p>{next ? next.idea : 'Ya conoces todas las aperturas del libro.'}</p>
+        {next && <div className="road-preview"><Board fen={lineStates(next.moves).at(-1)!.fen} orientation={next.color} /></div>}
+        {next && <button className="btn primary big" onClick={() => openLesson(next)}>Empezar lección</button>}
+        <div className="road-total">
+          <progress max={LESSONS.length} value={learned} aria-label="Aperturas aprendidas" />
+          <span>{learned} de {LESSONS.length}</span>
+        </div>
+      </section>
+      <Road done={practiced} onOpen={openLesson} onLocked={setLocked} />
+      {locked && (
+        <Sheet title={locked.name} onClose={() => setLocked(null)}>
+          <p>{locked.idea}</p>
+          <p>Se abre al completar las lecciones anteriores. En la biblioteca puedes verla ya.</p>
+          <button className="btn primary" onClick={() => onLibrary(locked.name)}>Ver en la biblioteca</button>
+          <button className="link" onClick={() => setLocked(null)}>Cerrar</button>
+        </Sheet>
+      )}
+    </>
+  )
+}
+
+function BookTabs({ opening }: { opening?: string }) {
   const { games, unlockedRogueItems, practicedOpenings, completedEndgames, markOpeningPracticed } = useProfile(
     useShallow((p) => ({
       games: p.games,
@@ -80,9 +112,9 @@ export function BookScreen({ opening }: { opening?: string }) {
   const practiced = useMemo(() => new Set(practicedOpenings), [practicedOpenings])
   const doneEndgames = useMemo(() => new Set(completedEndgames), [completedEndgames])
 
-  const [tab, setTab] = useState<BookTab>('openings')
-  const [library, setLibrary] = useState(false)
-  const [drill, setDrill] = useState(ENDGAMES[0])
+  const [tab, setTab] = useState<BookTab>(opening ? 'library' : 'road')
+  /** Final elegido; sin él, la ficha muestra la apertura `name`. */
+  const [drill, setDrill] = useState(() => findEndgame(opening))
   const [name, setName] = useState(() => findOpening(opening))
   const [ply, setPly] = useState(0)
   const [running, setRunning] = useState(true)
@@ -95,8 +127,10 @@ export function BookScreen({ opening }: { opening?: string }) {
 
   useEffect(() => {
     if (!opening) return
-    setTab('openings')
-    setName(findOpening(opening))
+    setTab('library')
+    const endgame = findEndgame(opening)
+    setDrill(endgame)
+    if (!endgame) setName(findOpening(opening))
     setPly(0)
     setPracticing(false)
     setPracticeDone(false)
@@ -108,16 +142,17 @@ export function BookScreen({ opening }: { opening?: string }) {
     () => ALL_LINES.find((l) => l.name === name)!,
     [name],
   )
-  const expectedUcis = useMemo(() => lineUcis(line.moves), [line])
+  const states = useMemo(() => lineStates(line.moves), [line])
+  const expectedUcis = useMemo(() => states.slice(1).map((s) => s.uci!), [states])
   const activeMission = missionForOpening(line.name, unlockedRogueItems)
 
   // Reproducción automática en modo Ver.
   useEffect(() => {
-    if (practicing || !running) return
+    if (tab !== 'library' || drill || practicing || !running) return
     if (ply >= line.moves.length) return setRunning(false)
     const t = setTimeout(() => setPly(ply + 1), ply ? 650 : 350)
     return () => clearTimeout(t)
-  }, [practicing, running, ply, line])
+  }, [tab, drill, practicing, running, ply, line])
 
   // Respuesta automática del oponente en modo Practicar.
   useEffect(() => {
@@ -138,14 +173,10 @@ export function BookScreen({ opening }: { opening?: string }) {
     }
   }, [practicing, practiceDone, ply, expectedUcis, practiceColor, line.name, markOpeningPracticed])
 
-  const { fen, last } = useMemo(() => {
-    const chess = new Chess()
-    let uci: string | undefined
-    for (const san of line.moves.slice(0, ply)) uci = chess.move(san).lan
-    return { fen: chess.fen(), last: uci }
-  }, [line, ply])
+  const { fen, uci: last } = states[ply]
 
   const choose = (nextName: string) => {
+    setDrill(null)
     setName(nextName)
     setPly(0)
     setPracticing(false)
@@ -208,6 +239,17 @@ export function BookScreen({ opening }: { opening?: string }) {
     })
   }, [query, filter, played, practiced, unlockedRogueItems])
 
+  // «Final» encuentra todos, igual que el nombre de una familia encuentra sus aperturas.
+  const filteredEndgames = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    return ENDGAMES.filter((d) => {
+      if (q && !d.name.toLowerCase().includes(q) && !(q.length > 2 && 'finales'.startsWith(q))) return false
+      if (filter === 'done') return doneEndgames.has(d.id)
+      if (filter === 'todo') return !doneEndgames.has(d.id)
+      return filter === 'all'
+    })
+  }, [query, filter, doneEndgames])
+
   const practiceTurn: 'w' | 'b' = ply % 2 === 0 ? 'w' : 'b'
   const canPracticeMove = practicing && !practiceDone && ply < expectedUcis.length && practiceTurn === practiceColor
   const shapes: DrawShape[] = hintMove
@@ -216,26 +258,39 @@ export function BookScreen({ opening }: { opening?: string }) {
 
   const doneLabel = (opName: string) => (played.has(opName) ? 'Jugada' : practiced.has(opName) ? 'Practicada' : undefined)
   const openingRow = (opName: string) => (
-    <Row key={opName} name={opName} done={doneLabel(opName)} selected={opName === line.name} onClick={() => choose(opName)} />
+    <Row key={opName} name={opName} done={doneLabel(opName)} selected={!drill && opName === line.name} onClick={() => choose(opName)} />
   )
-  const searching = library || !!query.trim()
-  const endgames = tab === 'endgames'
+  const endgameRow = (d: EndgameDrill) => (
+    <Row key={d.id} name={d.name} done={doneEndgames.has(d.id) ? 'Completado' : undefined} selected={d.id === drill?.id}
+      onClick={() => { setPracticing(false); setHintMove(null); setDrill(d) }} />
+  )
+  const searching = filter !== 'all' || !!query.trim()
+
+  const tabs = <Tabs label="Qué aprender" tabs={TABS} value={tab} onChange={setTab} />
+  if (tab === 'road') {
+    return (
+      <div className="path">
+        {tabs}
+        <RoadTab practiced={practiced} onLibrary={(n) => { choose(n); setTab('library'); scrollTo(0, 0) }} />
+      </div>
+    )
+  }
 
   return (
     <div className="book">
-      <Tabs label="Qué practicar" tabs={TABS} value={tab} onChange={setTab} />
+      {tabs}
       <section className="book-board">
         <Board
-          fen={endgames ? drill.fen : fen}
-          orientation={endgames ? drill.color : practicing ? practiceColor : 'w'}
-          lastMove={endgames ? undefined : last}
-          onMove={!endgames && canPracticeMove ? handlePracticeMove : undefined}
-          shapes={endgames ? [] : shapes}
+          fen={drill ? drill.fen : fen}
+          orientation={drill ? drill.color : practicing ? practiceColor : 'w'}
+          lastMove={drill ? undefined : last}
+          onMove={!drill && canPracticeMove ? handlePracticeMove : undefined}
+          shapes={drill ? [] : shapes}
         />
-        <h1>{endgames ? drill.name : line.name}</h1>
-        {endgames ? (
+        <h1>{drill ? drill.name : line.name}</h1>
+        {drill ? (
           <>
-            <p>{drill.goal}</p>
+            <p>{drill.goal} Nivel {drill.level.toLowerCase()}.</p>
             <button className="btn primary" onClick={() => launchEndgame(drill)}>Jugar este final</button>
           </>
         ) : practicing ? (
@@ -273,7 +328,7 @@ export function BookScreen({ opening }: { opening?: string }) {
             </div>
             {activeMission && (
               <div className="reward">
-                <ItemToken id={activeMission.id} size={26} />
+                <ItemToken id={activeMission.id} size={48} />
                 <p>Juégala en una partida y consigues <strong>{activeMission.name}</strong>.</p>
               </div>
             )}
@@ -282,56 +337,39 @@ export function BookScreen({ opening }: { opening?: string }) {
       </section>
 
       <section className="book-list">
-        {endgames ? (
-          LEVELS.map((level) => (
-            <div key={level}>
-              <h2>{level}</h2>
-              <ul>
-                {ENDGAMES.filter((d) => d.level === level).map((d) => (
-                  <Row key={d.id} name={d.name} done={doneEndgames.has(d.id) ? 'Completado' : undefined} selected={d.id === drill.id} onClick={() => setDrill(d)} />
-                ))}
-              </ul>
-            </div>
-          ))
-        ) : (
+        <input
+          type="search"
+          aria-label="Buscar en la biblioteca"
+          placeholder="Buscar apertura o final"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <select aria-label="Mostrar" value={filter} onChange={(e) => setFilter(e.target.value as LibraryFilter)}>
+          <option value="all">Todo</option>
+          <option value="done">Hecho</option>
+          <option value="todo">Pendiente</option>
+          <option value="unlock">Con objeto de premio</option>
+        </select>
+        {!searching ? (
           <>
-            <input
-              type="search"
-              aria-label="Buscar apertura"
-              placeholder="Buscar apertura"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-            {searching ? (
-              <>
-                <div className="filters">
-                  <select aria-label="Mostrar" value={filter} onChange={(e) => setFilter(e.target.value as LibraryFilter)}>
-                    <option value="all">Todas</option>
-                    <option value="done">Hechas</option>
-                    <option value="todo">Pendientes</option>
-                    <option value="unlock">Con objeto de premio</option>
-                  </select>
-                  <button className="link" onClick={() => { setLibrary(false); setQuery(''); setFilter('all') }}>Volver a las esenciales</button>
-                </div>
-                {filteredLibrary.length
-                  ? <ul>{filteredLibrary.map((l) => openingRow(l.name))}</ul>
-                  : <p>Ninguna apertura coincide. Prueba con otro nombre o filtro.</p>}
-              </>
-            ) : (
-              <>
-                {GUIDED_BLOCKS.map((block) => (
-                  <details key={block.title} name="camino" className="fold" open={block.openings.includes(line.name)}>
-                    <summary>
-                      {block.title}
-                      <span className="fold-now">{block.openings.filter(doneLabel).length} de {block.openings.length}</span>
-                    </summary>
-                    <ul>{block.openings.map(openingRow)}</ul>
-                  </details>
-                ))}
-                <button className="link" onClick={() => setLibrary(true)}>Ver las {ALL_LINES.length} aperturas</button>
-              </>
-            )}
+            <details name="familias" className="fold" open={!!drill}>
+              <summary>Finales<span className="fold-now">{doneEndgames.size} de {ENDGAMES.length}</span></summary>
+              <ul>{ENDGAMES.map(endgameRow)}</ul>
+            </details>
+            {GROUPS.map((group) => (
+              <details key={group.name} name="familias" className="fold" open={!drill && group.lines.some((l) => l.name === line.name)}>
+                <summary>
+                  {group.name}
+                  <span className="fold-now">{group.lines.filter((l) => doneLabel(l.name)).length} de {group.lines.length}</span>
+                </summary>
+                <ul>{group.lines.map((l) => openingRow(l.name))}</ul>
+              </details>
+            ))}
           </>
+        ) : filteredLibrary.length || filteredEndgames.length ? (
+          <ul>{filteredEndgames.map(endgameRow)}{filteredLibrary.map((l) => openingRow(l.name))}</ul>
+        ) : (
+          <p>Nada coincide. Prueba con otro nombre o filtro.</p>
         )}
       </section>
     </div>

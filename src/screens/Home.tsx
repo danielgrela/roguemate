@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { Icon, type IconName } from '../components/Icon.tsx'
-import { ItemSprite, type SpriteName } from '../components/ItemSprite.tsx'
+import { ItemSprite } from '../components/ItemSprite.tsx'
+import type { SpriteName } from '../lib/itemSprites.ts'
 import { ItemChoice, ItemList } from '../components/RogueItem.tsx'
 import { Pedestal, Stairs } from '../components/Stairs.tsx'
 import { ConfirmLink, Fold, Piece, Points, Tabs } from '../components/ui.tsx'
@@ -11,7 +12,7 @@ import { randomRivalName, rivalTierForElo } from '../lib/rivals.ts'
 import { BASE_LIVES, BOSS_RULES, MODS, relicById, TIME_CONTROLS, type Rival } from '../lib/rogue.ts'
 import { activeSynergies, CURSES, dailyDateKey, SYNERGIES } from '../lib/roguelike.ts'
 import { go } from '../lib/router.ts'
-import { buildConfig, useGame } from '../store/game.ts'
+import { buildConfig, useGame, type GameConfig } from '../store/game.ts'
 import { useProfile } from '../store/profile.ts'
 
 const randomColor = () => (Math.random() < 0.5 ? 'w' : 'b')
@@ -132,9 +133,9 @@ function useBaseElo(mode: RecommendMode, rating: number) {
 }
 
 function Climb({ clock, setClock }: ClockProps) {
-  const { run, ratings, hearts, startRun, abandonRun, takeRelic } = useProfile(
+  const { run, ratings, hearts, startRun, takeRelic } = useProfile(
     useShallow((p) => ({
-      run: p.run, ratings: p.ratings, hearts: p.upgrades.heart, startRun: p.startRun, abandonRun: p.abandonRun, takeRelic: p.takeRelic,
+      run: p.run, ratings: p.ratings, hearts: p.upgrades.heart, startRun: p.startRun, takeRelic: p.takeRelic,
     })),
   )
   const rating = ratings[TIME_CONTROLS[clock].id]
@@ -181,6 +182,7 @@ function Climb({ clock, setClock }: ClockProps) {
             )
           })}
         </div>
+        <StartOver mode="run" />
       </>
     )
   }
@@ -190,6 +192,7 @@ function Climb({ clock, setClock }: ClockProps) {
   const rival = run.options[column]
   const choosing = !playing && run.options.length > 1
   const mod = rival.mods[0]
+  const picksClock = !playing && !rival.mods.includes('blitz')
   return (
     <>
       <div className="title-row">
@@ -226,23 +229,36 @@ function Climb({ clock, setClock }: ClockProps) {
       >
         {playing && inGame ? 'Continuar' : 'Jugar'}
       </button>
-      <Fold
+      <StartOver mode="run" />
+      {(picksClock || run.relics.length > 0) && <Fold
         title="Tu escalada"
         now={[
           !playing && (rival.mods.includes('blitz') ? '5 minutos' : TIME_CONTROLS[clock].label),
           run.relics.length > 0 && `${run.relics.length} ${run.relics.length === 1 ? 'reliquia' : 'reliquias'}`,
         ].filter(Boolean).join(', ')}
       >
-        {!playing && !rival.mods.includes('blitz') && <ClockPicker clock={clock} setClock={setClock} />}
+        {picksClock && <ClockPicker clock={clock} setClock={setClock} />}
         {run.relics.length > 0 && (
           <ul className="rules">
             {run.relics.map((id, i) => <Rule key={i} icon={relicById(id).icon} name={relicById(id).name}>{relicById(id).text}</Rule>)}
           </ul>
         )}
-        <ConfirmLink label="Empezar de nuevo" question="¿Dejar esta escalada?" onConfirm={() => { if (inGame) useGame.getState().close(); abandonRun() }} />
-      </Fold>
+      </Fold>}
     </>
   )
+}
+
+/** Tira lo que haya a medias en ese modo. La escalada cae con su partida: si no, dejarla evitaría perder una vida. */
+function discard(mode: GameConfig['mode']) {
+  if (useGame.getState().config?.mode === mode) useGame.getState().close()
+  const profile = useProfile.getState()
+  if (mode === 'run') profile.abandonRun()
+  if (mode === 'roguelike') profile.abandonRoguelikeRun()
+}
+
+function StartOver({ mode }: { mode: GameConfig['mode'] }) {
+  const question = mode === 'run' ? '¿Perder esta escalada?' : mode === 'roguelike' ? '¿Perder este recorrido Roguelike?' : '¿Dejar esta partida sin terminar?'
+  return <ConfirmLink label="Empezar de nuevo" question={question} onConfirm={() => discard(mode)} />
 }
 
 function CampfireOffer({ sprite, name, text, cost, bought, disabled, onClick }: {
@@ -250,7 +266,7 @@ function CampfireOffer({ sprite, name, text, cost, bought, disabled, onClick }: 
 }) {
   return (
     <button className="choice with-icon" disabled={disabled} onClick={onClick}>
-      <span className="token sprite-token"><ItemSprite sprite={sprite} size={30} /></span>
+      <span className="token sprite-token"><ItemSprite sprite={sprite} size={48} /></span>
       <span>{name}<small>{text}</small></span>
       <span className="choice-note">{bought ? 'Comprado' : `${cost} oro`}</span>
     </button>
@@ -259,7 +275,7 @@ function CampfireOffer({ sprite, name, text, cost, bought, disabled, onClick }: 
 
 function Roguelike({ clock, setClock }: ClockProps) {
   const {
-    roguelikeRun, ratings, stats, startRoguelikeRun, enterRoguelikeRound, abandonRoguelikeRun,
+    roguelikeRun, ratings, stats, startRoguelikeRun, enterRoguelikeRound,
     campfireHeal, campfireBuyReroll, campfireBuyItem, campfirePickBoss, leaveCampfire,
   } = useProfile(
     useShallow((p) => ({
@@ -268,7 +284,6 @@ function Roguelike({ clock, setClock }: ClockProps) {
       stats: p.stats,
       startRoguelikeRun: p.startRoguelikeRun,
       enterRoguelikeRound: p.enterRoguelikeRound,
-      abandonRoguelikeRun: p.abandonRoguelikeRun,
       campfireHeal: p.campfireHeal,
       campfireBuyReroll: p.campfireBuyReroll,
       campfireBuyItem: p.campfireBuyItem,
@@ -313,6 +328,7 @@ function Roguelike({ clock, setClock }: ClockProps) {
           <div className="choices">
             {shop.bossOffers.map((id) => <ItemChoice key={id} id={id} onClick={() => campfirePickBoss(id)} />)}
           </div>
+          <StartOver mode="roguelike" />
         </>
       )
     }
@@ -325,7 +341,7 @@ function Roguelike({ clock, setClock }: ClockProps) {
         <div className="choices">
           <CampfireOffer sprite="heart" name="Una vida más" text={`Tienes ${lives}, máximo 4`} cost={shop.healCost} bought={!!shop.healed}
             disabled={!!shop.healed || gold < shop.healCost || lives >= 4} onClick={campfireHeal} />
-          <CampfireOffer sprite="die" name="Cambio de objetos" text="Repite una elección de objetos" cost={shop.rerollCost} bought={!!shop.rerollBought}
+          <CampfireOffer sprite="dice-bone" name="Cambio de objetos" text="Repite una elección de objetos" cost={shop.rerollCost} bought={!!shop.rerollBought}
             disabled={!!shop.rerollBought || gold < shop.rerollCost} onClick={campfireBuyReroll} />
           {shop.items.map((entry) => (
             <ItemChoice key={entry.id} id={entry.id} note={entry.bought ? 'Comprado' : `${entry.cost} oro`}
@@ -333,6 +349,7 @@ function Roguelike({ clock, setClock }: ClockProps) {
           ))}
         </div>
         <button className="btn primary big" onClick={leaveCampfire}>Siguiente ronda</button>
+        <StartOver mode="roguelike" />
       </>
     )
   }
@@ -379,19 +396,19 @@ function Roguelike({ clock, setClock }: ClockProps) {
         </ul>
       )}
       <button className="btn primary big" onClick={playRound}>{playing && inGame ? 'Continuar' : 'Jugar'}</button>
+      <StartOver mode="roguelike" />
       <Fold
         title="Tu partida"
         now={[`${gold} oro`, runItems.length > 0 && `${runItems.length} ${runItems.length === 1 ? 'objeto' : 'objetos'}`].filter(Boolean).join(', ')}
       >
         {!playing && !forcedClock && <ClockPicker clock={clock} setClock={setClock} />}
         {rerolls > 0 && <p>{rerolls} {rerolls === 1 ? 'cambio' : 'cambios'} de objetos por usar.</p>}
-        {runItems.length > 0 && <ItemList items={runItems} />}
+        {runItems.length > 0 ? <ItemList items={runItems} /> : <p>Aún no llevas objetos.</p>}
         {synergies.length > 0 && (
           <ul className="rules">
             {synergies.map((k) => <Rule key={k} icon="star" name={SYNERGIES[k].name}>{SYNERGIES[k].text}</Rule>)}
           </ul>
         )}
-        <ConfirmLink label="Empezar de nuevo" question="¿Dejar esta partida?" onConfirm={() => { if (inGame) useGame.getState().close(); abandonRoguelikeRun() }} />
       </Fold>
     </>
   )
@@ -481,6 +498,7 @@ export function HomeScreen({ tab }: { tab?: string }) {
             <h1 className="huge">Tienes una partida a medias</h1>
             <p>Contra {busy.rival.name}.</p>
             <button className="btn primary big" onClick={() => go('partida')}>Continuar</button>
+            <StartOver mode={busy.mode} />
           </>
         ) : mode === 'run' ? (
           <Climb clock={clock} setClock={setClock} />

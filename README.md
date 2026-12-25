@@ -11,7 +11,7 @@ Todo funciona en tu dispositivo: sin cuentas, sin servidor y, una vez cargado, s
 Cuatro secciones y una sola cosa por pantalla.
 
 - **Jugar.** En la *escalada* llevas un peón por ocho peldaños. En cada uno eliges rival: el tranquilo o el que trae condiciones (contrarreloj, sin ayudas, con un caballo menos) y más puntos. Ganar da una reliquia; perder, una vida menos. Hay jefes en los peldaños 4 y 8. En el *roguelike* las rondas no se acaban: reúnes objetos que cambian la partida y gastas el oro entre combates. En la *partida normal* eliges el nivel del rival, con o sin reloj, o jugáis dos en el mismo tablero.
-- **Jugadas.** Las aperturas de libro, que se juegan solas en el tablero y puedes practicar, y finales básicos para resolver contra el motor.
+- **Jugadas.** Un camino de lecciones que enseña cada apertura en tres pasos (mirar, repetir con ayuda y repetir de memoria) y una biblioteca para consultarlas todas libremente, con finales para resolver contra el motor.
 - **Mejoras.** Ayudas como Rebobinar, Sexto sentido, Pista o Telepatía, que se compran con puntos; la colección de objetos del roguelike y los colores del tablero. En la partida solo ves las ayudas que llevas.
 - **Perfil.** Tu nivel, tus partidas y el repaso de tus errores, que vuelven como ejercicios hasta que encuentras la jugada buena. También la racha de tres minutos, los logros y los ajustes, con el modo oscuro.
 

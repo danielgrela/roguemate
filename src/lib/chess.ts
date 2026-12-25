@@ -176,3 +176,12 @@ export function toPgn(game: {
 }
 
 export type { Move }
+
+/** Todas las posiciones de una línea en SAN; la primera es la inicial y no tiene jugada. */
+export function lineStates(sans: string[]): { fen: string; uci?: string }[] {
+  const chess = new Chess()
+  return [{ fen: chess.fen() }, ...sans.map((san) => {
+    const uci = chess.move(san).lan
+    return { fen: chess.fen(), uci }
+  })]
+}

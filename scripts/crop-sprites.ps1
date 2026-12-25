@@ -1,9 +1,9 @@
 $ErrorActionPreference = 'Stop'
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$rootDir = Split-Path -Parent $scriptDir
 $spriteDir = Join-Path $scriptDir 'sprites'
-$outAtlas = Join-Path $rootDir 'public\items-atlas.png'
+# Solo los originales: el atlas del juego lo monta build-sprites.py a partir de este.
+$outAtlas = Join-Path $spriteDir 'base-atlas.png'
 
 $csharp = @'
 using System;

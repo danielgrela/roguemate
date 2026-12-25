@@ -78,7 +78,7 @@ function ItemDetail({ item, unlocked, onClose }: { item: RogueItem; unlocked: bo
   return (
     <Sheet title={item.name} onClose={onClose}>
       <div className="item-detail">
-        <ItemToken id={item.id} size={64} />
+        <ItemToken id={item.id} size={72} />
         <p><strong>{item.text}</strong><br />{itemMeta(item)}.</p>
       </div>
       {unlocked ? (
@@ -130,7 +130,7 @@ function Collection() {
                 title={item.name}
                 onClick={() => setOpen(item)}
               >
-                <ItemSprite sprite={item.sprite} size={42} />
+                <ItemSprite sprite={item.sprite} size={72} />
               </button>
             </li>
           )

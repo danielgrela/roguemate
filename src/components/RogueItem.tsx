@@ -7,7 +7,7 @@ const DURATION = { instant: 'un solo uso', match: 'dura esta partida', run: 'per
 /** Rareza y duración en palabras: el color del marco solo las refuerza. */
 export const itemMeta = (item: RogueItem) => `${QUALITY_INFO[item.quality].tag}, ${DURATION[item.scope]}`
 
-export function ItemToken({ id, size = 34 }: { id: RogueItemId; size?: number }) {
+export function ItemToken({ id, size = 48 }: { id: RogueItemId; size?: number }) {
   const item = rogueItemById(id)
   return (
     <span className="token sprite-token" style={{ borderColor: QUALITY_INFO[item.quality].color, width: size + 14, height: size + 14 }}>

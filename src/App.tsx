@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { ItemToken } from './components/RogueItem.tsx'
 import { Piece, Points } from './components/ui.tsx'
@@ -44,7 +44,7 @@ function UnlockToast() {
   return (
     <div role="status">
       <button className="unlock-toast" onClick={dismiss}>
-        <ItemToken id={current} size={26} />
+        <ItemToken id={current} size={48} />
         <span><small>Objeto nuevo{count > 1 ? ` y ${count - 1} más` : ''}</small>{rogueItemById(current).name}</span>
       </button>
     </div>
@@ -91,13 +91,22 @@ export function App() {
   useEffect(() => {
     useGame.getState().resume()
   }, [])
-  useEffect(() => {
+  useLayoutEffect(() => {
     const t = THEMES.find((x) => x.id === theme) ?? THEMES[0]
     const root = document.documentElement
-    root.dataset.theme = darkMode ? 'dark' : 'light'
+    const mode = darkMode ? 'dark' : 'light'
+    // Entre día y noche el cielo salta sin transición: a medio camino el texto no se leería.
+    const jump = root.dataset.theme !== mode
+    if (jump) root.style.transition = 'none'
+    root.dataset.theme = mode
     root.style.setProperty('--board-light', t.light)
     root.style.setProperty('--board-dark', t.dark)
     root.style.setProperty('--sky', sky)
+    if (jump) {
+      // Leer el valor obliga a aplicarlo antes de devolver la transición.
+      getComputedStyle(root).getPropertyValue('--sky')
+      root.style.transition = ''
+    }
   }, [theme, sky, darkMode])
   useEffect(() => {
     scrollTo(0, 0)
