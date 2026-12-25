@@ -21,7 +21,21 @@ import {
 } from '../lib/roguelike.ts'
 import { passTurn } from '../lib/see.ts'
 import { play } from '../lib/sound.ts'
+import { createResilientStorage, syncFromVault } from '../lib/storage.ts'
 import { useProfile, type Puzzle } from './profile.ts'
+
+export const GAME_STORAGE_KEY = 'chessrun-game'
+
+function isPersistedGameEnvelope(parsed: unknown): boolean {
+  if (!parsed || typeof parsed !== 'object') return false
+  const env = parsed as { state?: unknown }
+  return !!env.state && typeof env.state === 'object'
+}
+
+const gameStorage = createResilientStorage({
+  validate: isPersistedGameEnvelope,
+  mirror: true,
+})
 
 export interface GameConfig {
   id: string
@@ -1098,8 +1112,10 @@ export const useGame = create<GameState>()(
       }
     },
     {
-      name: 'chessrun-game',
-      storage: createJSONStorage(() => localStorage),
+      name: GAME_STORAGE_KEY,
+      version: 1,
+      storage: createJSONStorage(() => gameStorage),
+      migrate: (persisted) => (persisted && typeof persisted === 'object' ? persisted : {}),
       partialize: ({
         config, moves, status, outcome, reason, charges, usedAid, warnOn, clocks, reward, ratingChange, calibratedElo, calibrationFromOnboarding, hint,
         eloDelta, tempEloDebuff, skipTurnCharges, skipRivalNext, forceBlunderLeft, boardPowers, matchFlags, matchItems,
@@ -1112,6 +1128,26 @@ export const useGame = create<GameState>()(
     },
   ),
 )
+
+let gameProtectionInitialized = false
+
+export function initGameProtection(): void {
+  if (gameProtectionInitialized || typeof window === 'undefined') return
+  gameProtectionInitialized = true
+  void syncFromVault(GAME_STORAGE_KEY, {
+    validate: isPersistedGameEnvelope,
+    isPopulated: (parsed) => {
+      if (!isPersistedGameEnvelope(parsed)) return false
+      const st = (parsed as { state?: { status?: string; config?: unknown } }).state
+      return !!st?.config && st.status !== 'idle'
+    },
+  }).then((recovered) => {
+    if (recovered) {
+      void useGame.persist.rehydrate()
+      useGame.getState().resume()
+    }
+  })
+}
 
 // Sincroniza el reloj en vivo al ocultar o cerrar la pestaña para no perder el tiempo restante.
 if (typeof window !== 'undefined') {

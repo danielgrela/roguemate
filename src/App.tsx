@@ -10,8 +10,8 @@ import { rogueItemById } from './lib/roguelike.ts'
 import { decodeParam, go, useRoute, type Route } from './lib/router.ts'
 import { useI18n } from './lib/useI18n.ts'
 import { HomeScreen, Onboarding } from './screens/Home.tsx'
-import { useGame } from './store/game.ts'
-import { useProfile, useUnlocks } from './store/profile.ts'
+import { initGameProtection, useGame } from './store/game.ts'
+import { initProfileProtection, useProfile, useUnlocks } from './store/profile.ts'
 
 const BookScreen = lazy(() => import('./screens/Book.tsx').then((m) => ({ default: m.BookScreen })))
 const GameScreen = lazy(() => import('./screens/Game.tsx').then((m) => ({ default: m.GameScreen })))
@@ -161,6 +161,8 @@ export function App() {
   }, [])
 
   useEffect(() => {
+    initProfileProtection()
+    initGameProtection()
     useGame.getState().resume()
     const tmr = setTimeout(preload, 1000)
     return () => clearTimeout(tmr)

@@ -1,11 +1,15 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
 import type { MoveClass } from '../lib/classify.ts'
 import type { Lang } from '../lib/i18n.ts'
 import { PIECE_SETS, type PieceSetId } from '../lib/pieces.ts'
 import { newRating, type Outcome } from '../lib/points.ts'
 import { rateProblem, START_DEVIATION, type Skill } from '../lib/problemRating.ts'
 import type { ProblemEntry } from '../lib/problems.ts'
+import {
+  createResilientStorage, readEmergencySnapshot, readEmergencySnapshotAsync, requestPersistentStorage,
+  runIntentionalReset, saveEmergencySnapshot, syncFromVault, type SnapshotReason,
+} from '../lib/storage.ts'
 import {
   advanceRun, DEFAULT_TIME_CONTROL, isLoadoutUpgrade, MAX_EQUIPPED, newRun, NO_UPGRADES, RUN_COMPLETE_POINTS,
   sanitizeEquipped, takeRelic, THEMES, TIME_CONTROL_IDS, UPGRADES, upgradeCost,
@@ -326,6 +330,7 @@ const INITIAL: ProfileData = {
 // localStorage ronda los 5 MB; con revisión incluida una partida larga ocupa unos 15 KB.
 const MAX_GAMES = 120
 const MAX_PUZZLES = 200
+export const PROFILE_STORAGE_KEY = 'chessrun-profile'
 
 function isProfile(data: unknown): data is ProfileData {
   const d = data as ProfileData
@@ -334,6 +339,65 @@ function isProfile(data: unknown): data is ProfileData {
     Array.isArray(d.games) && Array.isArray(d.puzzles) && !!d.upgrades && !!d.stats && !!d.settings
   )
 }
+
+function unwrapProfilePayload(data: unknown): unknown {
+  if (data && typeof data === 'object' && 'state' in data && !isProfile(data)) {
+    return (data as { state?: unknown }).state
+  }
+  return data
+}
+
+function isPopulatedProfileData(d: Partial<ProfileData> | null | undefined): boolean {
+  if (!d || typeof d !== 'object') return false
+  return Boolean(
+    d.onboarded ||
+    (Array.isArray(d.games) && d.games.length > 0) ||
+    (Number.isFinite(d.lifetime) && (d.lifetime ?? 0) > 0) ||
+    (Number.isFinite(d.points) && (d.points ?? 0) > 0) ||
+    (Array.isArray(d.puzzles) && d.puzzles.length > 0) ||
+    (d.problems && Number.isFinite(d.problems.attempts) && d.problems.attempts > 0) ||
+    (Array.isArray(d.practicedOpenings) && d.practicedOpenings.length > 0) ||
+    (Array.isArray(d.completedEndgames) && d.completedEndgames.length > 0) ||
+    d.run ||
+    d.roguelikeRun,
+  )
+}
+
+function isPersistedProfileEnvelope(parsed: unknown): boolean {
+  if (!parsed || typeof parsed !== 'object') return false
+  const env = parsed as { state?: unknown }
+  return !!env.state && typeof env.state === 'object'
+}
+
+function isPopulatedProfileEnvelope(parsed: unknown): boolean {
+  if (!isPersistedProfileEnvelope(parsed)) return false
+  return isPopulatedProfileData((parsed as { state: Partial<ProfileData> }).state)
+}
+
+function trimProfileOnQuota(raw: string): string | null {
+  try {
+    const parsed = JSON.parse(raw) as { state?: Partial<ProfileData>; version?: number }
+    if (!parsed?.state || !Array.isArray(parsed.state.games)) return null
+    // Primero quitamos análisis pesados de partidas antiguas, conservando las 15 más recientes.
+    const games = parsed.state.games.map((g, i) => (i < 15 || !g.review ? g : { ...g, review: undefined }))
+    const firstPass = JSON.stringify({ ...parsed, state: { ...parsed.state, games } })
+    if (firstPass.length < raw.length) return firstPass
+    // Si sigue sin bastar, conservamos las 60 partidas más recientes sin tocar ELO, fichas ni mejoras.
+    if (games.length > 60) {
+      return JSON.stringify({ ...parsed, state: { ...parsed.state, games: games.slice(0, 60) } })
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
+const profileStorage = createResilientStorage({
+  validate: isPersistedProfileEnvelope,
+  isPopulated: isPopulatedProfileEnvelope,
+  trimOnQuota: trimProfileOnQuota,
+  mirror: true,
+})
 
 export const useProfile = create<ProfileData & ProfileActions>()(
   persist(
@@ -851,8 +915,13 @@ export const useProfile = create<ProfileData & ProfileActions>()(
         }),
 
       setSettings: (settings) => set((s) => ({ settings: { ...s.settings, ...settings } })),
-      restore: (data) => {
+      restore: (rawInput) => {
+        const data = unwrapProfilePayload(rawInput)
         if (!isProfile(data)) throw new Error('El archivo no es una copia de ChessRun.')
+        const prev = get()
+        if (isPopulatedProfileData(prev)) {
+          saveEmergencySnapshot(PROFILE_STORAGE_KEY, serializeProfile(prev), 'restore')
+        }
         const upgrades = { ...INITIAL.upgrades, ...data.upgrades }
         const known = Object.fromEntries(Object.keys(INITIAL).map((k) => [k, data[k as keyof ProfileData] ?? INITIAL[k as keyof ProfileData]])) as unknown as ProfileData
         known.upgrades = upgrades
@@ -875,13 +944,23 @@ export const useProfile = create<ProfileData & ProfileActions>()(
         known.stats = { ...INITIAL.stats, ...data.stats }
         known.problems = { ...INITIAL.problems, ...data.problems }
         known.dailyProblem = { ...INITIAL.dailyProblem, ...(data.dailyProblem ?? {}) }
-        set(known)
+        known.settings = { ...INITIAL.settings, ...data.settings }
+        runIntentionalReset(PROFILE_STORAGE_KEY, () => set(known))
       },
-      reset: () => set(INITIAL),
+      reset: () => {
+        const prev = get()
+        if (isPopulatedProfileData(prev)) {
+          saveEmergencySnapshot(PROFILE_STORAGE_KEY, serializeProfile(prev), 'reset')
+        }
+        runIntentionalReset(PROFILE_STORAGE_KEY, () => set(INITIAL))
+      },
     }),
     {
-      name: 'chessrun-profile',
+      name: PROFILE_STORAGE_KEY,
       version: 1,
+      storage: createJSONStorage(() => profileStorage),
+      // Evita que Zustand descarte el perfil guardado si alguna vez cambia la versión del esquema.
+      migrate: (persisted) => (persisted && typeof persisted === 'object' ? persisted : {}),
       // Las mejoras añadidas en versiones futuras no existirán en los perfiles guardados.
       merge: (saved, current) => {
         const s = (saved ?? {}) as Partial<ProfileData>
@@ -933,7 +1012,83 @@ export const useProfile = create<ProfileData & ProfileActions>()(
   ),
 )
 
-export function exportProfile(): string {
-  const state = useProfile.getState()
+function serializeProfile(state: ProfileData): string {
   return JSON.stringify(Object.fromEntries(Object.keys(INITIAL).map((k) => [k, state[k as keyof ProfileData]])))
+}
+
+export function exportProfile(): string {
+  return serializeProfile(useProfile.getState())
+}
+
+export interface ProfileEmergencySnapshot {
+  ts: number
+  reason: SnapshotReason
+  rating: number
+  games: number
+  points: number
+  raw: string
+}
+
+function summarizeEmergency(meta: { ts: number; reason: SnapshotReason; raw: string } | null): ProfileEmergencySnapshot | null {
+  if (!meta) return null
+  try {
+    const data = unwrapProfilePayload(JSON.parse(meta.raw))
+    if (!isProfile(data)) return null
+    return {
+      ts: meta.ts,
+      reason: meta.reason,
+      rating: data.ratings?.[DEFAULT_TIME_CONTROL] ?? data.rating,
+      games: data.games.length,
+      points: data.points,
+      raw: meta.raw,
+    }
+  } catch {
+    return null
+  }
+}
+
+export function getProfileEmergencySnapshot(): ProfileEmergencySnapshot | null {
+  return summarizeEmergency(readEmergencySnapshot(PROFILE_STORAGE_KEY))
+}
+
+export async function getProfileEmergencySnapshotAsync(): Promise<ProfileEmergencySnapshot | null> {
+  return summarizeEmergency(await readEmergencySnapshotAsync(PROFILE_STORAGE_KEY))
+}
+
+export function recoverProfileEmergencySnapshot(): boolean {
+  const snap = getProfileEmergencySnapshot()
+  if (!snap) return false
+  try {
+    useProfile.getState().restore(JSON.parse(snap.raw))
+    return true
+  } catch {
+    return false
+  }
+}
+
+let protectionInitialized = false
+
+/**
+ * Inicializa la protección de datos en el cliente:
+ * - Pide almacenamiento persistente al navegador.
+ * - Recupera el perfil desde IndexedDB si localStorage fue purgado.
+ * - Sincroniza cambios entre pestañas abiertas para evitar sobrescrituras.
+ */
+export function initProfileProtection(): void {
+  if (protectionInitialized || typeof window === 'undefined') return
+  protectionInitialized = true
+
+  void requestPersistentStorage()
+  void syncFromVault(PROFILE_STORAGE_KEY, {
+    validate: isPersistedProfileEnvelope,
+    isPopulated: isPopulatedProfileEnvelope,
+  }).then((recovered) => {
+    if (recovered) void useProfile.persist.rehydrate()
+  })
+
+  window.addEventListener('storage', (e) => {
+    if (e.key === PROFILE_STORAGE_KEY && e.newValue) {
+      void useProfile.persist.rehydrate()
+    }
+  })
 }

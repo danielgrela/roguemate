@@ -21,12 +21,23 @@ import { timeControlLabel } from '../lib/i18n.ts'
 import { go } from '../lib/router.ts'
 import { useI18n } from '../lib/useI18n.ts'
 import { buildConfig, useGame, type GameConfig } from '../store/game.ts'
-import { useProfile } from '../store/profile.ts'
+import {
+  getProfileEmergencySnapshot, getProfileEmergencySnapshotAsync, recoverProfileEmergencySnapshot, useProfile,
+  type ProfileEmergencySnapshot,
+} from '../store/profile.ts'
 
 const randomColor = () => (Math.random() < 0.5 ? 'w' : 'b')
 
 export function Onboarding() {
   const { t } = useI18n()
+  const [emergency, setEmergency] = useState<ProfileEmergencySnapshot | null>(() => getProfileEmergencySnapshot())
+  useEffect(() => {
+    let active = true
+    void getProfileEmergencySnapshotAsync().then((snap) => {
+      if (active) setEmergency(snap)
+    })
+    return () => { active = false }
+  }, [])
   const levels: [string, number][] = [
     [t('welcome.l1'), 400],
     [t('welcome.l2'), 800],
@@ -56,6 +67,11 @@ export function Onboarding() {
             </button>
           ))}
         </div>
+        {emergency && (
+          <button className="link" onClick={() => recoverProfileEmergencySnapshot()}>
+            {t('profile.emergencyRecover')} ({emergency.rating} ELO)
+          </button>
+        )}
       </section>
       <Stairs position={0} />
     </main>

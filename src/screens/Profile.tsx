@@ -1,5 +1,5 @@
 import { Chess, validateFen } from 'chess.js'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { EloChart } from '../components/EloChart.tsx'
 import { Icon } from '../components/Icon.tsx'
@@ -14,7 +14,10 @@ import { dailyDateKey, ROGUE_ITEMS, rogueItemById } from '../lib/roguelike.ts'
 import { go } from '../lib/router.ts'
 import { useI18n } from '../lib/useI18n.ts'
 import { buildConfig, useGame } from '../store/game.ts'
-import { currentStreak, exportProfile, isPuzzleDue, useProfile, type SavedGame } from '../store/profile.ts'
+import {
+  currentStreak, exportProfile, getProfileEmergencySnapshot, getProfileEmergencySnapshotAsync, isPuzzleDue,
+  recoverProfileEmergencySnapshot, useProfile, type ProfileEmergencySnapshot, type SavedGame,
+} from '../store/profile.ts'
 
 const FIRST_GAMES = 5
 
@@ -64,6 +67,16 @@ function Settings() {
     useShallow((p) => ({ settings: p.settings, setSettings: p.setSettings, restore: p.restore, reset: p.reset })),
   )
   const [message, setMessage] = useState('')
+  const [emergency, setEmergency] = useState<ProfileEmergencySnapshot | null>(() => getProfileEmergencySnapshot())
+
+  useEffect(() => {
+    let active = true
+    void getProfileEmergencySnapshotAsync().then((snap) => {
+      if (active) setEmergency(snap)
+    })
+    return () => { active = false }
+  }, [])
+
   const download = () => {
     const url = URL.createObjectURL(new Blob([exportProfile()], { type: 'application/json' }))
     const a = document.createElement('a')
@@ -75,12 +88,30 @@ function Settings() {
   const load = async (file?: File) => {
     if (!file) return
     try {
-      restore(JSON.parse(await file.text()))
+      const parsed = JSON.parse(await file.text())
+      useGame.getState().close()
+      restore(parsed)
+      setEmergency(getProfileEmergencySnapshot())
       setMessage(t('profile.restored'))
     } catch {
       setMessage(t('profile.restoreError'))
     }
   }
+  const recoverEmergency = () => {
+    useGame.getState().close()
+    if (recoverProfileEmergencySnapshot()) {
+      setEmergency(getProfileEmergencySnapshot())
+      setMessage(t('profile.emergencyRecovered'))
+    } else {
+      setMessage(t('profile.restoreError'))
+    }
+  }
+  const emergencyReason = emergency?.reason === 'reset'
+    ? t('profile.emergencyReasonReset')
+    : emergency?.reason === 'restore'
+      ? t('profile.emergencyReasonRestore')
+      : t('profile.emergencyReasonAuto')
+
   return (
     <Fold title={t('profile.settings')}>
       <label className="field">
@@ -110,8 +141,14 @@ function Settings() {
           <input type="file" accept="application/json,.json" className="sr-only" onChange={(e) => void load(e.target.files?.[0])} />
         </label>
       </div>
+      {emergency && (
+        <div>
+          <p>{t('profile.emergencyNote', { reason: emergencyReason, elo: emergency.rating, games: emergency.games })}</p>
+          <button className="btn" onClick={recoverEmergency}>{t('profile.emergencyRecover')}</button>
+        </div>
+      )}
       {message && <p role="status">{message}</p>}
-      <ConfirmLink label={t('profile.reset')} question={t('profile.resetQ')} onConfirm={() => { useGame.getState().close(); reset() }} />
+      <ConfirmLink label={t('profile.reset')} question={t('profile.resetQ')} onConfirm={() => { useGame.getState().close(); reset(); setEmergency(getProfileEmergencySnapshot()) }} />
     </Fold>
   )
 }
