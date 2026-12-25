@@ -6,11 +6,10 @@ import { EloChart } from '../components/EloChart.tsx'
 import { Tower } from '../components/Tower.tsx'
 import { Fold, Piece, Points } from '../components/ui.tsx'
 import { figurine, replay, sanOf, uciParts } from '../lib/chess.ts'
-import { rateProblem } from '../lib/problemRating.ts'
 import { pickProblem, resolveProblem, type Problem } from '../lib/problems.ts'
 import { play } from '../lib/sound.ts'
 import { PROBLEMS } from '../problems/index.ts'
-import { PROBLEM_POINTS, problemElo, problemSkill, useProfile } from '../store/profile.ts'
+import { PROBLEM_POINTS, problemElo, useProfile } from '../store/profile.ts'
 
 type Phase = 'play' | 'wrong' | 'right' | 'shown'
 
@@ -35,12 +34,6 @@ function Solver({ problem, repeated, onNext }: { problem: Problem; repeated: boo
     useShallow((p) => ({ elo: problemElo(p), streak: p.problems.streak, recordProblem: p.recordProblem })),
   )
   const { fen, moves, color, theme, mateIn } = problem
-  // Lo que hay en juego se enseña antes de mover: así el cambio nunca sorprende.
-  const [stakes] = useState(() => {
-    const skill = problemSkill(useProfile.getState())
-    const change = (solved: boolean) => Math.abs(rateProblem(skill, problem, solved).rating - skill.rating)
-    return { win: change(true), lose: change(false) }
-  })
   const [phase, setPhase] = useState<Phase>('play')
   const [ply, setPly] = useState(0)
   /** Jugada fuera de la solución: un fallo o un mate distinto del previsto. */
@@ -119,7 +112,7 @@ function Solver({ problem, repeated, onNext }: { problem: Problem; repeated: boo
         )}
         <p className="problem-text" aria-live="polite">
           {phase === 'play' && <span className="problem-turn"><Piece type="k" color={color} size={34} />{color === 'w' ? 'Juegan blancas' : 'Juegan negras'}</span>}
-          {phase === 'play' && (result ? 'Sigue buscando. Este ya no puntúa.' : repeated ? 'Ya los has visto todos: este no puntúa.' : <span>Acertar <strong>+{stakes.win}</strong>, fallar <strong>−{stakes.lose}</strong></span>)}
+          {phase === 'play' && (result ? 'Sigue buscando. Este ya no puntúa.' : repeated && 'Ya los has visto todos: este no puntúa.')}
           {phase === 'wrong' && <span><strong>{figurine(sanOf(position, stray!))}</strong> no resuelve el problema.</span>}
           {done && <span>{theme}. Dificultad {problem.rating}.{clean && streak > 1 && ` ${streak} seguidos.`} {clean && <Points value={PROBLEM_POINTS} />}</span>}
         </p>
