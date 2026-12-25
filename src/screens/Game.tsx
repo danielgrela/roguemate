@@ -15,11 +15,11 @@ import { CALIBRATION_MIN_MOVES } from '../lib/calibration.ts'
 import { formatScore, isSpecialMove, materialDiff, uciParts } from '../lib/chess.ts'
 import { CLASS_INFO, gameAccuracy, type MoveClass } from '../lib/classify.ts'
 import { openingName } from '../lib/openings.ts'
-import { atPace, BOSS_RULES, MODS, timeControlById, UPGRADES, type ChargeId } from '../lib/rogue.ts'
+import { atPace, BOSS_RULES, MODS, UPGRADES, type ChargeId } from '../lib/rogue.ts'
 import { activeSynergies, CURSES, foggedFen, rogueItemById, SYNERGIES, visibleSquares } from '../lib/roguelike.ts'
 import { go } from '../lib/router.ts'
 import { hangingPieces } from '../lib/see.ts'
-import { shareVictoryCard } from '../lib/shareCard.ts'
+import { shareCard } from '../lib/shareCard.ts'
 import { currentFen, effectiveElo, useClock, useGame } from '../store/game.ts'
 import { useProfile } from '../store/profile.ts'
 
@@ -196,7 +196,6 @@ function Result() {
   const isCalibration = config.mode === 'calibration'
   const scored = config.mode !== 'roguelike' && !config.localPvp
   const lives = config.mode === 'run' ? run?.lives : config.mode === 'roguelike' ? roguelikeRun?.lives : undefined
-  const tcLabel = timeControlById(config.timeControl).label
   const title = isCalibration
     ? 'Este es tu nivel'
     : config.localPvp
@@ -209,20 +208,26 @@ function Result() {
   const blunderCount = mineMoves.filter((m) => m.cls === 'grave' || m.cls === 'error').length
   const doShare = async () => {
     try {
-      const modeLabel = config.mode === 'roguelike' ? `Roguelike · R${config.roundNumber ?? 1}` : config.mode === 'run' ? 'Escalada' : tcLabel
-      const res = await shareVictoryCard({
+      const last = s.moves.findLast((m) => !isSpecialMove(m.uci))
+      const css = getComputedStyle(document.documentElement)
+      const rival = `${config.rival.name}, ${config.rival.elo} ELO`
+      const stats = [{ value: String(mineMoves.length), label: mineMoves.length === 1 ? 'jugada' : 'jugadas' }]
+      if (acc !== null && !config.localPvp) stats.unshift({ value: `${Math.round(acc)} %`, label: 'precisión' })
+      const res = await shareCard({
+        tone: config.localPvp && s.outcome !== 'draw' ? 'win' : s.outcome!,
         title,
-        subtitle: config.localPvp ? `Partida local · ${s.reason}` : `Contra ${config.rival.name} (${config.rival.elo} ELO)`,
-        stats: [
-          { label: 'Modo', value: modeLabel },
-          { label: 'Precisión', value: acc !== null ? `${Math.round(acc)}%` : '—' },
-          { label: 'Jugadas', value: String(mineMoves.length) },
-        ],
-        footer: config.mode === 'roguelike' && roguelikeRun?.runItems.length
-          ? `Build: ${roguelikeRun.runItems.slice(0, 4).map((id) => rogueItemById(id).name).join(' · ')}`
-          : s.ratingChange !== 0
-            ? `ELO ${tcLabel}: ${s.ratingChange > 0 ? `+${s.ratingChange}` : s.ratingChange}`
-            : undefined,
+        subtitle: config.localPvp
+          ? `Por ${s.reason}, en una partida local`
+          : s.reason === 'jaque mate' ? `Jaque mate ${s.outcome === 'win' ? 'a' : 'de'} ${rival}` : `Por ${s.reason} contra ${rival}`,
+        fen: currentFen(s),
+        orientation: config.localPvp ? 'w' : config.color,
+        lastMove: last && uciParts(last.uci),
+        stats,
+        pieceSet: useProfile.getState().pieceSet,
+        board: { light: css.getPropertyValue('--board-light'), dark: css.getPropertyValue('--board-dark') },
+        run: config.mode === 'roguelike'
+          ? { round: config.roundNumber ?? 1, sprites: (roguelikeRun?.runItems ?? []).map((id) => rogueItemById(id).sprite) }
+          : undefined,
       })
       setSharedMsg(res === 'shared' ? 'Compartido.' : 'Imagen guardada.')
     } catch {

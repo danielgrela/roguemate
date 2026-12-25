@@ -13,6 +13,7 @@ import { analyst } from '../lib/engine.ts'
 import { positions, reviewGame } from '../lib/review.ts'
 import { START_FEN } from '../lib/rogue.ts'
 import { go } from '../lib/router.ts'
+import { shareCard } from '../lib/shareCard.ts'
 import { challengeUrl } from '../lib/shareLink.ts'
 import type { Analysis } from '../lib/uci.ts'
 import { buildConfig, useGame } from '../store/game.ts'
@@ -177,17 +178,38 @@ function ReviewGame({ game }: { game: SavedGame }) {
     setTimeout(() => setCopied(false), 2000)
   }
 
-  const copyChallenge = async () => {
+  const shareChallenge = async () => {
     const shareFen = move && index >= 0 ? fens[index] : fen
+    const best = move?.best || live?.lines[0]?.pv[0]
     const url = challengeUrl({
       fen: shareFen,
-      best: move?.best || live?.lines[0]?.pv[0],
+      best,
       title: game.opening ? `Reto · ${game.opening}` : '¿Encuentras la mejor jugada?',
       elo: game.rivalElo,
     })
+    // Se copia siempre: muchas aplicaciones descartan el texto cuando reciben una imagen.
     await navigator.clipboard.writeText(url)
     setSharedLink(true)
     setTimeout(() => setSharedLink(false), 2000)
+    const previous = move && index >= 0 ? game.moves[index - 1] : boardLastMove
+    const turn = shareFen.split(' ')[1] === 'b' ? 'b' : 'w'
+    const css = getComputedStyle(document.documentElement)
+    try {
+      await shareCard({
+        tone: 'challenge',
+        title: best ? '¿Encuentras\nla mejor jugada?' : '¿Cómo seguirías\ntú la partida?',
+        subtitle: turn === 'w' ? 'Juegan blancas' : 'Juegan negras',
+        fen: shareFen,
+        orientation: turn,
+        lastMove: previous && !isSpecialMove(previous) ? uciParts(previous) : undefined,
+        stats: [],
+        pieceSet: useProfile.getState().pieceSet,
+        board: { light: css.getPropertyValue('--board-light'), dark: css.getPropertyValue('--board-dark') },
+        link: url,
+      })
+    } catch {
+      // Cerrar el menú de compartir también acaba aquí; el enlace ya está copiado.
+    }
   }
 
   const practiceHere = () => {
@@ -266,7 +288,7 @@ function ReviewGame({ game }: { game: SavedGame }) {
           {review && <Counts game={game} review={review} fens={fens} />}
           <div className="row">
             <button className="btn primary" onClick={practiceHere}>Practicar desde aquí</button>
-            <button className="btn" onClick={() => void copyChallenge()}>{sharedLink ? 'Enlace copiado' : 'Compartir reto'}</button>
+            <button className="btn" onClick={() => void shareChallenge()}>{sharedLink ? 'Enlace copiado' : 'Compartir reto'}</button>
             <button className="btn" onClick={() => setFlipped(!flipped)}>Girar</button>
             {game.moves.length > 0 && <button className="btn" onClick={() => void copyPgn()}>{copied ? 'Copiado' : 'Copiar PGN'}</button>}
           </div>

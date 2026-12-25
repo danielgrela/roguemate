@@ -22,6 +22,7 @@ import {
   advanceRun, BOSS_RULES, defaultEquipped, gameCharges, isLoadoutUpgrade, LAST_RANK, MAX_EQUIPPED, newRun, NO_UPGRADES, relicOffers,
   rivalOptions, sanitizeEquipped, START_FEN, startFen, takeRelic, timeControlForClock, UPGRADES, upgradeCost,
 } from '../src/lib/rogue.ts'
+import { boardSvg } from '../src/lib/shareCard.ts'
 import { BUILTIN_TACTICS } from '../src/lib/tactics.ts'
 import { currentStreak, isPuzzleDue } from '../src/store/profile.ts'
 import {
@@ -704,5 +705,22 @@ describe('Roadmap v2: clases, eventos, semillas, objetivos, entrenador, 960 y re
     const decoded = decodeChallenge(payload)
     expect(decoded).toEqual({ fen: START_FEN, best: 'e2e4', title: 'Reto de prueba', elo: 1200 })
     expect(decodeChallenge('invalido!!!')).toBeNull()
+  })
+})
+
+describe('tarjeta de compartir', () => {
+  const card = { stats: [], pieceSet: 'classic' as const, board: { light: '#eee', dark: '#777' } }
+  const mate = '1n1Rkb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2K5 b k - 1 17'
+
+  it('dibuja todas las piezas y marca la última jugada y el jaque', () => {
+    const svg = boardSvg({ ...card, fen: mate, orientation: 'w', lastMove: { from: 'd1', to: 'd8' } })
+    expect(svg.match(/<ellipse/g)).toHaveLength(20)
+    expect(svg.match(/<path fill="#ffc857"/g)).toHaveLength(2)
+    expect(svg.match(/<path fill="#e0705c"/g)).toHaveLength(1)
+  })
+
+  it('pone delante el lado de quien juega y admite posiciones sin rey', () => {
+    const near = (orientation: 'w' | 'b') => boardSvg({ ...card, fen: '8/8/8/8/8/8/8/7R w - - 0 1', orientation }).match(/<ellipse cx="(\d+)" cy="(\d+)"/)!.slice(1).map(Number)
+    expect(near('w')[1]).toBeGreaterThan(near('b')[1])
   })
 })
