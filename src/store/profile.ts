@@ -5,7 +5,7 @@ import type { Lang } from '../lib/i18n.ts'
 import { PIECE_SETS, type PieceSetId } from '../lib/pieces.ts'
 import { newRating, type Outcome } from '../lib/points.ts'
 import { rateProblem, START_DEVIATION, type Skill } from '../lib/problemRating.ts'
-import type { ProblemEntry } from '../lib/problems.ts'
+import { RECENT_PROBLEMS, type ProblemEntry } from '../lib/problems.ts'
 import {
   createResilientStorage, readEmergencySnapshot, readEmergencySnapshotAsync, requestPersistentStorage,
   runIntentionalReset, saveEmergencySnapshot, syncFromVault, type SnapshotReason,
@@ -127,10 +127,16 @@ export interface ProblemProgress {
   bestStreak: number
   /** Del más antiguo al más reciente. */
   seen: string[]
+  /** Veces que ha vuelto a salir un problema ya visto. */
+  repeats: number
+  /** Los de `seen` que se fallaron la última vez. */
+  missed: string[]
   history: { date: number; elo: number }[]
 }
 
 export const PROBLEM_POINTS = 5
+/** Un repetido mide peor el nivel, porque puede recordarse: se trata como si su dificultad fuera muy dudosa. */
+const REPEAT_DEVIATION = 350
 
 type ProblemProfile = { problems: ProblemProgress; rating: number }
 export const problemElo = (p: ProblemProfile) => p.problems.rating ?? p.rating
@@ -317,7 +323,7 @@ const INITIAL: ProfileData = {
   hallOfFame: [],
   games: [],
   puzzles: [],
-  problems: { rating: null, deviation: START_DEVIATION, peak: 0, attempts: 0, solved: 0, streak: 0, bestStreak: 0, seen: [], history: [] },
+  problems: { rating: null, deviation: START_DEVIATION, peak: 0, attempts: 0, solved: 0, streak: 0, bestStreak: 0, seen: [], repeats: 0, missed: [], history: [] },
   dailyProblem: { solvedDates: [] },
   eloHistory: [],
   eloHistoryByTime: makeEloHistories(),
@@ -865,12 +871,32 @@ export const useProfile = create<ProfileData & ProfileActions>()(
         const s = get()
         const p = s.problems
         const seen = [...p.seen.filter((x) => x !== id), id]
+        const others = p.missed.filter((x) => x !== id)
+        const missed = solved ? others : [...others, id]
         const activityDates = recordToday(s.activityDates)
-        if (p.seen.includes(id)) {
-          set({ problems: { ...p, seen }, activityDates })
-          return 0
-        }
         const before = problemElo(s)
+        if (p.seen.includes(id)) {
+          const problems = { ...p, seen, missed, repeats: p.repeats + 1 }
+          if (p.seen.slice(-RECENT_PROBLEMS).includes(id)) {
+            set({ problems, activityDates })
+            return 0
+          }
+          // Los repetidos mueven el ELO: si no, quien agota los de su nivel se quedaría atascado en él.
+          // Fichas, racha y aciertos a la primera son solo de los nuevos.
+          const now = Date.now()
+          const { rating, deviation } = rateProblem(problemSkill(s), { rating: problem.rating, deviation: REPEAT_DEVIATION }, solved, now)
+          set({
+            problems: {
+              ...problems,
+              rating,
+              deviation,
+              peak: Math.max(p.peak, before, rating),
+              history: [...p.history, { date: now, elo: rating }].slice(-80),
+            },
+            activityDates,
+          })
+          return rating - before
+        }
         const streak = solved ? p.streak + 1 : 0
         const points = solved ? PROBLEM_POINTS : 0
         const now = Date.now()
@@ -878,6 +904,7 @@ export const useProfile = create<ProfileData & ProfileActions>()(
         const history = p.history.length ? p.history : [{ date: now, elo: before }]
         set({
           problems: {
+            ...p,
             rating: elo,
             deviation,
             peak: Math.max(p.peak, before, elo),
@@ -886,6 +913,7 @@ export const useProfile = create<ProfileData & ProfileActions>()(
             streak,
             bestStreak: Math.max(p.bestStreak, streak),
             seen,
+            missed,
             history: [...history, { date: now, elo }].slice(-80),
           },
           points: s.points + points,

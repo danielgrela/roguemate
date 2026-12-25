@@ -3,16 +3,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { Board } from '../components/Board.tsx'
 import { EloChart } from '../components/EloChart.tsx'
+import { Icon } from '../components/Icon.tsx'
 import { activeTab, Panes, type SectionProps } from '../components/Pager.tsx'
 import { Tower } from '../components/Tower.tsx'
 import { Fold, Piece, Points, Tabs } from '../components/ui.tsx'
 import { figurine, replay, sanOf, uciParts } from '../lib/chess.ts'
-import { problemThemeLabel } from '../lib/i18n.ts'
+import { problemThemeLabel, type I18nKey } from '../lib/i18n.ts'
 import type { ProblemTab } from '../lib/pages.ts'
-import { pickDailyProblem, pickProblem, resolveProblem, type Problem } from '../lib/problems.ts'
+import { pickDailyProblem, pickProblem, resolveProblem, type Problem, type ProblemEntry } from '../lib/problems.ts'
 import { THEMES } from '../lib/rogue.ts'
 import { dailyDateKey } from '../lib/roguelike.ts'
-import { shareCard } from '../lib/shareCard.ts'
+import { shareCard, type ShareCardData } from '../lib/shareCard.ts'
+import { copyLink, DAILY_URL, problemUrl } from '../lib/shareLink.ts'
 import { play } from '../lib/sound.ts'
 import { useI18n } from '../lib/useI18n.ts'
 import { PROBLEMS } from '../problems/index.ts'
@@ -23,9 +25,10 @@ type Phase = 'play' | 'wrong' | 'right' | 'shown'
 /** Resuelve la siguiente línea del banco; si alguna tiene jugadas imposibles, la salta. */
 function nextProblem(): { problem: Problem; repeated: boolean } | undefined {
   const profile = useProfile.getState()
+  const { seen, repeats } = profile.problems
   let bank = PROBLEMS
   for (;;) {
-    const pick = pickProblem(bank, problemElo(profile), profile.problems.seen)
+    const pick = pickProblem(bank, problemElo(profile), seen, seen.length + repeats)
     if (!pick) return undefined
     try {
       return { problem: resolveProblem(pick.entry), repeated: pick.repeated }
@@ -80,7 +83,52 @@ interface TabBarProps {
   onTab: (tab: ProblemTab) => void
 }
 
-function Solver({ problem, repeated, onNext, active, tab, onTab }: { problem: Problem; repeated: boolean; onNext: () => void; active: boolean } & TabBarProps) {
+type ShareState = '' | 'shared' | 'downloaded' | 'copied'
+
+/** Comparte la posición de salida, sin pistas de la solución, junto con el enlace. */
+async function shareProblem(
+  problem: Problem,
+  card: Pick<ShareCardData, 'tone' | 'title' | 'subtitle' | 'stats'> & { link: string },
+): Promise<ShareState> {
+  const { pieceSet, theme } = useProfile.getState()
+  const setup = problem.rivalFirst ? problem.moves.slice(0, 1) : []
+  const board = THEMES.find((x) => x.id === theme) ?? THEMES[0]
+  // Se copia siempre: muchas aplicaciones descartan el texto cuando reciben una imagen.
+  const copied = await copyLink(card.link)
+  try {
+    const res = await shareCard({
+      ...card,
+      fen: replay(problem.fen, setup).fen(),
+      orientation: problem.color,
+      lastMove: setup.length ? uciParts(setup[0]) : undefined,
+      pieceSet,
+      board: { light: board.light, dark: board.dark },
+    })
+    return res === 'downloaded' && copied ? 'copied' : res
+  } catch {
+    // Cerrar el menú de compartir también acaba aquí.
+    return ''
+  }
+}
+
+const shareLabel = (state: ShareState, idle: I18nKey): I18nKey =>
+  state === 'shared' ? 'common.shared' : state === 'copied' ? 'common.savedLink' : state === 'downloaded' ? 'common.saved' : idle
+
+/** Por qué se juega un problema que no toca: ninguno de los dos queda registrado. */
+type Extra = 'review' | 'shared'
+
+interface SolverProps extends TabBarProps {
+  problem: Problem
+  repeated: boolean
+  extra?: Extra
+  onNext: () => void
+  /** Sin definir cuando no hay más en esa dirección. */
+  onOlder?: () => void
+  onNewer?: () => void
+  active: boolean
+}
+
+function Solver({ problem, repeated, extra, onNext, onOlder, onNewer, active, tab, onTab }: SolverProps) {
   const { lang, t } = useI18n()
   const { elo, streak, recordProblem } = useProfile(
     useShallow((p) => ({ elo: problemElo(p), streak: p.problems.streak, recordProblem: p.recordProblem })),
@@ -92,6 +140,8 @@ function Solver({ problem, repeated, onNext, active, tab, onTab }: { problem: Pr
   const [stray, setStray] = useState<string>()
   /** Primer resultado y cuánto ha movido el ELO; sin definir hasta que se decide. */
   const [result, setResult] = useState<{ solved: boolean; delta: number }>()
+  const [shareState, setShareState] = useState<ShareState>('')
+  const missed = useProfile((p) => p.problems.missed.includes(problem.id))
 
   const position = useMemo(() => replay(fen, moves.slice(0, ply)).fen(), [fen, moves, ply])
   const shownFen = useMemo(() => (stray ? replay(position, [stray]).fen() : position), [position, stray])
@@ -100,7 +150,7 @@ function Solver({ problem, repeated, onNext, active, tab, onTab }: { problem: Pr
   const lastMove = stray ?? moves[ply - 1]
 
   const settle = (solved: boolean) => {
-    if (!result) setResult({ solved, delta: recordProblem(problem, solved) })
+    if (!result) setResult({ solved, delta: extra ? 0 : recordProblem(problem, solved) })
   }
 
   useEffect(() => {
@@ -141,11 +191,22 @@ function Solver({ problem, repeated, onNext, active, tab, onTab }: { problem: Pr
     settle(false)
     setStray(undefined)
     setPhase('shown')
-  }, [result, problem])
+  }, [result, problem, extra])
+
+  const { number } = problem
+  const share = async (n: number) => {
+    setShareState(await shareProblem(problem, {
+      tone: 'challenge',
+      title: t('problems.number', { n }),
+      subtitle: t(color === 'w' ? 'problems.whiteToMove' : 'problems.blackToMove'),
+      stats: [{ value: String(problem.rating), label: t('daily.shareStatDiff') }],
+      link: problemUrl(n),
+    }))
+  }
 
   const delta = result?.delta
   const done = phase === 'right' || phase === 'shown'
-  const clean = !!result?.solved && !repeated
+  const clean = !!result?.solved && !repeated && !extra
   const firstMove = problem.rivalFirst ? 1 : 0
   const found = phase === 'right' ? mateIn : Math.ceil((ply - firstMove) / 2)
 
@@ -162,9 +223,14 @@ function Solver({ problem, repeated, onNext, active, tab, onTab }: { problem: Pr
 
   return (
     <div className={`problem ${phase}`}>
-      <Tower elo={elo} mood={result && !repeated ? (result.solved ? 'up' : 'down') : undefined} />
+      <Tower elo={elo} mood={result ? (result.solved ? 'up' : 'down') : undefined} />
       <header className="problem-head">
         <Tabs label={t('nav.problems')} tabs={tabItems} value={tab} onChange={onTab} />
+        <div className="problem-nav">
+          <button className="round" aria-label={t('problems.older')} disabled={!onOlder} onClick={onOlder}><Icon name="left" /></button>
+          {number && <strong>#{number}</strong>}
+          <button className="round" aria-label={t('problems.newer')} disabled={!onNewer} onClick={onNewer}><Icon name="right" /></button>
+        </div>
         <p className="problem-elo">
           <strong>{elo}</strong> {t('common.elo')}
           {!!delta && <b className={delta > 0 ? 'up' : 'down'}>{delta > 0 ? `+${delta}` : `−${-delta}`}</b>}
@@ -192,7 +258,7 @@ function Solver({ problem, repeated, onNext, active, tab, onTab }: { problem: Pr
               {color === 'w' ? t('problems.whiteToMove') : t('problems.blackToMove')}
             </span>
           )}
-          {phase === 'play' && (result ? t('problems.keepLooking') : repeated && t('problems.allSeen'))}
+          {phase === 'play' && (extra === 'shared' ? t('problems.shared') : extra ? t(missed ? 'problems.reviewMissed' : 'problems.review') : result ? t('problems.keepLooking') : repeated && t('problems.repeated'))}
           {phase === 'wrong' && (
             <span>
               <strong>{figurine(sanOf(position, stray!))}</strong>{' '}
@@ -221,8 +287,9 @@ function Solver({ problem, repeated, onNext, active, tab, onTab }: { problem: Pr
         <section className="problem-actions">
           <div className="row">
             {phase === 'wrong' && <button className="btn primary" onClick={retry}>{t('common.retry')}</button>}
-            {done && <button className="btn primary big" onClick={onNext}>{t('common.next')}</button>}
+            {done && <button className="btn primary big" onClick={onNext}>{t(extra ? 'problems.reviewBack' : 'common.next')}</button>}
             {!done && <button className="btn" onClick={giveUp}>{t('problems.showSolution')}</button>}
+            {number && phase !== 'wrong' && <button className="btn" onClick={() => void share(number)}>{t(shareLabel(shareState, 'problems.share'))}</button>}
           </div>
           <Progress />
         </section>
@@ -235,12 +302,10 @@ function DailySolver({ active, tab, onTab }: { active: boolean } & TabBarProps) 
   const { lang, t } = useI18n()
   const today = dailyDateKey()
   const problem = useMemo(() => dailyProblemFor(today), [today])
-  const { dailyProblem, recordDailyProblem, pieceSet, theme } = useProfile(
+  const { dailyProblem, recordDailyProblem } = useProfile(
     useShallow((p) => ({
       dailyProblem: p.dailyProblem,
       recordDailyProblem: p.recordDailyProblem,
-      pieceSet: p.pieceSet,
-      theme: p.theme,
     })),
   )
 
@@ -248,7 +313,7 @@ function DailySolver({ active, tab, onTab }: { active: boolean } & TabBarProps) 
   const [phase, setPhase] = useState<Phase>(alreadySolved ? 'right' : 'play')
   const [ply, setPly] = useState(alreadySolved && problem ? problem.moves.length : 0)
   const [stray, setStray] = useState<string>()
-  const [shareState, setShareState] = useState<'' | 'shared' | 'downloaded'>('')
+  const [shareState, setShareState] = useState<ShareState>('')
 
   const streak = currentStreak(dailyProblem.solvedDates, today)
   const attempts = dailyProblem.today?.date === today ? dailyProblem.today.attempts : 0
@@ -320,27 +385,17 @@ function DailySolver({ active, tab, onTab }: { active: boolean } & TabBarProps) 
   if (!problem) return <div className="page narrow"><p>{t('problems.empty')}</p></div>
 
   const shareDaily = async () => {
-    // Posición inicial antes de la respuesta del jugador (sin spoilers).
-    const setupMoves = problem.rivalFirst ? [moves[0]] : []
-    const startPos = replay(fen, setupMoves).fen()
-    const setupMove = problem.rivalFirst ? uciParts(moves[0]) : undefined
-    const board = THEMES.find((x) => x.id === theme) ?? THEMES[0]
     const triesText = attempts <= 1 ? t('daily.attemptsOne') : t('daily.attemptsMany', { n: attempts })
-    const res = await shareCard({
+    setShareState(await shareProblem(problem, {
       tone: phase === 'right' ? 'win' : 'challenge',
       title: t('daily.shareTitle'),
       subtitle: t('daily.shareSub', { date: today, attempts: triesText }),
-      fen: startPos,
-      orientation: color,
-      lastMove: setupMove,
       stats: [
         { value: String(streak), label: t('daily.shareStatStreak') },
         { value: String(problem.rating), label: t('daily.shareStatDiff') },
       ],
-      pieceSet,
-      board: { light: board.light, dark: board.dark },
-    })
-    setShareState(res)
+      link: DAILY_URL,
+    }))
   }
 
   const firstMove = problem.rivalFirst ? 1 : 0
@@ -377,7 +432,7 @@ function DailySolver({ active, tab, onTab }: { active: boolean } & TabBarProps) 
               {color === 'w' ? t('problems.whiteToMove') : t('problems.blackToMove')}
             </span>
           )}
-          {phase === 'play' && <span>{today} · {t('daily.noElo')}</span>}
+          {phase === 'play' && <span>{problem.number && `#${problem.number} · `}{today} · {t('daily.noElo')}</span>}
           {phase === 'wrong' && (
             <span>
               <strong>{figurine(sanOf(position, stray!))}</strong>{' '}
@@ -407,7 +462,7 @@ function DailySolver({ active, tab, onTab }: { active: boolean } & TabBarProps) 
             {phase === 'wrong' && <button className="btn primary" onClick={retry}>{t('common.retry')}</button>}
             {done && (
               <button className="btn primary big" onClick={() => void shareDaily()}>
-                {shareState === 'shared' ? t('common.shared') : shareState === 'downloaded' ? t('common.saved') : t('daily.share')}
+                {t(shareLabel(shareState, 'daily.share'))}
               </button>
             )}
             {!done && <button className="btn" onClick={giveUp}>{t('problems.showSolution')}</button>}
@@ -434,11 +489,61 @@ function Progress() {
   )
 }
 
-export function ProblemsScreen({ panes, onTab }: SectionProps<ProblemTab>) {
+/** Cuántos problemas ya jugados se pueden recorrer hacia atrás. */
+const HISTORY = 30
+
+function openProblem(find: (p: ProblemEntry) => boolean): Problem | undefined {
+  const entry = PROBLEMS.find(find)
+  try {
+    return entry && resolveProblem(entry)
+  } catch {
+    return undefined
+  }
+}
+
+export function ProblemsScreen({ panes, onTab, number }: SectionProps<ProblemTab> & { number?: number }) {
   const { t } = useI18n()
+  const seen = useProfile((p) => p.problems.seen)
+  /** El que toca: el único que cuenta para el ELO. */
   const [current, setCurrent] = useState(nextProblem)
+  const [extra, setExtra] = useState<{ problem: Problem; kind: Extra }>()
   const [round, setRound] = useState(0)
+  const [asked, setAsked] = useState<number>()
   const currentTab = activeTab(panes)
+
+  if (number !== asked) {
+    setAsked(number)
+    // Un número que no está en el banco (quizá de una versión más nueva) deja el que toca.
+    const problem = number ? openProblem((p) => p.number === number) : undefined
+    if (problem) {
+      setExtra({ problem, kind: 'shared' })
+      setRound((r) => r + 1)
+    }
+  }
+
+  const show = (next?: { problem: Problem; kind: Extra }) => {
+    // Si el que tocaba ya se ha jugado, pasa a ser historia y toca otro.
+    if (seen.at(-1) === current?.problem.id) setCurrent(nextProblem())
+    setExtra(next)
+    setRound((r) => r + 1)
+    // Sin quitar el número de la dirección, volver a abrir el mismo enlace no haría nada.
+    if (number) location.replace('#/problemas/free')
+  }
+
+  const history = seen.slice(-HISTORY)
+  const shownId = extra?.problem.id ?? current?.problem.id
+  // El que toca y uno compartido van detrás de toda la historia.
+  const at = extra?.kind === 'shared' ? -1 : history.indexOf(shownId ?? '')
+  const place = at < 0 ? history.length : at
+  const step = (side: -1 | 1): (() => void) | undefined => {
+    for (let i = place + side; i >= 0 && i < history.length; i += side) {
+      const id = history[i]
+      // Un problema retirado del banco sigue en la historia, pero ya no se puede abrir.
+      const problem = openProblem((p) => p.id === id)
+      if (problem) return () => show({ problem, kind: 'review' })
+    }
+    return side > 0 && extra ? () => show() : undefined
+  }
 
   return (
     <Panes panes={panes}>
@@ -448,11 +553,15 @@ export function ProblemsScreen({ panes, onTab }: SectionProps<ProblemTab>) {
         return (
           <Solver
             key={round}
-            {...current}
+            problem={extra?.problem ?? current.problem}
+            repeated={current.repeated}
+            extra={extra?.kind}
             active={currentTab === 'free'}
             tab={tab}
             onTab={onTab}
-            onNext={() => { setCurrent(nextProblem()); setRound((r) => r + 1) }}
+            onNext={() => show()}
+            onOlder={step(-1)}
+            onNewer={step(1)}
           />
         )
       }}

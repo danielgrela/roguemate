@@ -31,9 +31,10 @@ import {
   nextRoguelikeRound, normalizeSeedCode, ROGUE_ITEMS, rogueItemById, roguelikeRoundMultiplier, roguelikeStartFen, rollRogueOffers,
   sanitizeUnlockedRogueItems, seededRng, visibleSquares,
 } from '../src/lib/roguelike.ts'
-import { decodeParam } from '../src/lib/router.ts'
+import { pageFor } from '../src/lib/pages.ts'
+import { decodeParam, isArrival, type Route } from '../src/lib/router.ts'
 import { exchangeGain, hangingPieces } from '../src/lib/see.ts'
-import { decodeChallenge, encodeChallenge } from '../src/lib/shareLink.ts'
+import { challengeUrl, DAILY_URL, decodeChallenge, encodeChallenge, problemUrl, seedUrl, SITE_URL } from '../src/lib/shareLink.ts'
 import { Engine, parseInfo, type Analysis, type Line } from '../src/lib/uci.ts'
 
 const analysis = (fen: string, ...lines: Line[]): Analysis => ({ fen, depth: 14, lines })
@@ -738,6 +739,32 @@ describe('Roadmap v2: clases, eventos, semillas, objetivos, entrenador, 960 y re
     const decoded = decodeChallenge(payload)
     expect(decoded).toEqual({ fen: START_FEN, best: 'e2e4', title: 'Reto de prueba', elo: 1200 })
     expect(decodeChallenge('invalido!!!')).toBeNull()
+  })
+})
+
+describe('enlaces compartidos', () => {
+  const parts = (url: string) => {
+    expect(url.startsWith(`${SITE_URL}#/`)).toBe(true)
+    const hash = url.slice(SITE_URL.length)
+    expect(isArrival(hash)).toBe(true)
+    const [route, param] = hash.slice(2).split('/')
+    return [route as Route, param] as const
+  }
+
+  it('llevan al dominio público y abren su pantalla', () => {
+    expect(pageFor(...parts(DAILY_URL))).toEqual({ section: 'problemas', tab: 'daily' })
+    expect(pageFor(...parts(problemUrl(123)))).toEqual({ section: 'problemas', tab: 'free' })
+    const [route, param] = parts(seedUrl('DAILY-2026-12-25'))
+    expect(pageFor(route, param)).toEqual({ section: 'jugar', tab: 'roguelike' })
+    expect(decodeParam(param)).toBe('semilla:DAILY-2026-12-25')
+    const fen = '6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1'
+    const [challenge, payload] = parts(challengeUrl({ fen, best: 'd1d8' }))
+    expect(challenge).toBe('reto')
+    expect(decodeChallenge(payload)).toMatchObject({ fen, best: 'd1d8' })
+  })
+
+  it('no toma por enlace la portada ni una partida en curso', () => {
+    for (const hash of ['', '#/jugar', '#/partida', '#/analisis/abc']) expect(isArrival(hash)).toBe(false)
   })
 })
 

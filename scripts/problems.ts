@@ -62,7 +62,9 @@ const read = (file: string) => parseBank(readFileSync(join(FOLDER, file), 'utf8'
 function add(file: string, fen: string, solution: string[]) {
   const line = `${fen} | ${solution.join(' ')}`
   const problem = resolveProblem(parseBank(line).entries[0])
-  const full = `${line} | ${estimateRating(problem)} | ${problem.theme}`
+  // Hasta que el banco se numera por primera vez (scripts/number.ts), los nuevos tampoco llevan número.
+  const last = Math.max(0, ...files().map((f) => read(f).entries.reduce((max, e) => Math.max(max, e.number ?? 0), 0)))
+  const full = `${line} | ${estimateRating(problem)} | ${problem.theme}${last ? ` | #${last + 1}` : ''}`
   appendFileSync(join(FOLDER, file), `${full}\n`)
   console.log(full)
 }

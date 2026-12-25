@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { problemThemeLabel, translate } from '../src/lib/i18n.ts'
-import { parseBank, pickDailyProblem, pickProblem, resolveProblem, type ProblemEntry } from '../src/lib/problems.ts'
+import { parseBank, pickDailyProblem, pickProblem, RECENT_PROBLEMS, resolveProblem, type ProblemEntry } from '../src/lib/problems.ts'
 import { rateProblem, START_DEVIATION, type Skill } from '../src/lib/problemRating.ts'
 import { seededRng } from '../src/lib/roguelike.ts'
 import { PROBLEMS } from '../src/problems/index.ts'
@@ -35,6 +35,20 @@ describe('banco de problemas', () => {
     expect(only(lichess('capturingDefender')).theme).toBe('Eliminar al defensor')
     expect(only(lichess('intermezzo')).theme).toBe('Jugada intermedia')
   })
+  it('lee el número en los dos formatos, sin confundirlo con la dirección de la partida', () => {
+    const lichess = '00001,6k1/5ppp/8/8/8/8/5PPP/3R2K1 b - - 0 1,g8h8 d1d7 h8g8 d7d8,1500,80,95,2000,fork,https://lichess.org/test#85,'
+    const number = (line: string) => parseBank(line).entries[0].number
+    expect(number(lichess)).toBeUndefined()
+    expect(number(`${lichess},#42`)).toBe(42)
+    expect(number(`${LADDER} | Rd8#`)).toBeUndefined()
+    expect(parseBank(`${LADDER} | Rd8# | 640 | Pasillo | #7`).entries[0]).toMatchObject({ number: 7, rating: 640, theme: 'Pasillo' })
+  })
+  it('una vez numerado el banco, todos tienen su número y ninguno se repite', () => {
+    const numbers = PROBLEMS.map((p) => p.number).filter((n) => n !== undefined)
+    if (!numbers.length) return
+    expect(numbers).toHaveLength(PROBLEMS.length)
+    expect(new Set(numbers).size).toBe(numbers.length)
+  })
   it('una línea rota se avisa sin tirar las demás', () => {
     const { entries, errors } = parseBank(`# nota\nesto no vale\n${LADDER} | Rd8#`)
     expect(entries).toHaveLength(1)
@@ -55,6 +69,46 @@ describe('elección y ELO de los problemas', () => {
     expect(pickProblem(bank, 990, ['p1000'])).toMatchObject({ entry: { id: 'p900' }, repeated: false })
     expect(pickProblem(bank, 990, ['p900', 'p1600', 'p400', 'p1000'])).toMatchObject({ entry: { id: 'p900' }, repeated: true })
     expect(pickProblem([], 990, [])).toBeUndefined()
+  })
+  it('cuando se acaban los de su nivel repite los más antiguos, sin saltos de dificultad', () => {
+    // Una muestra pequeña, para agotarla pronto sea cual sea el tamaño del banco.
+    const bank = Array.from({ length: 1000 }, (_, i) => ({ id: `p${i}`, rating: 400 + ((i * 37) % 2000) }) as ProblemEntry)
+    for (const level of [500, 1000, 1500, 2000]) {
+      const seen: string[] = []
+      let repeats = 0
+      // Sin mejorar nunca, ve más problemas de los que tiene el banco.
+      for (let turn = 0; turn < bank.length * 2; turn++) {
+        const { entry, repeated } = pickProblem(bank, level, seen, turn)!
+        expect(Math.abs(entry.rating - level), `nivel ${level}, turno ${turn}`).toBeLessThanOrEqual(400)
+        expect(seen.slice(-RECENT_PROBLEMS)).not.toContain(entry.id)
+        const at = seen.indexOf(entry.id)
+        expect(repeated).toBe(at >= 0)
+        if (repeated) {
+          repeats++
+          seen.splice(at, 1)
+        }
+        seen.push(entry.id)
+      }
+      expect(repeats).toBeGreaterThan(0)
+    }
+  })
+  it('un repetido mueve el ELO menos que uno nuevo y no da fichas ni cuenta como acierto', () => {
+    const profile = useProfile.getState
+    profile().reset()
+    const first = { ...PROBLEMS[0], rating: 600 }
+    for (const p of PROBLEMS.slice(0, RECENT_PROBLEMS + 1)) profile().recordProblem({ ...p, rating: 600 }, false)
+    const { points, problems, rating } = profile()
+    const skill: Skill = { rating: problems.rating ?? rating, deviation: problems.deviation, date: problems.history.at(-1)!.date }
+    const fresh = rateProblem(skill, { rating: 600, deviation: first.deviation }, true).rating - skill.rating
+    const delta = profile().recordProblem(first, true)
+    expect(delta).toBeGreaterThan(0)
+    expect(delta).toBeLessThan(fresh)
+    expect(profile().points).toBe(points)
+    // Fallado antes y acertado ahora: deja de figurar entre los fallados.
+    expect(problems.missed).toContain(first.id)
+    expect(profile().problems.missed).not.toContain(first.id)
+    expect(profile().problems).toMatchObject({ attempts: problems.attempts, solved: problems.solved, repeats: 1 })
+    profile().reset()
   })
   it('sube al acertar, baja al fallar, no puntúa dos veces y no toca el ELO de las partidas', () => {
     const profile = useProfile.getState

@@ -5,6 +5,8 @@ import { hangingPieces, PIECE_VALUE } from './see.ts'
 export interface ProblemEntry {
   /** Colocación y turno: identifica el problema aunque cambien su orden, su dificultad o su tema. */
   id: string
+  /** El «#123» que se enseña y se comparte. Es fijo: no se reutiliza ni cambia. Lo asigna `scripts/number.ts`. */
+  number?: number
   fen: string
   solution: string
   rating: number
@@ -44,6 +46,8 @@ const LICHESS_THEMES: Record<string, string> = {
 }
 
 const LICHESS_LINE = /^\w+,([^,]+ [wb] [^,]+),([a-h1-8qrbn ]+),(\d+),(\d+),/
+/** Una columna de más al final; la dirección de la partida también lleva «#», pero nunca justo tras una coma. */
+const LICHESS_NUMBER = /,#(\d+)$/
 /** La de una dificultad puesta a ojo o con `estimateRating`. */
 const ESTIMATED = 150
 const problemId = (fen: string) => fen.split(' ').slice(0, 2).join(' ')
@@ -54,6 +58,7 @@ function parseLine(line: string): ProblemEntry {
     const tags = line.split(',')[7]?.split(' ') ?? []
     return {
       id: problemId(lichess[1]),
+      number: Number(LICHESS_NUMBER.exec(line)?.[1]) || undefined,
       fen: lichess[1],
       solution: lichess[2],
       rating: Number(lichess[3]),
@@ -65,9 +70,10 @@ function parseLine(line: string): ProblemEntry {
   const [fen, solution, ...rest] = line.split('|').map((s) => s.trim())
   if (!solution) throw new Error('faltan la posición o la solución, separadas por «|»')
   const entry: ProblemEntry = { id: problemId(fen), fen, solution, rating: 0, deviation: ESTIMATED, rivalFirst: false }
-  // Dificultad y tema son opcionales y se distinguen solos, así que su orden da igual.
+  // Dificultad, tema y número son opcionales y se distinguen solos, así que su orden da igual.
   for (const field of rest) {
     if (/^\d+$/.test(field)) entry.rating = Number(field)
+    else if (/^#\d+$/.test(field)) entry.number = Number(field.slice(1))
     else if (field) entry.theme = field
   }
   if (!entry.rating) entry.rating = estimateRating(resolveProblem(entry))
@@ -147,19 +153,33 @@ export function estimateRating(p: Problem): number {
 /** Desvíos sobre el nivel del jugador: alterna retos y respiros sin dejar de medirlo. */
 const SPREAD = [0, -120, 80, -40, 160, -80, 40]
 
+/** Cuánto puede alejarse un problema nuevo de la dificultad buscada antes de preferir repetir uno cercano. */
+const REACH = 150
+/** Los últimos vistos no se repiten ni puntúan: la solución aún se recuerda. */
+export const RECENT_PROBLEMS = 10
+
 /**
- * El problema sin ver más cercano al nivel del jugador. No usa el azar a propósito: salir y volver a entrar
- * enseña el mismo, así que no se puede esquivar uno difícil. Con todo el banco visto, repite el más antiguo.
+ * El problema sin ver más cercano al nivel del jugador. Si los de su nivel se han acabado, repite el que lleva
+ * más tiempo sin salir en vez de saltar a otra dificultad. No usa el azar a propósito: salir y volver a entrar
+ * enseña el mismo, así que no se puede esquivar uno difícil. `turn` cuenta los problemas jugados, repetidos incluidos.
  */
-export function pickProblem(bank: readonly ProblemEntry[], rating: number, seen: readonly string[]): { entry: ProblemEntry; repeated: boolean } | undefined {
+export function pickProblem(bank: readonly ProblemEntry[], rating: number, seen: readonly string[], turn = seen.length): { entry: ProblemEntry; repeated: boolean } | undefined {
   const done = new Set(seen)
-  const target = rating + SPREAD[seen.length % SPREAD.length]
+  const target = rating + SPREAD[turn % SPREAD.length]
+  const gap = (e: ProblemEntry) => Math.abs(e.rating - target)
   let best: ProblemEntry | undefined
+  let nearest = Infinity
   for (const e of bank) {
-    if (!done.has(e.id) && (!best || Math.abs(e.rating - target) < Math.abs(best.rating - target))) best = e
+    nearest = Math.min(nearest, gap(e))
+    if (!done.has(e.id) && (!best || gap(e) < gap(best))) best = e
   }
-  if (best) return { entry: best, repeated: false }
+  // Fuera de los extremos del banco siempre hay algo cerca; en ellos, lo cercano es lo que haya.
+  const limit = nearest + REACH
+  if (best && gap(best) <= limit) return { entry: best, repeated: false }
   const byId = new Map(bank.map((e) => [e.id, e]))
+  const again = seen.slice(0, -RECENT_PROBLEMS).find((id) => byId.has(id) && gap(byId.get(id)!) <= limit)
+  if (again) return { entry: byId.get(again)!, repeated: true }
+  if (best) return { entry: best, repeated: false }
   const oldest = seen.find((id) => byId.has(id))
   return oldest ? { entry: byId.get(oldest)!, repeated: true } : undefined
 }

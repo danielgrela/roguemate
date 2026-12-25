@@ -19,7 +19,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "calibrate": "node scripts/calibrate.ts",
-    "problems": "node scripts/problems.ts"
+    "problems": "node scripts/problems.ts",
+    "number": "node scripts/number.ts"
   },
   "dependencies": {
     "@fontsource-variable/gabarito": "^5.3.1",

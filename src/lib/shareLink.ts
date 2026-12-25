@@ -1,4 +1,17 @@
 import { validateFen } from 'chess.js'
+import { SEED } from './pages.ts'
+
+/**
+ * Dirección pública de los enlaces compartidos. Es fija porque `location` no sirve para quien los recibe:
+ * en la app de Capacitor es https://localhost.
+ */
+export const SITE_URL = 'https://chessrun.danielgrela.com/'
+
+export const DAILY_URL = `${SITE_URL}#/problemas/daily`
+
+export const problemUrl = (number: number) => `${SITE_URL}#/problemas/${number}`
+
+export const seedUrl = (seed: string) => `${SITE_URL}#/jugar/${SEED}${encodeURIComponent(seed)}`
 
 export interface SharedChallenge {
   fen: string
@@ -46,6 +59,15 @@ export function decodeChallenge(payload: string): SharedChallenge | null {
 }
 
 export function challengeUrl(data: SharedChallenge): string {
-  const origin = typeof location !== 'undefined' ? `${location.origin}${location.pathname}` : ''
-  return `${origin}#/reto/${encodeChallenge(data)}`
+  return `${SITE_URL}#/reto/${encodeChallenge(data)}`
+}
+
+/** Devuelve si se pudo copiar: sin permiso o sin HTTPS el portapapeles no está disponible. */
+export async function copyLink(url: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(url)
+    return true
+  } catch {
+    return false
+  }
 }

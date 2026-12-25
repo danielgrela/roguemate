@@ -82,7 +82,7 @@ function renderSection(section: Page['section'], props: SectionProps<string>, pa
   const target = decodeParam(param)
   switch (section) {
     case 'jugar': return <HomeScreen {...own<HomeTab>()} seed={target?.startsWith(SEED) ? target.slice(SEED.length) : undefined} />
-    case 'problemas': return <ProblemsScreen {...own<ProblemTab>()} />
+    case 'problemas': return <ProblemsScreen {...own<ProblemTab>()} number={Number(target) || undefined} />
     case 'jugadas': return <BookScreen {...own<BookTab>()} opening={target} />
     case 'mejoras': return <ShopScreen {...own<ShopTab>()} />
     case 'perfil': return <Panes panes={props.panes}>{() => <ProfileScreen />}</Panes>

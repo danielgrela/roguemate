@@ -17,10 +17,11 @@ import { CLASS_INFO, gameAccuracy } from '../lib/classify.ts'
 import { openingName } from '../lib/openings.ts'
 import { atPace, BOSS_RULES, MODS, UPGRADES, type ChargeId } from '../lib/rogue.ts'
 import { activeSynergies, CURSES, foggedFen, rogueItemById, SYNERGIES, visibleSquares } from '../lib/roguelike.ts'
-import { go } from '../lib/router.ts'
+import { go, goToArrival } from '../lib/router.ts'
 import { classLabel, upgradeLabel } from '../lib/i18n.ts'
 import { hangingPieces } from '../lib/see.ts'
 import { shareCard } from '../lib/shareCard.ts'
+import { copyLink, seedUrl, SITE_URL } from '../lib/shareLink.ts'
 import { useI18n } from '../lib/useI18n.ts'
 import { currentFen, effectiveElo, showsVerdict, useClock, useGame } from '../store/game.ts'
 import { useProfile } from '../store/profile.ts'
@@ -214,6 +215,9 @@ function Result() {
       const rival = `${config.rival.name}, ${config.rival.elo} ELO`
       const stats = [{ value: String(mineMoves.length), label: mineMoves.length === 1 ? 'jugada' : 'jugadas' }]
       if (acc !== null && !config.localPvp) stats.unshift({ value: `${Math.round(acc)} %`, label: 'precisión' })
+      const link = config.mode === 'roguelike' && roguelikeRun?.seed ? seedUrl(roguelikeRun.seed) : SITE_URL
+      // Se copia siempre: muchas aplicaciones descartan el texto cuando reciben una imagen.
+      const copied = await copyLink(link)
       const res = await shareCard({
         tone: config.localPvp && s.outcome !== 'draw' ? 'win' : s.outcome!,
         title,
@@ -229,8 +233,9 @@ function Result() {
         run: config.mode === 'roguelike'
           ? { round: config.roundNumber ?? 1, sprites: (roguelikeRun?.runItems ?? []).map((id) => rogueItemById(id).sprite) }
           : undefined,
+        link,
       })
-      setSharedMsg(res === 'shared' ? 'Compartido.' : 'Imagen guardada.')
+      setSharedMsg(res === 'shared' ? 'Compartido.' : copied ? 'Imagen guardada y enlace copiado.' : 'Imagen guardada.')
     } catch {
       setSharedMsg('')
     }
@@ -250,7 +255,7 @@ function Result() {
                 ? `${s.ratingChange > 0 ? `+${s.ratingChange}` : s.ratingChange} respecto a los ${config.rival.elo} de partida.`
                 : 'Igual que al empezar.'}
             </p>
-            <button className="btn primary big" onClick={leave(() => go(s.calibrationFromOnboarding ? 'jugar' : 'perfil'))}>Continuar</button>
+            <button className="btn primary big" onClick={leave(() => (s.calibrationFromOnboarding ? goToArrival() : go('perfil')))}>Continuar</button>
             <button className="btn" onClick={leave(() => go('analisis', config.id))}>Analizar</button>
           </>
         )}
@@ -521,7 +526,7 @@ export function GameScreen() {
     if (!onboarded) {
       useProfile.getState().onboard(config.rival.elo)
       useGame.getState().close()
-      go('jugar')
+      goToArrival()
     } else {
       useGame.getState().close()
       go('perfil')

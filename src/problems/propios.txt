@@ -10,6 +10,6 @@
 # Para que Stockfish busque la solución y añada la línea:   npm run problems -- "FEN"
 # Para revisar todo el banco:                               npm run problems
 
-r5rk/5p1p/5R2/4B3/8/8/7P/7K w - - 0 1 | Ra6+ f6 Bxf6+ Rg7 Rxa8# | 1300
-6rk/6pp/8/6N1/8/8/8/6K1 w - - 0 1 | Nf7# | 500 | Mate de la coz
-6k1/pp4p1/2p5/2bp4/8/P5Pb/1P3rrP/2BRRN1K b - - 0 1 | Rg1+ Kxg1 Rxf1# | 1320 | Mate en 2
+r5rk/5p1p/5R2/4B3/8/8/7P/7K w - - 0 1 | Ra6+ f6 Bxf6+ Rg7 Rxa8# | 1300 | #100799
+6rk/6pp/8/6N1/8/8/8/6K1 w - - 0 1 | Nf7# | 500 | Mate de la coz | #100800
+6k1/pp4p1/2p5/2bp4/8/P5Pb/1P3rrP/2BRRN1K b - - 0 1 | Rg1+ Kxg1 Rxf1# | 1320 | Mate en 2 | #100801

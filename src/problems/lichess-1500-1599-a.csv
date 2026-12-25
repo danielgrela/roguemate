@@ -1,0 +1,560 @@
+l6eLJ,r1b4r/pp1kp1Qp/2np2p1/1B4N1/4n3/2NK4/PPPP2qP/R1B1R3 b - - 5 14,e4g5 g7e7,1500,79,90,2286,mate mateIn1 middlegame oneMove pin,#45638
+SJeiF,4k2r/1B1p2pp/1N1b1p2/4p3/3n4/3b1P2/rP1B1PPP/2KRR3 w k - 0 24,d2c3 d4b3,1500,76,95,9678,mate mateIn1 middlegame oneMove,#45639
+fmf5m,5Q2/1p5p/2p1r3/3p2pk/6q1/8/1PP5/1K5R b - - 1 38,h5g6 h1h6,1500,86,92,1532,endgame killBoxMate master mate mateIn1 oneMove,#45640
+2JBLt,6Q1/1Q2nq2/p2pkb1R/1p3p2/2pP1P2/2P1P3/PP3K2/8 b - - 0 37,e7g8 d4d5,1500,84,92,5130,endgame mate mateIn1 oneMove,#45641
+VRORy,2r2rk1/4n1pQ/4pp2/pp2n3/4N3/P6R/1Pq2PPP/3R2K1 b - - 1 27,g8f7 e4d6,1500,86,90,2750,mate mateIn1 middlegame oneMove,#45642
+dQPuF,8/8/4B2p/2p4k/1pPp3P/1P2pKP1/2P5/1n6 b - - 9 45,b1c3 e6f7,1500,87,90,6765,endgame mate mateIn1 oneMove,#45643
+K6q0F,2r4r/pp1nk1p1/2p3Bp/2Nn4/5B2/5P2/PP3KPP/4R3 b - - 7 22,e7f6 e1e6,1500,77,100,1653,mate mateIn1 middlegame oneMove,#45644
+NlRU1,6k1/p1p3pp/8/4q3/2b1N3/P4r1P/1PP5/R1Q1R2K w - - 0 27,c1g5 f3h3 h1g1 e5h2,1500,76,95,24742,mate mateIn2 middlegame short,#45645
+0SyWW,6k1/2p2ppp/p2p4/1p1Pr3/4B2q/1P3P2/P3RbPP/R2Q3K w - - 4 24,d1f1 h4h2 h1h2 e5h5,1500,77,96,6122,attraction kingsideAttack mate mateIn2 middlegame pillsburysMate sacrifice short,#45646
+l3ZRu,3r4/7p/p4R2/kp6/1Pp5/P2p2P1/n1PN3P/3K4 b - b3 0 34,c4b3 d2b3 a5a4 f6a6,1500,80,93,1933,deflection endgame mate mateIn2 short,#45647
+l6jjY,8/p4p2/4bkp1/7p/6n1/3P2P1/PQPK1PB1/6q1 b - - 7 31,f6g5 f2f4 g5h6 b2h8,1500,76,97,29207,endgame mate mateIn2 short,#45648
+sKpot,Rb6/8/1Pp2k2/2P3p1/1P2p3/4RKB1/3r1PPP/3r4 w - - 0 34,f3e4 d2d4 e4f3 g5g4 f3e2 d4d2,1500,75,96,31502,blindSwineMate endgame long mate mateIn3,#45649
+Zontk,2k2b2/ppp3p1/7p/3r4/2Nnn3/8/PPP2PPP/RNB2RK1 w - - 6 15,b1a3 d4e2 g1h1 e4f2 f1f2 d5d1 f2f1 d1f1,1500,76,94,1104,backRankMate deflection mate mateIn4 middlegame sacrifice veryLong,#45650
+8UuUi,8/2nq1kp1/1pp2prr/p2ppn2/P1PP1P1p/1P1Q1P2/4RNPP/2B3RK w - - 0 29,d4e5 f5g3 h2g3 h4g3 f2h3 h6h3 g2h3 d7h3 e2h2 h3h2,1500,78,93,1189,discoveredAttack discoveredCheck kingsideAttack mate mateIn5 middlegame sacrifice veryLong,#45651
+qFMpC,8/1p4kp/3P2p1/3q4/5Q1P/6P1/P6K/8 w - - 3 38,h2h3 d5h1 h3g4 h7h5 g4g5 h1d5 f4e5 d5e5,1500,79,94,2453,endgame mate mateIn4 queenEndgame veryLong,#45652
+ddlqh,1r3r1k/6pp/p1R5/2P1p3/P1P5/4Q3/2q2PPP/5RK1 w - - 1 27,e3e5 c2f2 f1f2 b8b1 e5e1 b1e1 f2f1 e1f1,1500,78,94,2717,endgame mate mateIn4 sacrifice veryLong,#45653
+3hBq1,2r2rk1/5pp1/p3p3/1pqpPn1p/5P2/P2Q2NP/1PP3P1/2R2R1K b - - 1 22,c5e3 g3f5 e3d3 f5e7 g8h8 c2d3,1500,77,93,2764,advantage fork intermezzo long middlegame sacrifice,#45654
+TUQj2,2r4r/5pbk/p6p/3RPp2/3P4/1Bq5/P5PP/3Q1RK1 w - - 1 27,f1f5 c3e3 f5f2 c8c1 b3c2 h7g8,1500,77,94,2807,advantage clearance defensiveMove long middlegame pin,#45655
+0kbWO,r5k1/1bq1bppp/4p3/1p1pP3/3Q1P2/1NP3P1/1P4BP/5RK1 w - - 0 19,f1a1 a8a1 b3a1 e7c5,1500,81,93,2775,crushing middlegame pin short,#45656
+CAE3x,1r3bk1/5p2/6p1/p1p1R2p/2P1P2P/2B2PP1/P5K1/8 w - - 1 34,g2f2 f8g7 e5c5 g7c3,1500,76,90,1545,advantage endgame master short skewer,#45657
+I7S4F,r4rk1/pp3pp1/2pb1q1p/3p4/1PPP4/1Q3N1b/P4PP1/R1B2RK1 b - - 0 18,f6g6 f3h4 g6g4 b3h3 g4h3 g2h3,1500,75,95,8085,advantage discoveredAttack long master middlegame,#45658
+A6IGM,4rk2/p4qp1/5b1p/3P1Q2/2p2PR1/2N5/PP1K4/6R1 w - - 2 35,c3e4 f6c3 e4c3 f7f5,1500,76,94,9122,advantage discoveredAttack middlegame short,#45659
+OIjdC,r4rk1/6pp/p1p1q3/1p3p2/3PpB2/2PbR3/PP3QPP/4R1K1 b - - 3 23,f8f6 e3d3 e4d3 e1e6,1500,78,94,1175,advantage discoveredAttack middlegame short,#45660
+KW8ST,rn6/ppp4Q/2k1p3/5n2/8/8/PPqN2PP/R1B2R1K w - - 1 15,g2g4 f5g3 h1g2 c2h7,1500,78,97,3727,advantage discoveredAttack middlegame short,#45661
+pKEH8,4r1k1/5p1p/p5p1/1pB3P1/2qN3P/Pr6/K2Q4/3R2R1 w - - 6 31,d2c2 b3c3 a2b2 c3c2,1500,78,93,4624,crushing discoveredAttack discoveredCheck middlegame short,#45662
+xjUlg,7r/8/p1pq2k1/2p2pp1/2Pp1b2/BP1P3P/P3QPK1/4R3 b - - 3 32,g6f6 a3c5 d6c5 e2e6 f6g7 e6d7,1500,74,93,2324,crushing endgame long sacrifice,#45663
+gFVPe,8/8/5kNp/3B2pP/1p1K2P1/5P2/8/2r5 w - - 6 53,g6f8 c1d1 d4c5 d1d5 c5d5 b4b3,1500,77,94,1951,crushing endgame long sacrifice,#45664
+dA84O,8/8/3pNbP1/p1p1p3/k1P1P3/3P1K2/8/8 w - - 1 51,g6g7 f6g7 e6g7 a4b3,1500,77,93,1780,crushing endgame sacrifice short,#45665
+678y5,3N1k2/5P2/p5P1/3p4/8/b7/r7/3K4 b - - 4 45,a2g2 d8e6 f8e7 f7f8q,1500,78,94,4583,advancedPawn advantage endgame promotion short,#45666
+u9UQT,7R/1pk4P/p7/4p3/4P3/4bP2/7K/6r1 b - - 4 44,g1g7 h8c8 c7b6 h7h8q,1500,76,93,1239,advancedPawn clearance crushing endgame promotion short,#45667
+1Qq8B,2kr1bnr/p1p2ppp/1pn1p3/8/3P1B2/2N2NqP/PPPQ2P1/R2K1R2 b - - 2 15,g3f3 f1f3 d8d4 f3d3,1500,76,92,1811,crushing defensiveMove hangingPiece middlegame short,#45668
+s9eWb,3r1rk1/p4ppp/2p1q3/2p1p3/4Pn1P/2P3N1/PP3PP1/R2Q1RK1 w - - 1 18,d1f3 d8d3 f3d3 f4d3,1500,78,92,2055,crushing middlegame short trappedPiece,#45669
+IZCrO,1r3rk1/1Qpq1ppp/p3p3/3P4/b1P1p3/4P1P1/PP1R1PP1/2K3NR w - - 3 16,b7a6 b8a8 a6b7 f8b8 b7a8 b8a8,1500,74,96,23935,clearance crushing long middlegame trappedPiece,#45670
+uzRGp,r3k2r/1b1nbpp1/p1p1p2p/8/2pPN1qN/P3BPP1/1PQ4P/3RK2R b Kkq - 0 17,g4h3 e4f2 e7h4 f2h3,1500,78,93,6851,crushing middlegame short trappedPiece,#45671
+rttHf,1q4k1/1r1b1ppp/Q3pn2/p2p4/1b1P4/5NP1/3N1P1P/1RR3K1 w - - 0 28,f3e5 d7b5 a6b7 b8b7,1500,75,96,12930,crushing master masterVsMaster middlegame short trappedPiece,#45672
+krRfL,8/2p3pk/p2n3p/1p6/5Q2/4NRPK/8/2q5 w - - 6 40,f4d4 c1h1 h3g4 h6h5 g4f4 g7g5 f4g5 h1f3,1500,76,94,3668,crushing deflection endgame fork veryLong,#45673
+ZgR5N,1k1r2nr/ppp1bppp/1q6/4P3/6B1/2N2P2/PPP1Q2P/1K1R2R1 w - - 5 17,c3d5 d8d5 d1d5 b6g1,1500,76,93,8765,crushing deflection middlegame short,#45674
+gLZYc,8/8/4k2p/3pP2P/2p3P1/4K3/8/8 w - - 2 68,e3d4 c4c3 d4c3 e6e5 g4g5 h6g5 h5h6 e5f6 h6h7 f6g7 h7h8q g7h8,1500,81,93,2883,crushing deflection endgame pawnEndgame veryLong,#45675
+1ZGI8,2rq1rk1/pp2p2p/2n3p1/3p1p2/1P1P4/P1B1bPP1/3NQ1KP/2R2R2 b - - 1 18,e3d4 e2e6 g8g7 c3d4 c6d4 e6e5,1500,82,96,25584,advantage intermezzo kingsideAttack long middlegame,#45676
+v3quw,3r2k1/pp5p/3q2p1/2pP1p2/8/1Q6/PP5P/1K3R2 b - - 1 28,d6d5 f1d1 d5b3 d1d8 g8f7 a2b3,1500,77,94,18540,advantage endgame intermezzo long sacrifice skewer,#45677
+LbJrk,r4rk1/ppp1qppp/5n2/n3p1B1/4P1b1/N1PB1Q2/PP4PP/3R1RK1 w - - 9 15,f3g4 e7c5 g1h1 f6g4,1500,77,93,3341,advantage intermezzo middlegame short,#45678
+KkFut,8/8/8/7p/4Pkp1/3K4/7P/8 w - - 2 58,d3d4 h5h4 e4e5 g4g3 h2g3 h4g3 e5e6 g3g2,1500,77,97,7697,advancedPawn crushing endgame master pawnEndgame quietMove veryLong,#45679
+t6kwH,8/8/p1p3Kp/1pP4p/3k3P/P4P2/8/8 b - - 1 53,d4c5 f3f4 a6a5 f4f5 c5d4 f5f6,1500,78,100,1747,crushing endgame long pawnEndgame quietMove,#45680
+1HiZw,5rk1/pp3ppp/2p1r3/8/3P1pq1/2PQpR2/PP2P1BP/R5K1 w - - 4 21,a1f1 e6g6 f3g3 f4g3,1500,75,90,2737,advantage middlegame quietMove short,#45681
+ibAYJ,6k1/4Qppp/p7/2n3P1/1p1r3P/4K3/1PP5/q6R b - - 1 30,d4e4 e7e4 c5e4 h1a1,1500,74,91,1730,crushing endgame short,#45682
+ZhSks,8/6pp/p3k3/2B1pp2/PP1n4/8/5PPP/6K1 w - - 1 30,c5d4 e5d4 g1f1 e6d5 f1e2 d5c4,1500,76,98,2405,advantage endgame long,#45683
+Sssse,1r2r1k1/1pp1bpp1/p2p1n1p/3P4/2P5/NP2RQPq/PB3P1P/4R1K1 b - - 5 19,f6g4 e3e7 h3h2 g1f1 e8e7 e1e7,1500,77,94,2607,advantage long middlegame,#45684
+NiGGz,r5k1/1p1n3p/p1nqp1N1/3p1r2/P2P2Q1/2P4P/1P3PP1/R3R1K1 b - - 2 21,d7f6 g6e7 g8h8 e7f5,1501,80,93,3668,advantage discoveredCheck doubleCheck kingsideAttack master middlegame short,#45685
+MSNSu,8/1p1b1q2/p2Pk3/4p3/6P1/1Pr2P2/P2Q4/K2R4 b - - 1 44,c3f3 d2d5 e6f6 d5f3,1501,79,92,2266,crushing endgame interference short,#45686
+viMQT,8/5P2/5P2/2pk1K1p/p7/P7/1P6/3q4 w - - 0 50,f7f8q d1g4,1501,76,96,7435,endgame mate mateIn1 oneMove queenEndgame,#45687
+O2gJI,8/2p5/3p4/pp1P1P1k/5K2/1P6/P5R1/4r3 b - - 16 86,a5a4 g2h2,1501,76,98,2525,endgame mate mateIn1 oneMove rookEndgame,#45688
+JeJ4a,2kr2n1/ppp5/3pb1Q1/8/2Pn4/2NP4/PP3qPP/R1K2B1R w - - 1 18,c3e2 f2e1,1501,78,92,1072,mate mateIn1 middlegame oneMove,#45689
+r6gBk,6k1/5pb1/2p3P1/1pP3B1/4PNQ1/1b1r4/1K4P1/r7 w - - 3 34,e4e5 g7e5,1501,84,94,3591,mate mateIn1 middlegame oneMove,#45690
+Ag1Oc,k7/5p2/bQpB3p/2P5/1P6/3p2P1/4q1KP/8 w - - 20 62,g2h3 a6c8 g3g4 e2g4,1501,76,98,1822,endgame mate mateIn2 short,#45691
+Kd7YY,1r5k/pp3Qp1/3p2Bp/3P2q1/1P1p4/3P2Pb/P6P/4R1K1 b - - 3 23,b8g8 f7g8 h8g8 e1e8,1501,76,96,14903,attraction endgame kingsideAttack mate mateIn2 pillsburysMate sacrifice short,#45692
+T5zTF,5r1k/7R/2pp2p1/3q4/2nb1B2/6QP/P1P3RK/1r6 b - - 0 34,h8h7 g3g6 h7h8 g6h6,1501,77,98,3264,mate mateIn2 middlegame short,#45693
+Fpx0s,6r1/1r4pk/3qpp1p/3pR1PR/3P1P1Q/2P4P/7K/8 b - - 0 38,f6e5 h5h6 g7h6 h4h6,1501,79,94,14713,endgame mate mateIn2 sacrifice short,#45694
+rIDzE,6k1/2q2p1p/5Qp1/p1n5/Pp4N1/8/3r2PP/1R4K1 b - - 5 33,c7d6 g4h6 g8f8 f6f7,1501,78,94,2940,endgame mate mateIn2 short,#45695
+LftiS,8/1pp5/p3R2b/3p2k1/3Q1pB1/P5q1/1PP4r/1K6 b - - 0 35,g3g4 d4f6 g5h5 f6h6,1501,79,97,6952,endgame mate mateIn2 short,#45696
+pJ2Mu,3bR3/p1k3p1/1p1pQ3/3P4/KPP5/P4q2/8/8 w - - 22 62,e8d8 f3d1 a4b5 a7a6 b5a6 d1a4,1501,77,93,1248,attraction endgame long mate mateIn3,#45697
+IGUi9,1r4rk/1b3p1p/p3pPpQ/3p2P1/3q4/P2pR3/5PP1/R5K1 b - - 2 29,d3d2 h6h7 h8h7 e3h3 d4h4 h3h4,1501,77,95,3239,attraction kingsideAttack long mate mateIn3 middlegame sacrifice,#45698
+XQQjy,r1b2k2/1p1p1ppp/p7/3P4/1b1B4/P1N5/1P3PPP/4R1K1 b - - 0 19,b4c3 d4c5 d7d6 c5d6 f8g8 e1e8,1501,81,93,3534,backRankMate endgame long mate mateIn3,#45699
+kUxTc,8/8/8/8/3R1pk1/6p1/6Kp/3r4 w - - 0 53,d4d1 f4f3 g2h1 g4h3 d1d2 g3g2 d2g2 f3g2,1501,76,96,39287,advancedPawn endgame exposedKing mate mateIn4 rookEndgame veryLong,#45700
+AWA4K,r2qk2r/1p1nbpp1/p3pnB1/3p4/2pP1B2/2P1PN2/PPQ2PPP/R3K2R b KQkq - 0 12,f7g6 c2g6 e8f8 f3g5 d8e8 g5e6 f8g8 g6g7,1501,77,93,1381,exposedKing mate mateIn4 middlegame veryLong,#45701
+MwzPx,1r4rk/5p1n/p2p4/3PpP1Q/q5NP/6P1/PP6/1KR4R w - - 1 35,g4f6 b8b2 b1b2 g8b8 b2a1 a4d4 c1c3 d4c3,1501,76,100,2088,attraction mate mateIn4 middlegame queensideAttack sacrifice veryLong,#45702
+qxUlg,2r4k/pb3p1p/4p3/8/6R1/P1r5/1KP1BP1P/3R4 w - - 2 27,e2d3 b7f3 d1g1 f3g4,1501,78,90,5765,crushing endgame fork short,#45703
+7qmx1,r2qkbnr/pp3ppp/2n5/3p4/3P2b1/3B1N2/PP1N1PPP/R1BQK2R b KQkq - 3 8,c6d4 d1a4 d4c6 a4g4,1501,76,96,19649,crushing fork opening short,#45704
+xb5pN,2r3k1/4qpp1/p6p/3N4/5PP1/P5QP/1P6/2K4R w - - 1 27,c1b1 e7e4 b1a2 e4d5 g3b3 d5h1,1501,79,94,4083,crushing endgame fork long,#45705
+gUsRC,r1r5/3B1qk1/4pnpp/n2p4/3P1Q2/2P2R1P/5PP1/4R1K1 b - - 1 28,f7d7 f4f6 g7h7 e1e6 d7g7 e6e7,1501,76,96,27525,crushing long master middlegame pin,#45706
+hwxfj,8/2p1qpk1/1b6/4PQp1/1Pp5/3r2P1/3B1P2/4R1K1 w - - 2 36,d2g5 d3g3 g1f1 g3g5 f5f6 e7f6,1501,76,93,1886,advantage endgame long pin,#45707
+7b4U3,rn3rk1/ppp1nppp/1b1p2q1/8/2BPPB1N/2P4b/PP2Q1P1/RN3RK1 b - - 2 11,h3g4 h4g6 g4e2 g6e7,1501,75,95,29814,crushing kingsideAttack middlegame pin short,#45708
+zxCNN,r1b1k2r/p1p1qppp/2p5/8/2PP4/P4N2/1P3PPP/R2QK2R w KQkq - 1 13,f3e5 f7f6 e1g1 f6e5,1501,77,94,6522,advantage middlegame pin short,#45709
+vQdPU,4r1k1/pq3pp1/2b3rp/2p4N/7Q/1PP3R1/P4P1P/R5K1 b - - 7 26,g6g3 h4g3 f7f5 h5f6 g8h8 f6e8,1501,79,100,1927,advantage long middlegame pin,#45710
+wuF0D,rn2r1k1/p1p2ppp/8/2Np4/3P2n1/2N1B2q/PPP2P1P/R2QK2R w KQ - 0 15,d1e2 g4e3 f2e3 e8e3 e1c1 e3e2,1501,79,96,22191,advantage long middlegame pin,#45711
+45ypu,6k1/pp4p1/2n4r/5Q2/3P3q/4PRb1/PP3K2/5R2 w - - 0 29,f3g3 h6f6 f5f6 h4f6,1501,78,92,3009,advantage endgame pin short,#45712
+b8Qjs,r2qk2r/1ppnbpp1/1n2p3/p5p1/P2PP2P/2PB1N2/1P2Q3/R1B1K2R w KQkq - 0 15,f3g5 e7g5 c1g5 d8g5 h4g5 h8h1 e1d2 h1a1,1501,78,93,11246,advantage exposedKing opening skewer veryLong,#45713
+4ezKl,2b2rk1/7p/1pn2qp1/p1p1p3/2PpP3/PP1P2P1/N1Q2bKP/5R1B w - - 0 26,c2f2 c8h3 g2g1 h3f1 f2f6 f8f6,1501,78,96,27846,crushing long middlegame skewer,#45714
+Fjfvr,r3r1k1/2pq2p1/1p1p3p/p2Pnp2/4P3/3PQ1PP/PP4BK/R4R2 w - - 0 20,f1f5 d7f5 e4f5 e5g4 h3g4 e8e3,1501,75,96,10439,advantage discoveredAttack long middlegame sacrifice,#45715
+BMfEI,8/8/7R/2pk4/8/p2P4/p2K1P1P/Br6 w - - 3 47,a1c3 b1b2 c3b2 a3b2,1501,78,93,2625,advancedPawn crushing endgame sacrifice short,#45716
+niEzQ,1r1r3k/6p1/4Bb1p/2p2P1P/2P5/pP6/P2p2R1/2K2R2 w - - 0 32,c1d1 b8b3 a2b3 a3a2,1501,78,95,7831,advancedPawn crushing endgame master sacrifice short,#45717
+VQd0r,8/kpp5/p7/6QP/P3P3/1P1B2p1/1KP2q2/8 w - - 1 47,g5f5 f2f5 e4f5 g3g2 h5h6 g2g1q,1501,78,96,18282,advancedPawn crushing endgame long promotion,#45718
+DUDeA,6k1/ppp3pp/2n1P3/8/5b2/2P5/PPP3PP/1K1R4 b - - 0 20,f4h2 d1d8 c6d8 e6e7 d8e6 e7e8q,1501,81,92,2319,advancedPawn crushing endgame long promotion sacrifice,#45719
+Vs5PQ,6k1/5pp1/2P3rp/4Q3/8/6PP/p4P1K/1rR5 w - - 1 46,e5e3 a2a1q c1b1 a1b1,1501,77,98,2977,advancedPawn crushing endgame promotion short,#45720
+6cZTS,8/3k1p2/1r1P2p1/1p1R1p1p/pbp2P1P/6P1/1RP1K3/8 b - - 10 52,a4a3 b2b4 a3a2 d5d1,1501,77,92,3057,advantage defensiveMove endgame hangingPiece master short,#45721
+NWYHy,1r4k1/2p2ppp/3q1n2/3b4/B2P4/4P1P1/Pp5P/1RB2QK1 b - - 1 29,b2c1q b1b8 d6f8 b8f8 g8f8 f1c1,1501,75,94,5173,crushing hangingPiece long middlegame,#45722
+Fubk2,rn2kb1r/ppp2ppp/5n2/q3p3/2B2Pb1/2N2N2/PPPP2PP/R1BQK2R w KQkq - 6 7,c4f7 e8f7 f3e5 a5e5 f4e5 g4d1,1501,75,93,2067,advantage hangingPiece long middlegame,#45723
+bczwQ,r2qk2r/3nnpbp/p1bpp1p1/1pp5/4P3/P1NPBPQ1/BPP1N1PP/1R3RK1 w kq - 6 14,g3d6 g7e5 d6e5 d7e5,1501,75,95,12389,advantage middlegame short trappedPiece,#45724
+rblTW,3r1r2/pQ3pkp/2p3p1/4p3/2PqP1N1/5PK1/P5P1/7R b - - 0 27,d4d7 h1h7 g7h7 g4f6 h7g7 f6d7,1501,77,100,3171,attraction crushing endgame fork long sacrifice,#45725
+I3r6o,5rk1/2r2pp1/1q2pn1p/1pNp4/1P1Pn3/2PQ1N1P/5PP1/R3R1K1 w - - 5 23,a1a6 e4c5 d4c5 b6a6,1501,76,92,1011,advantage capturingDefender master middlegame short,#45726
+ZAzGa,6k1/6p1/2p2pb1/prN3p1/3rP1P1/R2P3P/PPR5/6K1 w - - 0 27,a3a4 b5c5 c2c5 d4a4,1501,74,95,30145,capturingDefender crushing endgame short,#45727
+eTixW,8/1b2qpbk/p2p2pp/B2P4/1PB1r3/2n2N1P/5PP1/2R2QK1 b - - 5 28,b7d5 c1c3 g7c3 c4d5,1501,76,91,2420,advantage capturingDefender intermezzo master middlegame short,#45728
+QjSFj,r3r1k1/1p3ppp/p4q2/2pP3b/2P1pP2/3B2Q1/PP4PP/R3R1K1 w - - 0 19,d3e4 f6d4 g3f2 e8e4 e1e4 d4e4,1501,77,95,3506,advantage intermezzo kingsideAttack long middlegame,#45729
+JywhZ,2k4r/p1p4p/Pp1p3b/3Ppp2/8/P2P1Q1K/2q3PP/R6R w - - 0 22,h1c1 h6c1 f3f5 c8b8,1501,78,91,2142,crushing endgame short,#45730
+QN725,5rk1/1p6/p2p3q/3Pp3/P3P1rn/1PR2pPN/5Q1K/5R2 b - - 3 34,h4g2 c3f3 g2f4 g3f4,1501,76,99,2017,advantage master middlegame short,#45731
+UsaEN,5rk1/1pbR1ppp/4pq2/p7/1nN1Q3/B1p4P/P4PP1/6K1 b - - 1 23,f8c8 e4b7 c8d8 b7c7 d8d7 c7d7,1501,75,97,24237,advantage long middlegame,#45732
+TJ1B8,r4rk1/1b3ppp/p1nq1n2/1p1N4/8/PB3N2/1P3PPP/R2QR1K1 b - - 0 15,c6a5 d5e7 d6e7 e1e7,1501,76,92,1408,crushing kingsideAttack middlegame short,#45733
+FEO58,8/8/5k2/4p2p/4K1p1/6P1/5P1P/8 w - - 4 42,e4d5 f6f5 d5c6 f5e4,1502,81,92,3903,crushing defensiveMove endgame pawnEndgame short zugzwang,#45734
+2NBWI,8/p7/kp6/2p1q1p1/P5Q1/1KP5/1P5P/8 b - - 1 48,e5d5 g4c4 d5c4 b3c4,1502,75,90,1107,crushing endgame master queenEndgame short zugzwang,#45735
+JqdqV,8/7p/6k1/3K2p1/4Q3/3p3P/1n6/1q6 b - - 4 59,g6h5 e4h7,1502,83,90,3537,endgame mate mateIn1 oneMove,#45736
+nqxmo,r1b1k1nQ/pppp3p/6p1/2P5/2Bnq3/8/PPP2PPP/RNB1K2R w KQq - 0 10,e1d1 e4c2 d1e1 c2c1,1502,76,96,13595,deflection fork mate mateIn2 opening short,#45737
+rlgdJ,6k1/p4pbp/3Q2p1/8/2N1bP2/1r4qN/P1P3P1/1K1R4 w - - 0 26,a2b3 g3b3 b1c1 b3c2,1502,77,100,2512,mate mateIn2 middlegame pin short,#45738
+ecD7F,1brqk2r/p2n1ppp/1p2pn2/1B1p4/QB1P4/4P1P1/PP3P1P/R1R3K1 b k - 0 17,f6e4 b5d7 d8d7 c1c8,1502,80,96,5898,fork mate mateIn2 middlegame pillsburysMate pin short,#45739
+eDI5Y,5rrk/2p4p/3p1n2/1P1B4/2P2p1q/3P2N1/PB3nK1/1R1Q1R2 w - - 0 31,g2f2 h4g3 f2e2 g3e3,1502,80,96,15929,mate mateIn2 middlegame short swallowstailMate,#45740
+dIcML,b3r3/5p2/2q1pR1k/1p2P2p/1P1p4/6QP/6P1/7K b - - 1 43,h6h7 f6f7 h7h8 g3g7,1502,82,96,30565,endgame mate mateIn2 short,#45741
+secPG,r3r1k1/7p/5Qpq/5b2/2pP1N2/7N/PP4P1/K2R3R w - - 0 30,h1e1 a8a2 a1a2 e8a8 f6a6 a8a6,1502,76,90,1293,attraction long mate mateIn3 middlegame pillsburysMate sacrifice,#45742
+qP7jN,4r1k1/p3rppp/q1p5/8/4R3/1PPn1Q2/P2N2PP/5RK1 b - - 0 28,d3c5 f3f7 e7f7 e4e8 f7f8 f1f8,1502,76,96,4456,deflection kingsideAttack long mate mateIn3 middlegame sacrifice,#45743
+0Vmkj,7k/6p1/R6p/2Pp1K2/2r5/8/P7/8 b - - 0 43,d5d4 f5g6 c4c5 a6a8 c5c8 a8c8,1502,79,93,7493,endgame long mate mateIn3 rookEndgame,#45744
+3Ja0L,4k3/p3r3/1p5P/2q5/5R2/3Q1P2/P5P1/5K1R w - - 5 41,h1h4 c5c1 d3d1 c1d1 f1f2 d1e1,1502,77,96,3561,endgame long mate mateIn3,#45745
+h9sKh,3r2k1/1p3ppp/p4b2/2P1q3/1P1B2Q1/P5P1/5P1P/3R2K1 b - - 0 27,d8d4 g4c8 f6d8 c8d8 d4d8 d1d8 e5e8 d8e8,1502,76,95,35804,backRankMate endgame mate mateIn4 veryLong xRayAttack,#45746
+dBOWT,8/1q3pk1/3Qp1pp/p7/2p2PPb/P1P5/1P1R2KP/8 w - - 3 32,g2h3 b7f3 h3h4 g6g5 f4g5 h6g5 h4h5 f3h3 h5g5 h3h6,1502,80,93,10311,endgame mate mateIn5 sacrifice veryLong,#45747
+DjIzt,2q2k1r/pp1n1np1/4Q3/3pP2p/3P3P/1P3N1R/P4PP1/3K4 b - - 0 20,c8c6 e6c6 b7c6 e5e6 d7f6 e6f7,1502,77,97,2736,advancedPawn advantage fork long middlegame,#45748
+S1WhG,3r2k1/1Q3pp1/4p2p/8/P7/1P3BP1/2q2PKP/8 b - - 0 30,d8d2 b7a8 g8h7 f3e4 c2e4 a8e4,1502,75,96,8282,crushing endgame fork long,#45749
+wQEla,r2k3r/1np1pQb1/3qP2p/pp1P4/1P3P2/2N5/PB4PP/R4RK1 w - - 1 22,c3b5 d6b6 b5d4 g7d4 b2d4 b6d4,1502,75,96,32134,advantage fork long middlegame,#45750
+PII9X,rn6/1Q3Rb1/1k6/3pq3/8/p3PP2/pPP4P/K7 b - - 5 34,b6c5 f7c7 e5c7 b7c7 b8c6 c7g7 a3b2 g7b2,1502,79,94,7325,crushing endgame fork veryLong,#45751
+Mxy7H,r2r1bk1/ppq2pp1/5n1p/2p4b/2P5/1PQ2N1P/PB2BPP1/R2R2K1 w - - 1 19,d1d2 f6e4 c3e5 c7e5,1502,75,94,14215,crushing fork middlegame short,#45752
+BQdRs,1rb1k2r/p4p2/2p1p2p/q1npP1p1/8/P1NBP1P1/2QK1PP1/R6R b k - 4 18,c5a4 c2a4 b8b2 d3c2 a5a4 c3a4,1502,78,93,9972,advantage long middlegame pin,#45753
+cwwTY,6K1/Q7/8/4q3/8/8/Pk6/8 w - - 1 53,g8f8 e5h8 f8f7 h8h7 f7f6 h7a7,1502,82,94,1710,crushing endgame long queenEndgame skewer,#45754
+bO3pa,r2q3k/4b1p1/p1pp1rnp/8/P1Q1PP2/2N4P/2P3P1/R1B2RK1 w - - 3 21,c4c6 a8c8 c6a6 c8c3,1502,77,94,1383,advantage middlegame short skewer,#45755
+kXTQj,5r2/5pkp/b3p1n1/1p6/2pN4/2Pp1N2/1P4PP/q1B1Q1K1 b - - 7 24,f8e8 c1h6 g7h6 e1a1,1502,78,94,16286,advantage discoveredAttack middlegame short,#45756
+fi2iR,r1b1k1nr/pppp1ppp/3b1q2/4n3/8/1P2PN2/P1PP2PP/RNBQKB1R w KQkq - 1 6,c1b2 e5f3 g2f3 f6b2,1502,76,96,18936,crushing discoveredAttack opening short,#45757
+EXrCO,2r1r2k/p1p1q1p1/1p5p/2nR4/2P1p3/1P2R1QP/P5PB/6K1 b - - 1 28,c5d3 d5d3 e4d3 e3e7 e8e7 g3d3 e7e1 g1f2,1502,76,92,2427,crushing discoveredAttack middlegame veryLong,#45758
+WrYzG,1qbrrbk1/1p1n1pp1/p1p5/P2P4/N1P2n2/1P4QP/1B1R1NB1/3R2K1 w - - 0 28,d5c6 f4e2 d2e2 b8g3 e2e8 d8e8,1502,78,93,9843,crushing discoveredAttack fork long master masterVsMaster middlegame,#45759
+W4vIV,r3k2r/1p1bbppp/pqn1p3/3pP3/B2P3n/6NP/PP3PPN/R1BQ1RK1 b kq - 5 14,b6d4 a4c6 d4d1 c6d7 e8d7 f1d1,1502,76,91,1100,advantage long middlegame sacrifice,#45760
+TCzJN,4rr1k/6pp/3P4/8/5qb1/1Q3B2/5PPP/2R1R1K1 w - - 3 33,e1e8 f4c1 b3d1 c1d1 f3d1 f8e8,1502,76,90,2106,crushing hangingPiece long master middlegame,#45761
+q8RVW,r4rk1/pp3pp1/2pp1b1p/5Q2/4B3/6P1/qP1BPP1P/3bR1K1 b - - 1 19,g7g6 f5f6 a2e6 f6e6 f7e6 e1d1,1502,76,93,4342,advantage hangingPiece long middlegame,#45762
+P3V23,b7/5k2/1p2p3/4pppp/2BbP3/PPN2PqP/1P4P1/5Q1K w - - 3 34,c4e6 f7e6 c3e2 g3f2 e2d4 f2d4,1502,77,100,2428,advantage endgame hangingPiece long,#45763
+YCVGD,1rb2R2/p6k/1pP1N1pp/4bp2/1PP1p3/P5P1/5PBP/6K1 w - - 3 28,f2f3 c8e6 f8b8 e5b8,1502,77,96,11039,crushing endgame hangingPiece short,#45764
+tGIcP,3rkb1r/Q4ppp/2q2n2/2p1p3/8/8/PPP2PPP/RNB2RK1 w k - 1 14,c1g5 d8a8 a7a8 c6a8,1502,75,93,2533,advantage middlegame short trappedPiece,#45765
+N51Nf,8/N1n5/3k1b2/1pNp4/1P1p4/3K4/8/8 b - - 3 64,f6e7 a7c8 d6e5 c8e7,1502,78,96,19632,advantage deflection endgame master short,#45766
+WVxTN,2rqk1nr/3p1p2/b2Pp3/n6p/1pPbBPp1/1P1Q2P1/3NN2P/2KR1R2 w k - 0 25,d3d4 a5b3 d2b3 c8c4 c1b2 c4d4,1502,78,95,3433,advantage deflection exposedKing fork long middlegame,#45767
+nmxj7,8/p7/8/1p2k1P1/4p3/4K3/P4P2/8 b - - 0 47,e5f5 g5g6 f5g6 e3e4,1502,76,93,3951,crushing deflection endgame pawnEndgame short,#45768
+enswm,5R2/kp3P2/p1pKB3/P2n4/1P6/2P1p3/8/6r1 b - - 0 47,e3e2 f8a8 a7a8 f7f8q a8a7 f8f2,1502,78,94,2340,advancedPawn attraction crushing endgame long promotion,#45769
+Uvgo0,8/8/1q5k/5pp1/p2P4/P3Q1P1/1P1R1KP1/1r6 w - - 0 42,d4d5 b1f1 f2e2 f1e1 e2e1 b6e3,1502,76,94,5022,advantage attraction deflection endgame long master,#45770
+tgUah,rnbqk2r/ppp2ppp/5n2/2b1p3/N1P5/P3p2P/1P1P1PP1/R1BQKBNR w KQkq - 0 7,a4c5 e3f2 e1f2 d8d4,1502,78,94,6536,advancedPawn advantage attackingF2F7 attraction opening short,#45771
+xtLGV,8/4k2p/3p1n2/5P2/1KP4P/1P6/r7/6R1 b - - 10 46,f6e4 g1e1 d6d5 c4d5 e7d6 e1e4,1502,76,96,6753,advantage capturingDefender endgame long pin,#45772
+rJ43Q,k2r4/pp3Q2/1p6/4P2p/8/2P2pqP/P2r2P1/3R1R1K w - - 0 30,f7f3 g3f3 f1f3 d2d1,1502,77,93,2238,capturingDefender crushing endgame short,#45773
+q9ND1,6k1/p6p/3p4/3P1pp1/P1P5/1P3QPP/4rRP1/1q4K1 w - - 2 35,g1h2 e2e1 f2f1 e1f1 f3f1 b1f1,1502,75,96,21580,crushing endgame long quietMove,#45774
+SQyJN,8/pp4pk/7r/P7/3r1n2/4R1N1/1P3P2/2R3K1 w - - 6 49,e3e4 d4e4 g3e4 f4e2,1502,76,96,2709,advantage endgame master short,#45775
+jSyLp,8/2kb4/p4Qp1/Pp1pPp1p/1P3P2/3B4/1q1K4/4B3 w - - 12 67,d2e3 d5d4 e3f3 d7c6 f6c6 c7c6,1502,78,95,4708,crushing endgame long,#45776
+pS5fX,3r2k1/1p3p2/p3p3/2p3P1/Q1P2R2/7P/PP2q1PK/8 w - - 3 29,a4a5 d8d2 a5d2 e2d2,1502,75,93,2275,crushing endgame short,#45777
+XILN8,5r1k/1p4pp/p1pn1q2/3p4/3P1P2/1PPQ2N1/P5PP/4R1K1 b - - 0 24,f6f4 e1f1 f4f1 g3f1,1502,75,94,1951,advantage endgame short,#45778
+20rSu,4k3/p2q2Qp/1p1pp1nP/8/3PP3/8/4r3/5RK1 b - - 3 38,d7g7 h6g7 g6e7 f1f8 e8d7 f8f7,1502,76,92,2714,advancedPawn advantage endgame exposedKing long,#45779
+3CXYV,r1b1r1k1/pp3p1p/5p2/8/1b1Pp3/1P6/P1P2PPP/R2QK2R w KQ - 1 15,e1e2 c8g4 f2f3 e4f3 e2f2 e8e2 d1e2 f3e2,1503,78,93,3098,advancedPawn advantage discoveredCheck doubleCheck middlegame veryLong,#45780
+5BO80,r1b1k2r/pp3ppp/4p3/3pn3/1q6/4B3/PPPQ1PPP/R3KB1R b KQkq - 3 14,b4b2 e3d4 b2a3 d4e5,1503,79,92,2574,advantage interference middlegame short,#45781
+W31rE,2bq3k/1r2NQ1p/pp1P2p1/4b3/P1Bp4/8/1P3PPP/6K1 b - - 3 26,e5d6 f7f6,1503,79,95,6739,mate mateIn1 middlegame oneMove,#45782
+6gl5h,2QQ4/p4pkp/5p2/1P3p2/P7/5PK1/7P/4q3 w - - 5 38,g3f4 e1e5,1503,77,96,6546,endgame mate mateIn1 oneMove queenEndgame,#45783
+2gk5I,5k2/3R2Rp/4p3/5r2/2p4B/2P3p1/r6P/6K1 w - - 0 33,g7h7 g3h2 g1h1 f5f1,1503,77,95,26864,advancedPawn endgame mate mateIn2 short,#45784
+VSrmK,r6r/ppp2p2/3p1p1p/3PpPkR/6P1/2PP1P2/P5K1/R7 b - - 1 24,g5f4 a1e1 e5e4 e1e4,1503,75,95,15544,endgame epauletteMate mate mateIn2 rookEndgame short,#45785
+jfVdK,1k1r4/pp5p/4p3/2QbB3/2N5/1P4P1/P1P3qP/4K3 b - - 3 25,b8a8 c4b6 a7b6 c5a3,1503,78,94,2010,endgame mate mateIn2 sacrifice short,#45786
+ZLjMR,2Q5/p1p3pp/kpp5/4Pr2/3Pb3/1PP5/P4qPK/R7 b - - 1 31,a6b5 a2a4 b5a5 b3b4,1503,77,96,8184,endgame mate mateIn2 short,#45787
+RtLOc,7r/p1k1B1pp/2n5/3Q1p2/P3pqn1/2Pp4/P2P1PBP/1R4K1 b - - 0 23,c6e7 b1b7 c7c8 d5d7,1503,77,100,1818,mate mateIn2 middlegame short,#45788
+3PClS,8/4pk2/4Np1p/1p1K1P2/1P5P/2b5/p6r/6R1 b - - 1 45,a2a1q g1g7 f7e8 g7g8 e8d7 g8d8,1503,79,100,3326,endgame hookMate long mate mateIn3,#45789
+mfOq1,2rqk2r/3nbpp1/p3Nnp1/1p1p4/3P1BP1/2P2N1P/PPQ2P2/R3K2R b KQk - 0 15,f7e6 c2g6 e8f8 f3g5 d8e8 g5e6 f8g8 g6g7,1503,74,96,32192,exposedKing mate mateIn4 middlegame veryLong,#45790
+gHkyG,r1bqk2r/pppn2pp/3pp3/5p2/1bPPnB2/2N1PN1P/PP3PP1/2RQKB1R b Kkq - 0 8,d7f6 d1a4 d8d7 a4b4,1503,77,94,9252,advantage fork opening short,#45791
+NGMqa,3r2k1/5p1p/p5p1/1p6/1P1P2q1/P4bB1/1Q5P/4R1K1 b - - 7 27,g4d4 b2d4 d8d4 e1e8 g8g7 g3e5 g7h6 e5d4,1503,76,93,1771,advantage endgame fork veryLong,#45792
+QlWrS,2kr4/1p5p/p1p5/4p1p1/4P1n1/1N4Pb/PPPN3P/2K4R w - - 0 23,d2f3 h3g2 h1e1 g2f3,1503,78,93,15688,advantage endgame fork short,#45793
+vLheq,rnbqk1nr/ppp3pp/3bpp2/3pN3/3PPB2/8/PPP2PPP/RN1QKB1R b KQkq - 0 5,d5e4 d1h5 g7g6 e5g6 h7g6 h5h8,1503,81,93,3190,advantage long opening pin trappedPiece,#45794
+ufSu0,3Rr1k1/p4pb1/2q3pp/8/5B2/3Q2P1/Pr2PP1P/3R2K1 b - - 1 23,b2e2 d3e2 e8d8 d1d8,1503,76,95,11943,crushing middlegame pin short,#45795
+JyXXG,8/8/7k/4B3/3P2p1/4Pq1p/5P1P/2R2K2 w - - 0 37,e5g3 f3h1 f1e2 h1c1,1503,75,92,1060,crushing endgame short skewer,#45796
+sFhz8,8/2q5/6QK/1k5p/7P/8/8/8 b - - 8 56,b5c4 g6c2 c4d5 c2c7,1503,81,92,5179,crushing endgame queenEndgame short skewer,#45797
+vaQov,2r2bk1/5ppp/3p4/q2Np3/4P3/1P1R4/PP3PPP/1K1R4 b - - 6 23,a5c5 d3c3 c5f2 c3c8,1503,77,94,3870,advantage endgame short skewer,#45798
+0TsF3,8/1pp5/1p4k1/3Pp1p1/1PP1Pn2/P3K1R1/5R2/r7 w - - 0 47,c4c5 a1a3 e3d2 a3g3,1503,77,97,17050,crushing endgame master short skewer,#45799
+WDPQp,2k2r2/ppp5/3p3p/3RnrpN/8/5P2/PPP2KPP/4R3 w - - 6 23,h5g7 e5g4 f2g3 f5d5,1503,76,94,1600,crushing discoveredAttack endgame pin short,#45800
+o3Y8p,8/1p6/3kp1Q1/2p2pP1/2P1q3/7P/4PPK1/8 w - - 1 34,g2g3 f5f4 g3g4 e4g6,1503,81,94,1059,crushing discoveredAttack endgame master queenEndgame short,#45801
+FoZ6W,2krr3/2p5/2P4p/p2Pq1p1/1p2Bp2/7P/PP3QP1/2K1R3 b - - 0 28,d8d5 e4f5 c8b8 e1e5,1503,78,100,1253,advantage discoveredAttack endgame short,#45802
+4gZTx,4rr1k/5p1p/4q3/p2p1p2/Pp2bR2/3BQ3/1P4PP/4R2K b - - 1 26,e4d3 e3d4 h8g8 e1e6,1503,81,94,2618,advantage discoveredAttack fork master middlegame short,#45803
+1kjx9,r2q1r2/1pp2pk1/p2pbnpp/4P3/2BQ2N1/5P2/PPP2P1P/2KR3R b - - 0 17,d6e5 d4e5 e6g4 d1d8,1503,77,92,2372,advantage discoveredAttack middlegame short,#45804
+iX88F,2r5/8/4pk2/p2b1p1B/1p4P1/1Pr2P1R/1KP5/2R5 b - - 0 35,c3f3 g4g5 f6g5 h5f3 d5f3 h3f3,1503,77,97,10310,advantage discoveredAttack endgame long master,#45805
+wKHXN,8/4N3/6p1/KP4k1/2b5/8/8/8 b - - 1 47,g5f6 b5b6 f6e7 b6b7,1503,78,98,4199,advancedPawn crushing endgame master sacrifice short,#45806
+pjiKM,r2q1rk1/p5pp/1p2p3/3nP3/3PQ1P1/P1P2p1P/3B1P2/R3R1K1 w - - 1 20,c3c4 d8h4 c4d5 h4h3,1503,75,94,1382,crushing middlegame sacrifice short,#45807
+6GqyU,8/5k2/1R6/7P/1P3p2/2P5/1b1K2b1/8 w - - 0 54,c3c4 f4f3 d2e3 b2d4 e3d4 f3f2,1503,77,96,26860,advancedPawn crushing endgame exposedKing long sacrifice,#45808
+DQqKo,8/Rp1k1p2/3P3p/2p3p1/2b5/4bP2/4r1PP/1K1R4 b - - 2 38,d7c6 d6d7 c4b3 d7d8q b3c2 b1a1,1503,78,94,3182,advancedPawn advantage defensiveMove endgame long promotion,#45809
+b1joY,8/8/3p4/8/5P2/1kp3P1/7P/3K4 w - - 2 39,f4f5 b3b2 d1e2 c3c2 f5f6 c2c1q,1503,76,94,1185,advancedPawn crushing endgame long pawnEndgame promotion,#45810
+2jOdq,5r2/4n1k1/5p2/p7/P1P2Q2/1P1q2P1/6K1/4R1Nr b - - 1 39,h1h6 e1e7 f8f7 e7f7 g7f7 f4h6,1503,79,92,2528,crushing hangingPiece long middlegame,#45811
+BW43R,r3k2r/ppp2p2/5nnp/3p2N1/3P4/2P3P1/PP1N1PP1/R3K2R w KQkq - 2 17,f2f3 h6g5 h1h8 g6h8,1503,79,94,6693,crushing hangingPiece middlegame short,#45812
+mpkC2,5r1k/3R2bp/bp2Qpp1/p2Bp3/3P4/1P2P3/P1q2PPP/1R4K1 w - - 10 28,h2h3 c2b1 g1h2 a6c8 e6e7 c8d7,1503,78,95,21613,crushing hangingPiece long middlegame,#45813
+Yg8VZ,r1q1r1k1/8/p1p4p/1p1nNRp1/3P1n2/5Q1P/PP2N1P1/5R1K w - - 5 30,e2f4 c8f5 f4d5 f5f3 f1f3 c6d5,1503,75,97,2530,advantage hangingPiece long middlegame,#45814
+1mG6B,2r2rk1/5p2/p3p1p1/2bpP1Pp/1p5P/5Q2/qPB1RP2/3RK3 b - - 3 25,a6a5 c2b3 a2b3 f3b3,1503,78,98,6267,advantage middlegame short trappedPiece,#45815
+ynbIM,Q1kr4/p7/1p1q2p1/2p5/P7/5P2/1P4PP/3rR1K1 b - - 4 37,c8d7 a8b7 d6c7 e1d1,1503,79,96,25643,crushing deflection endgame short,#45816
+otZGr,r2qk2r/pp2ppbp/1nn1b1p1/2N5/2P5/5N2/PP1PB1PP/R1BQ1RK1 b kq - 0 12,b6c4 c5e6 f7e6 e2c4,1503,79,92,5499,advantage capturingDefender intermezzo opening short,#45817
+5ErRx,r1b2rk1/1p1n1ppp/p2qp3/n7/3N4/1BN2Q2/PPP2PPP/2KR3R w - - 0 14,d4e6 a5b3 a2b3 d6e6,1503,81,93,16152,advantage intermezzo middlegame short,#45818
+thVhn,8/8/8/8/3P1p2/4p1p1/2k1P1K1/8 b - - 0 66,f4f3 g2f3 c2d2 d4d5 g3g2 f3g2 d2e2 d5d6,1503,76,97,8508,crushing endgame pawnEndgame quietMove veryLong,#45819
+8GgaX,8/4kpp1/P3p2p/1n6/1PP5/8/5PPP/6K1 b - - 0 33,b5a7 b4b5 a7c8 c4c5,1503,76,92,3827,crushing defensiveMove endgame knightEndgame quietMove short,#45820
+8770z,8/b7/P1p5/1p1k1N1p/6p1/P2K2P1/5P2/8 b - - 2 50,a7f2 f5e3 d5d6 a6a7,1503,74,96,31375,advancedPawn crushing endgame short,#45821
+cYHne,r1b2rk1/pp3ppp/8/1Pp1n3/P1P5/4q1P1/1BQ1PRBP/NN4K1 w - - 5 17,a1b3 e5g4 c2c3 e3f2,1503,77,92,3732,crushing kingsideAttack middlegame short,#45822
+nYMhZ,rnb1k1nr/pp1p1ppp/4p3/1q6/4P3/4BN2/PPP2KPP/R2Q1B1R b kq - 3 10,b5b2 e3d4 b2a3 d4g7,1504,77,93,2642,advantage interference opening short,#45823
+Pbmed,4r1k1/5pb1/2q3pp/1pB5/1P2b3/5NP1/3RPPBP/3R2K1 b - - 1 28,g7f6 d2d6 c6a8 d6f6,1504,77,92,1233,advantage interference master middlegame short,#45824
+l1Y3g,r2q1r2/5pkp/5NP1/1p1pn3/p4Q2/5n2/PPP5/1KN3RR b - - 0 29,f7g6 h1h7,1504,84,90,2682,mate mateIn1 middlegame oneMove,#45825
+hrhDx,5rk1/2b3p1/2p3p1/p4q2/P1pP4/2P1BP2/1P3Q2/4RK2 w - - 2 33,f1e2 f5d3,1504,85,90,6177,endgame master mate mateIn1 oneMove,#45826
+Q7uJd,r1bq3k/pppr1Q1p/5NpB/2b1p1Nn/4P3/3P4/PPP2PPP/R4RK1 b - - 2 15,h5f6 h6g7,1504,79,92,2360,mate mateIn1 middlegame oneMove,#45827
+vFlpr,6k1/p7/8/1Q1p4/8/P1P5/BP1K1P2/4q2r w - - 8 47,d2c2 e1d1,1504,77,97,4235,dovetailMate endgame mate mateIn1 oneMove,#45828
+jIXJy,rn6/6p1/k3P3/p6p/1bQP3P/6r1/P2q2B1/1R4K1 b - - 10 30,a6a7 c4c7 a7a6 c7b7,1504,81,92,4404,fork mate mateIn2 middlegame short,#45829
+xxE0M,2b2r1k/6p1/pp1pQ2p/2p3q1/P7/2PPn1N1/1P4PP/R2B2K1 w - - 3 24,e6d6 f8f1 g3f1 g5g2,1504,78,94,1546,kingsideAttack mate mateIn2 middlegame sacrifice short,#45830
+RrxJK,1r3rk1/2p2pbp/1p1p2p1/p2Np1n1/P1P2P2/RP4Pq/1B2PK2/Q4R2 b - - 1 24,e5f4 d5e7 g8h8 b2g7,1504,79,100,2702,kingsideAttack mate mateIn2 middlegame short,#45831
+nTkTB,r1b1rk2/pp4pQ/1np1pq1p/5R2/8/P2B2P1/1PP3PP/4R2K b - - 0 21,e6f5 h7h8 f8f7 h8e8,1504,79,94,1844,mate mateIn2 middlegame short,#45832
+UyLdV,1r6/pq4pk/2nb1rQN/3p3P/2pPpP2/2P1P3/P2N4/2K3RR b - - 2 25,f6g6 h5g6 h7h8 h6f7 h8g8 h1h8,1504,80,91,2011,discoveredCheck doubleCheck fork hookMate long master mate mateIn3 middlegame,#45833
+5A0qd,r2q1r1k/7p/p2p1Bp1/1pn1p3/2B1P3/5P2/PPPQ1P2/2KR3R b - - 0 18,f8f6 h1h7 h8h7 d1h1 h7g7 d2h6,1504,81,95,31050,attraction kingsideAttack long mate mateIn3 middlegame sacrifice,#45834
+kxM0B,rn2r1k1/pQ3ppp/5q2/8/8/6P1/PPP2PBP/5K1R w - - 1 18,b7a8 f6a6 c2c4 a6c4 f1g1 e8e1 g2f1 c4f1,1504,78,97,7016,endgame mate mateIn4 veryLong,#45835
+ah3Ea,r6r/pb2kp2/7p/1pq3pN/2p1nP2/4P3/PPB3PP/R2Q1RK1 w - - 1 22,f4g5 c5e3 g1h1 e4f2 f1f2 e3f2 d1e1 f2e1,1504,80,93,2684,advantage fork middlegame veryLong,#45836
+6e1lt,Q5k1/p4pb1/1p1p1q1p/1P6/P4P2/6B1/2r3PP/4RK2 b - - 3 28,g8h7 a8e4 f6g6 f4f5,1504,78,92,1198,advantage endgame fork short,#45837
+8XiQq,rnQ5/pp2q2r/1k3R2/1p2p1np/4P1p1/3P2P1/PPP5/5RK1 b - - 3 26,g5e6 f6e6 b8c6 e6e7 a8c8 e7h7,1504,76,94,3066,advantage fork long middlegame,#45838
+ScqNB,8/8/2r5/3k4/1P1p4/3Qp1P1/1K6/8 w - - 2 48,b2b3 c6c3 d3c3 d4c3 b3c3 d5e4,1504,83,93,4450,crushing defensiveMove endgame fork long queenRookEndgame,#45839
+4cFOx,r2qkb1r/ppp2ppp/2b2n2/n3p3/3P4/3QPNP1/PP3PBP/RNB1K2R w KQkq - 0 10,e1g1 e5e4 d3e2 e4f3,1504,75,94,16005,advantage fork opening short,#45840
+0LtAP,4r1k1/pr3pp1/3bq2p/2p1p3/2P1R3/1PBP1Q2/P4PPP/R5K1 w - - 4 24,f3g4 f7f5 g4e2 f5e4,1504,79,92,2621,advantage fork middlegame short,#45841
+2T56T,4r1k1/1p1N2p1/p1pbp2p/8/4q3/1Q5P/PPP2rP1/2KR3R w - - 0 20,d1d6 e4f4 c1b1 f4d6,1504,77,92,10198,advantage fork middlegame short,#45842
+EdKWx,r6r/pp3Qpk/2np3p/4q3/4N3/8/PPP3PP/4RR1K b - - 7 20,a8f8 e4f6 e5f6 f1f6 f8f7 f6f7,1504,77,93,2511,advantage long middlegame pin,#45843
+qT1ZO,6Q1/8/8/1k6/4qP2/8/6K1/8 w - - 1 55,g2h3 e4h1 h3g3 h1g1 g3f3 g1g8,1504,76,95,5156,crushing endgame exposedKing long master queenEndgame skewer,#45844
+qJm1D,8/8/8/2K5/8/1r6/1k2Q3/q7 b - - 3 84,b2c3 e2e5 c3d2 e5a1,1504,77,96,27719,crushing endgame short skewer,#45845
+gPgp6,5r1k/pB1n2p1/5n1p/8/6Pq/5Q1P/PBP4K/5R2 b - - 0 28,f6g4 f3g4 h4g4 f1f8 d7f8 h3g4,1504,74,96,30288,crushing discoveredAttack long middlegame,#45846
+qhHdo,r2q1rk1/pp2bpp1/2p1bn1p/3p4/3BP3/2NB3P/PPP2PP1/R2Q1RK1 w - - 0 13,d1f3 d5e4 c3e4 d8d4,1504,75,97,5325,advantage discoveredAttack fork middlegame short,#45847
+aQV4h,5b2/r7/6K1/5ppP/2BPP3/pR1Pk1r1/R7/8 b - - 2 61,f5e4 d3e4 e3d4 b3g3,1504,75,95,17521,crushing discoveredAttack discoveredCheck endgame master masterVsMaster short skewer,#45848
+caGG0,3r4/6pk/7p/1p5P/2pB1RP1/1bP2P2/3K4/8 w - - 1 47,f4f7 d8d4 c3d4 c4c3 d2c3 b3f7,1504,77,93,2033,crushing discoveredAttack endgame long sacrifice,#45849
+EsQCp,5rk1/p1bn1q2/2p1p3/2p3P1/P2pP3/1P1P1rPp/2PNQPK1/R3BR2 w - - 0 33,g2h3 f7h5 h3g2 f3g3 f2g3 h5e2,1504,79,97,5328,crushing discoveredAttack long middlegame,#45850
+XlXiZ,8/p1p2r2/1p6/7k/4P1q1/PP4p1/K1P3Rp/7Q b - - 13 62,g4e4 g2h2 g3h2 h1e4,1504,78,99,6994,advantage discoveredAttack endgame short,#45851
+b37fT,8/4Q3/p1q1p1kp/1pP2p2/1P2n1pP/6P1/4RP1K/2r1B3 b - - 0 46,h6h5 e2e4 c6e4 e7g5,1504,77,97,2517,crushing endgame sacrifice short,#45852
+wMB4E,4r2k/4r1p1/Rp1qB2p/1PpP2n1/8/6PP/2Q2PK1/R7 w - - 12 36,a6a8 e7e6 d5e6 d6d5,1504,76,92,1543,advantage middlegame sacrifice short,#45853
+a6s80,8/8/b2p4/P1p3pp/2Pk2p1/1P6/1K3P1P/5B2 b - - 3 41,d6d5 c4d5 a6f1 d5d6 f1b5 a5a6,1504,79,92,1562,bishopEndgame crushing endgame long sacrifice,#45854
+DkwKl,1r1r2k1/pQ3ppp/3p4/3Bp3/4Pq2/3b1P2/PPPR2PP/3K3R w - - 3 24,b7a7 b8b2 d2d3 b2b1 d1e2 b1h1,1504,79,96,32899,advantage long middlegame sacrifice skewer,#45855
+CGjZZ,8/8/6K1/8/1k2pppP/6P1/5P2/8 w - - 0 48,g3f4 e4e3 f2e3 g4g3 g6f7 g3g2 h4h5 g2g1q,1504,82,92,2871,advancedPawn crushing endgame pawnEndgame promotion veryLong,#45856
+DKdfx,3r3r/k4ppp/pR1b1n2/4p3/8/P1N5/2P1N1PP/1R5K b - - 2 26,d8b8 b6d6 b8b1 c3b1,1504,77,92,1101,advantage hangingPiece master middlegame short,#45857
+XEWHr,4k2r/p4ppp/8/2bNP3/N5b1/Pr6/5P1P/R4RK1 b k - 5 22,b3a3 a4c5 a3a1 f1a1,1504,76,94,1471,advantage hangingPiece middlegame short,#45858
+ryWuG,1r3rk1/pQ3Npp/n3p3/2pn4/3P4/2P5/PP2qPPP/RNB2RK1 w - - 1 15,b7a7 f8f7 a7b8 a6b8,1504,83,94,1739,advantage middlegame short trappedPiece,#45859
+BaOqb,r2qk2r/1p2bppp/p1n1b3/3pPp2/3P4/1QN2N2/PP3PPP/R1B2RK1 w kq - 0 12,b3b7 c6a5 b7a8 d8a8,1504,78,96,31130,advantage master opening short trappedPiece,#45860
+fDFto,2rr2k1/p1qnbppp/Bpp1p3/4P3/4PB1P/1PN3P1/2Q2P2/3R2K1 b - - 2 19,c8b8 c3b5 c7e5 f4e5,1504,76,92,4110,advantage master middlegame short trappedPiece,#45861
+ZXTWp,5r2/1b2p1k1/p2p2p1/2pPn3/Pp2P3/1P3PN1/2PQBKPq/1R6 w - - 3 25,b1h1 e5g4 f2f1 h2g3,1504,75,95,36478,crushing deflection middlegame pin short,#45862
+cUgG0,8/2kb4/5Rp1/1p6/p5P1/P3RK2/1P1r2P1/8 w - - 1 40,e3e2 d7g4 f3g4 d2e2,1504,77,94,1902,advantage deflection endgame short,#45863
+SlMjt,r2qrnk1/ppb2p2/2p1bn1N/3p4/3P4/2PB1PN1/PP4PP/R2QR1K1 b - - 0 16,g8h8 e1e6 f8e6 h6f7 h8g7 f7d8,1504,76,95,9026,advantage capturingDefender exposedKing fork long opening,#45864
+PD8ok,8/6pp/p7/Pp3P2/1k4P1/4K2P/8/8 b - - 0 37,b4a3 g4g5 a3a2 f5f6 g7f6 g5f6 b5b4 f6f7,1504,75,100,2084,advancedPawn crushing endgame pawnEndgame quietMove veryLong,#45865
+Mu9fG,8/6pp/1p6/5P2/5kP1/7P/pK6/8 b - - 0 44,f4g3 g4g5 a2a1q b2a1 g3f4 f5f6 g7f6 g5f6,1504,75,100,1554,crushing endgame master pawnEndgame quietMove veryLong,#45866
+CiYJI,r5k1/5ppp/2p5/2Pp4/qp1Q2b1/4P1P1/5P1P/2B1R1K1 b - - 1 29,g4e6 c1b2 f7f6 e1a1 a4a1 b2a1,1504,79,93,1432,advantage clearance endgame long quietMove,#45867
+Epe2O,2r2rk1/pp2bp1p/4p1p1/3pP3/qPnP4/P1RQ1P2/6PP/BB3RK1 b - - 3 22,e7b4 b1c2 a4a5 a3b4,1504,77,95,5142,advantage middlegame short,#45868
+BFtaq,r3r3/3q1pBk/5Pp1/1pp5/p6P/3B4/PPP5/2K3RR b - - 2 28,e8g8 h4h5 g8g7 h5g6,1505,79,92,1725,crushing discoveredCheck doubleCheck middlegame sacrifice short,#45869
+vWxoi,k4r1r/1p2qpQ1/PPp2n1p/3p1B2/5PP1/4P2P/8/R1n3K1 b - - 0 28,c1b3 a6b7 a8b8 a1a8 b8b7 a8a7 b7b6 a7e7,1505,77,97,4016,advancedPawn crushing discoveredCheck doubleCheck middlegame queensideAttack skewer veryLong,#45870
+Zt0dX,r2kr3/p1pn2pp/2pbB2q/8/Q7/8/PB3PPP/3RR1K1 w - - 0 22,a4c6 h6h2 g1f1 h2h1 f1e2 e8e6,1505,76,91,1435,crushing interference kingsideAttack long middlegame,#45871
+fveXp,2k5/6bp/p7/5q2/1P6/PB3K2/2P2P1P/3R3R w - - 5 34,f3g2 f5g4 g2f1 g4d1,1505,75,99,3901,crushing endgame interference master short,#45872
+eWS9r,r1b1r1k1/pp3pp1/7p/3pB1q1/3Pn3/3B4/PP3PPP/R1Q2RK1 b - - 6 21,e4d2 f2f4 g5h5 c1d2,1505,75,96,29614,advantage interference master middlegame short,#45873
+vUUri,r3k2r/1pp2pp1/p1pq1n2/2b5/4P1N1/2PP4/PP3PP1/RNBQ1RK1 w kq - 1 12,g2g3 d6g3,1505,78,91,2290,kingsideAttack mate mateIn1 middlegame oneMove pin,#45874
+pNNlW,8/7p/p1qkp1p1/3p4/1P1Q1P2/P6P/3K2P1/8 b - - 4 32,c6d7 d4c5,1505,77,94,6558,endgame mate mateIn1 oneMove queenEndgame,#45875
+9rjpc,8/3R4/7k/3p1K2/2b1rPP1/8/8/8 b - - 4 55,c4d3 g4g5 h6h5 d7h7,1505,76,100,1062,endgame mate mateIn2 short,#45876
+IwOyP,8/2p2Q2/4P2p/4bq2/1P5P/P4Pk1/2r5/5RK1 w - - 0 40,f7f5 e5d4 g1h1 c2h2,1505,79,96,31292,endgame mate mateIn2 pillsburysMate short,#45877
+8PRR8,2Q5/8/6pk/2p4p/1p6/1R3pPP/2PrqP2/1R4K1 w - - 3 38,b1f1 e2f1 g1f1 d2d1,1505,76,96,16754,attraction endgame mate mateIn2 sacrifice short,#45878
+Hj18l,1q4k1/5ppp/4p3/P1Bb4/3P4/6r1/7P/QR4K1 w - - 0 34,h2g3 b8g3 g1f1 d5c4,1505,77,98,5421,balestraMate endgame mate mateIn2 short,#45879
+NcouA,4r1k1/p6p/6pP/2P2n2/5R2/P2P2n1/2P3P1/4KBN1 w - - 1 27,e1f2 g3h1 f2f3 e8e3 f3g4 e3g3,1505,78,94,7166,endgame hookMate long mate mateIn3,#45880
+I4HA3,3r2k1/1p4p1/p3Q2p/4bp1R/8/1P1B2qP/P1P5/7K b - - 0 36,g8h8 h5h6 g7h6 e6h6 h8g8 d3c4 d8d5 c4d5,1505,78,94,12033,balestraMate endgame mate mateIn4 sacrifice veryLong,#45881
+4CoGT,8/8/4P3/R7/6p1/p4kP1/r7/7K w - - 1 47,e6e7 f3g3 a5a3 a2a3 e7e8q a3a1 e8e1 a1e1,1505,80,94,3099,endgame exposedKing master mate mateIn4 rookEndgame veryLong,#45882
+0R4Nt,1r1qkb1r/p1p3pp/Bn3p2/4p3/2P5/3P2Pb/PP3P2/RNBQR1K1 b k - 2 13,f8c5 d1h5 g7g6 h5h3,1505,78,93,1796,advantage fork middlegame short,#45883
+LxYxa,8/1b3rkp/6p1/p3Q3/P1p5/2P3R1/1qP3PP/7K b - - 5 27,g7f8 e5h8 f8e7 g3e3 e7d7 h8e8 d7c7 e8f7,1505,76,96,8697,advantage endgame exposedKing fork veryLong,#45884
+YAxX7,4rk2/ppb2p1p/5qpN/8/5P2/1BPQ1R2/PP2r3/5R1K w - - 6 28,h6g4 f6h4 f3h3 h4g4,1505,76,96,4191,advantage fork middlegame short,#45885
+3QC75,1k1r3r/pbp2ppp/1pn5/3q1B2/3pP3/2Q2N2/PP3PPP/3R1RK1 w - - 0 16,d1d4 c6d4 e4d5 d4e2 g1h1 e2c3,1505,80,93,13364,advantage fork long middlegame sacrifice,#45886
+qNc44,r2q2k1/p4pbp/1p3np1/2p5/3n4/1PN1QN2/PBPP1PPP/4R1K1 w - - 2 15,f3d4 c5d4 e3d3 d4c3 d3d8 a8d8,1505,79,97,3279,advantage fork long middlegame,#45887
+JBHYs,1r3rk1/p5pp/3qpp2/3n4/b2P2P1/P2N1Q1P/4BP2/1R2R1K1 b - - 1 26,d6a3 b1a1 a3d6 a1a4,1505,74,90,2329,advantage middlegame short skewer,#45888
+EblRR,4r1k1/4bpp1/6p1/1Qp5/1nn1q3/5NBP/PP3PP1/3R2K1 b - - 2 26,e8f8 d1e1 e4d5 e1e7,1505,78,94,5622,advantage master middlegame short skewer,#45889
+o9Ex5,8/1b2rpk1/3R3p/1N5P/1P2nR2/1B3n2/2P2K2/8 w - - 2 32,f2f3 e4d6 f3f2 d6b5,1505,77,100,1671,advantage discoveredAttack master middlegame short,#45890
+Nuyg5,8/8/R1p1r1kp/8/5P1R/8/2K4P/3r4 b - - 8 34,d1d4 f4f5 g6f5 h4d4,1505,77,94,5317,advantage discoveredAttack endgame rookEndgame short,#45891
+R3TPO,5k2/R6p/1p2pp2/8/nP1P1N2/r3K3/5PPP/8 w - - 2 37,e3e2 a4c3 e2d3 a3a7,1505,80,94,26124,advantage discoveredAttack endgame short,#45892
+vWixi,2rk1br1/pQ3p1p/4p3/3pPq2/6p1/2P4P/PP1N1P2/2KR3R w - - 1 19,h3g4 c8c3 b2c3 f8a3 b7b2 a3b2,1505,77,100,1208,advantage long middlegame queensideAttack sacrifice,#45893
+p4fkU,1r4k1/5qpp/Q7/1r2p2P/1P1pN3/P2Pn3/8/1K4RR w - - 1 33,b1b2 b5b4 a3b4 b8b4 b2c1 f7c7,1505,79,94,2571,crushing long middlegame sacrifice,#45894
+UFOD9,8/P7/1K6/2p3R1/7p/8/r6k/8 b - - 5 54,c5c4 g5a5 a2a5 b6a5 c4c3 a7a8q,1505,77,94,6314,advancedPawn crushing endgame long promotion rookEndgame,#45895
+au0R3,r5k1/5p1p/3B2p1/p7/4P3/5P2/nR1K2PP/8 b - - 1 30,a8c8 b2a2 c8d8 e4e5,1505,79,93,4630,crushing defensiveMove endgame hangingPiece short,#45896
+Xu9KM,r1b2rk1/3n1ppp/p3p3/q2pN3/Np1PnPP1/1P6/2P1BP1P/2KRQ1R1 b - - 2 17,d7b6 e5c6 b6a4 c6a5,1505,75,94,3171,advantage master middlegame short trappedPiece,#45897
+GxHSz,r1b2r2/ppq3pQ/3b1kBp/4p3/3B4/2P4P/PP3PP1/R3R1K1 w - - 4 22,g6h5 c8f5 h7f5 f6f5,1505,76,92,3148,advantage master middlegame short trappedPiece,#45898
+5tLjx,rnbqkbnr/pp2pppp/8/2p1P3/3p4/3P3P/PPP2PP1/RNBQKBNR b KQkq - 0 4,b7b6 d1f3 d8d7 f3a8,1505,76,94,10905,advantage opening short trappedPiece,#45899
+pIdwS,2q2nrk/p4p1p/3p1P1Q/1p1P3R/2ppP3/6P1/PPP4P/5RK1 w - - 2 28,f1f4 g8g6 h6g7 g6g7 f6g7 h8g7,1505,76,100,1514,advantage endgame long trappedPiece,#45900
+z3gNN,2b5/2p5/p1k1p3/2p5/2P2R2/rPK1P1P1/8/8 b - - 3 43,a6a5 c3b2 a3b3 b2b3,1505,75,90,1264,advantage endgame short trappedPiece,#45901
+d3Yww,Q2R1bk1/3p1pp1/p2qbn1p/1p6/8/P6P/1P3PP1/1B4K1 b - - 4 28,f6d5 d8f8 d6f8 b1h7 g8h7 a8f8,1505,76,94,4069,advantage deflection kingsideAttack long middlegame sacrifice,#45902
+GXaZR,r2qrbk1/1p3pp1/4p2p/pN6/PnN1n3/1P2P1BP/4QPP1/R1R3K1 w - - 5 22,b5c7 e4g3 f2g3 d8c7,1505,78,93,1372,advantage capturingDefender middlegame short,#45903
+5pkCx,7k/p1p3p1/4Bb1p/4rP2/2P3Q1/1Pq4P/P5P1/3R3K w - - 7 38,d1f1 e5e1 g4f3 c3f3 g2f3 e1f1,1505,77,96,18664,capturingDefender crushing endgame long pin,#45904
+FbahX,1r6/p3rBk1/5p2/4qn1Q/1PP5/P7/5PP1/R4RK1 w - - 3 25,f7g6 b8h8 h5h8 g7h8 g6f5 e5f5,1505,75,94,15900,advantage long master middlegame,#45905
+me2me,rnb1k1nr/ppp2ppp/3b4/8/8/3P4/PPPKPqPP/RNBQ1BNR w kq - 3 6,d1e1 d6f4 d2d1 f2e1 d1e1 f4c1,1505,78,97,10154,advantage long opening,#45906
+9Hf8w,3n4/8/1p6/p1pBpk2/P1P5/1P2KP2/8/8 b - - 1 45,d8e6 d5e6 f5e6 e3e4 e6f6 e4d5,1506,74,94,3852,crushing endgame long master zugzwang,#45907
+EswAk,r1b2rk1/ppp3pp/2nq4/2b2p2/4P3/2NP1NnP/PPP3PK/R1BQ1B1R w - - 4 12,c3b5 g3f1,1506,78,94,3719,discoveredCheck doubleCheck mate mateIn1 middlegame oneMove,#45908
+STNJt,1k4nN/ppp2ppp/8/3p2b1/3P4/2N1r1PB/PPP1Q2P/2K4R w - - 0 16,e2g4 e3e1,1506,84,92,2879,discoveredCheck doubleCheck mate mateIn1 middlegame oneMove pillsburysMate,#45909
+GJepV,7k/5pp1/2b4p/1p2bN1P/3rP1Q1/5R2/2q5/5RK1 w - - 0 41,f5d4 c2h2,1506,83,92,17776,master mate mateIn1 middlegame oneMove,#45910
+4taJa,2rq1r2/pp1bb1pk/4p2p/3pPp2/3P1Q2/2P2N1R/PP4PP/R1B3K1 b - - 3 18,f8g8 h3h6 g7h6 f4h6,1506,76,93,1636,mate mateIn2 middlegame sacrifice short,#45911
+ByoNH,r4r1k/7p/2pNp2P/p1P3R1/Pp6/3Q1q2/1P3P2/K5R1 b - - 0 38,f3d3 g5g8 f8g8 d6f7,1506,75,96,17326,cornerMate endgame mate mateIn2 sacrifice short,#45912
+C25Wb,5r1k/7p/4QppP/3p4/8/8/5PP1/3qR1K1 b - - 4 40,d1h5 e6f6 f8f6 e1e8 f6f8 e8f8,1506,76,97,7200,clearance endgame long mate mateIn3 sacrifice,#45913
+gcD3m,R7/2kb3Q/2pb4/p2p4/1p6/3P1P2/PPPqr2P/2KR4 w - - 0 33,d1d2 e2e1 d2d1 d6f4 c1b1 e1d1,1506,82,92,1063,backRankMate deflection endgame long master mate mateIn3,#45914
+8h4PX,5k1r/6pp/1p1P1pn1/p1p1p3/P1Bnq3/Q2R4/1P3PPP/R1B3K1 w - - 0 21,d3c3 e4e1 c4f1 d4e2 g1h1 e1f1,1506,78,93,1000,deflection fork long mate mateIn3 middlegame,#45915
+sGrJB,r3brk1/pp1qb1p1/n1p1p1P1/2Pp4/3PpBQ1/P3P3/1P3PP1/R3KB1R b KQ - 0 18,f8f4 h1h8 g8h8 g4h5 h8g8 h5h7 g8f8 h7h8,1506,76,98,7045,attraction kingsideAttack mate mateIn4 middlegame sacrifice veryLong,#45916
+9KKxy,5rk1/5qpp/1B1Q4/3b4/5n2/8/PP4PP/2R1R1K1 w - - 0 26,e1f1 f4e2 g1h1 f7f1 c1f1 f8f1 b6g1 f1g1,1506,80,94,1895,deflection discoveredAttack fork mate mateIn4 middlegame veryLong,#45917
+939qR,3r1r2/1bp3bk/p3p1pp/1p2P3/1P3PQ1/PKN1R1P1/8/1Bq5 b - - 0 30,c1e3 g4g6 h7g8 g6h7 g8f7 b1g6 f7e7 h7g7 f8f7 g7f7,1506,80,94,5498,deflection mate mateIn5 middlegame veryLong,#45918
+DYGHo,2r1kqr1/pp3p1p/4pQ2/3p3B/3P1P2/8/7P/1K1R4 b - - 0 25,c8c4 f6e6 e8d8 e6d5 d8c7 d5c4,1506,75,96,4050,crushing endgame fork long pin,#45919
+8s32k,r2qr1k1/pp3p1p/2p2b2/5Q2/3P4/2PB4/PP4PP/R5K1 b - - 0 18,e8e3 f5h7 g8f8 h7h6 f6g7 h6e3,1506,77,100,1901,advantage fork long middlegame,#45920
+dC34r,1k3b1r/p1q3p1/1pp1Bpnp/4n3/4PB2/2N5/PPP1Q1PP/2KR4 w - - 6 19,d1d7 g6f4 d7c7 f4e2,1506,75,93,1649,crushing fork hangingPiece middlegame short,#45921
+w80rp,r2q1rk1/pb2bppp/2p2n2/4p3/2B1P3/2N2Q2/PPP3PP/R1B2RK1 w - - 4 12,c1g5 d8d4 g1h1 d4c4,1506,79,96,33547,advantage fork middlegame short,#45922
+4qpkU,rn3rk1/p2b1ppp/1pp1p3/3p3P/2PP1N2/q1PBPQ2/P4PP1/R3K2R w KQ - 1 14,h5h6 a3c3 e1e2 c3b2 d3c2 b2c2,1506,77,94,7802,crushing fork long middlegame,#45923
+2OI0h,1k1r1r2/2p3p1/ppQb3p/8/2PP2Pq/4P2P/P4P2/1RB1K2R w K - 1 23,c6g2 f8f2 g2f2 d6g3,1506,74,96,19926,attackingF2F7 crushing middlegame pin sacrifice short,#45924
+Wxf8s,qr5k/P4Qpp/3p4/2p5/2P3P1/3PP2P/P4b2/4R1K1 w - - 0 30,g1f2 b8f8 f7f8 a8f8 f2e2 f8a8 e1b1 a8a7,1506,76,94,2540,advantage endgame pin veryLong,#45925
+JdBja,8/pp3p2/7p/5kp1/8/2PQBbPq/PP5P/6K1 b - - 5 30,f3e4 d3d7 f5g6 d7h3,1506,77,90,3820,crushing endgame short skewer,#45926
+sglez,4k2r/p2bbppp/5q2/8/4Q3/8/P2PPP1P/R3K1NR w KQk - 2 15,a1d1 d7c6 e4g4 c6h1,1506,74,94,5516,advantage middlegame short skewer,#45927
+bWCdJ,2r3k1/5pp1/2n4p/2Np1P2/1P3QP1/4R3/6KP/2q5 b - - 8 42,c6b4 e3e8 c8e8 f4c1,1506,76,96,4888,advantage discoveredAttack endgame short,#45928
+GuSJp,3qr1k1/5pp1/p4r1p/2R5/8/1P3NQ1/P2p1PPP/R5K1 w - - 0 27,a1d1 f6f3 g2f3 e8e1 g1g2 e1d1,1506,79,94,2279,crushing long middlegame sacrifice,#45929
+vgafd,3r4/1k6/8/8/3BK1P1/p3P3/5P2/8 w - - 0 47,f2f4 d8d4 e4d4 a3a2,1506,76,99,4333,advancedPawn crushing endgame sacrifice short,#45930
+pyPkC,8/8/6k1/1p6/1N1P1P2/p1n2K2/8/8 w - - 2 68,f3e3 c3d5 b4d5 a3a2,1506,79,93,1098,advancedPawn crushing endgame knightEndgame sacrifice short,#45931
+tVTJr,r4r1k/2p3p1/Pp1p3p/6nq/P1PB2R1/5P2/1Q4PK/R7 w - - 4 27,h2g3 f8f3 g2f3 h5h3 g3f2 h3f3,1506,75,94,1299,crushing long middlegame sacrifice,#45932
+pP82P,rn3rk1/pp1qbp2/2p1p2p/2Pn2p1/8/P1N3QP/1P2BPP1/R1BR2K1 b - - 1 20,d7c7 c3d5 c7g3 d5e7,1506,77,93,5961,crushing kingsideAttack middlegame sacrifice short,#45933
+gM1s2,5k2/2B5/1p2K1P1/3p4/1pnP4/8/8/8 w - - 0 47,e6d5 b4b3 d5c4 b3b2,1506,75,92,2056,advancedPawn crushing endgame sacrifice short,#45934
+KkbRb,6k1/2R2p1p/P1p3p1/8/8/2p2PK1/1r4PP/8 b - - 1 31,b2b6 a6a7 b6a6 c7c8 g8g7 a7a8q,1506,75,98,5858,advancedPawn crushing endgame long promotion rookEndgame,#45935
+niE7m,8/8/4k3/8/2P1K2P/1N1R2P1/p7/1r6 w - - 4 51,b3a1 b1a1 d3a3 a1e1,1506,76,94,3617,advantage endgame hangingPiece short,#45936
+ypXeB,r7/1pkn3r/2pq3p/p3bbp1/Q1BBp3/4P3/PP3PPP/1K1R2NR w - - 9 22,d4b6 d7b6 d1d6 b6a4,1506,79,94,5459,crushing hangingPiece middlegame short,#45937
+hA5Wd,r5k1/2p1q1p1/1p6/3Q4/p6p/2P4P/P1P1rPPB/5K2 b - - 3 29,g8f8 d5a8 f8f7 a8f3 f7g8 f3e2,1506,77,96,6117,crushing endgame hangingPiece long,#45938
+yxiZ8,r1q2k1r/pN1p1ppp/1pnP4/2p5/4B3/6P1/P2NPP1P/Q4RK1 w - - 1 17,e4c6 c8c6 b7a5 b6a5,1506,78,96,3901,advantage middlegame short trappedPiece,#45939
+rlGaS,r6r/pb1kq3/2p1ppQ1/1p1p4/1n1P4/1BN5/PPP2PPP/R3R1K1 w - - 3 18,a2a3 a8g8 g6g8 h8g8,1506,76,93,2707,advantage middlegame short trappedPiece,#45940
+VabUA,rn3rk1/pp2ppbp/1qp2np1/3p4/2PP1Bb1/P1N1PN2/1P2BPPP/R2Q1RK1 b - - 0 9,b6b2 c3a4 b2a1 d1a1,1506,76,94,16933,advantage middlegame short trappedPiece,#45941
+6l7vC,4r1k1/p1p3p1/1p5p/1b1P1p2/5q2/1P3B1P/P1Q2PP1/2R4K w - - 2 33,c2c7 e8e1 c1e1 f4c7,1506,76,96,4278,advantage deflection endgame short,#45942
+vOxtF,2r3k1/5pp1/4pn1p/p1q5/Pp1R4/3Q1NP1/1P3P1P/6K1 b - - 1 28,c5c2 d4d8 c8d8 d3c2,1506,76,93,3062,advantage deflection endgame short,#45943
+kPK1o,1r1qr1k1/p4B2/3b2p1/2n2bPQ/2Pp4/3P3P/PP6/RNB2RK1 b - - 0 23,g8f7 f1f5 f7e6 h5g6,1506,81,95,18899,advantage deflection middlegame pin short,#45944
+hp6d0,r1b2rk1/1p1n2pp/p3p3/3p4/3N2P1/3B2P1/PPP5/R4RK1 b - - 0 19,d7e5 d3h7 g8h7 f1f8,1506,77,94,3610,crushing deflection kingsideAttack middlegame short,#45945
+dPE1F,2R5/p4kp1/1pn2r1p/2p5/8/2P2N2/3K1PPP/8 b - - 9 31,g7g5 c8c6 f6c6 f3e5 f7e6 e5c6,1506,75,97,9453,advantage attraction endgame exposedKing fork long sacrifice,#45946
+9FMUv,r1b1r1k1/1p1q1ppp/pB1b4/4p3/PPQ1N3/7P/5PP1/R4RK1 b - - 3 25,d7c6 c4c6 b7c6 e4d6,1506,79,95,25501,capturingDefender crushing middlegame short,#45947
+8oh7h,1r4k1/p4p1p/2R1bp1Q/3p4/8/5NP1/P3qPBP/6K1 w - - 0 23,h6d2 b8b1 c6c1 e2d2 f3d2 b1c1,1506,75,95,31106,capturingDefender crushing long middlegame,#45948
+JvBlB,1k4rr/1p3R2/pn6/3pP1q1/3P3p/8/PP1N1QP1/1K5R b - - 0 30,g5g2 f7f8 b8a7 f2g2,1506,78,94,1039,advantage intermezzo middlegame short,#45949
+RZFlP,rn1q2k1/p1p2ppp/1p2r3/4N3/8/3P3P/PRP2PP1/3QR1K1 w - - 0 16,e5f7 e6e1 d1e1 g8f7,1506,76,97,2257,advantage intermezzo middlegame short,#45950
+27SfJ,8/8/2p5/1N1p1k2/PP5K/2P5/8/2n5 b - - 0 37,c6b5 a4a5 c1e2 a5a6 e2c3 a6a7,1506,76,97,3645,advancedPawn crushing endgame knightEndgame long quietMove,#45951
+kncvY,1Rb2rk1/5ppp/8/4p3/2p5/R6P/5PP1/6K1 b - - 0 26,c8e6 a3a8 g7g6 b8f8,1506,79,95,25345,crushing endgame master quietMove short,#45952
+VUNTj,r2q1rk1/5p2/2nbbn1Q/pp2p3/2ppP3/P2P1NNP/1PP2PP1/1R2KB1R b K - 0 17,f6h7 g3h5 d8f6 h5f6,1506,78,93,1244,crushing kingsideAttack middlegame quietMove short,#45953
+U5YiL,2k2r2/1ppq2pp/p3p1p1/8/N1RP2P1/1P2P1QP/P4r2/4K3 b - - 1 26,f2f3 a4b6 c8d8 b6d7 f3g3 d7f8,1506,81,93,1884,endgame,#45954
+PdJUK,8/8/2pk4/7p/PK2n3/2P5/8/4B3 b - - 0 46,e4c5 e1g3 d6d5 c3c4 d5d4 g3f2,1506,77,96,3976,crushing endgame long,#45955
+XWLxr,r7/1p2k1pp/2r1p3/3pP3/2pR1P2/2R3P1/PKP4P/8 w - - 0 26,c3a3 c6b6 a3b3 c4b3,1506,81,93,6535,crushing endgame rookEndgame short,#45956
+15BTp,8/2k5/1p3KP1/1r3B2/8/8/8/8 b - - 0 56,b5b2 g6g7 b2g2 f5g6,1506,76,96,3142,advancedPawn clearance crushing defensiveMove endgame master short,#45957
+0PEAg,r1b2rk1/3p1pbp/4p1p1/3nP3/1P1n1P2/P1qB4/1BP3PP/1R1Q1R1K b - - 4 20,d5e3 b2c3 e3d1 c3d4,1506,77,94,9481,advantage middlegame short,#45958
+BRCHU,r4qk1/p5p1/3np1Bp/1p1pN2b/2pP1r2/2P5/PP3P2/RQ2KR2 b Q - 1 23,h5g4 g6h7 g8h8 e5g6 h8h7 g6f8,1507,76,91,1567,advantage discoveredCheck doubleCheck fork long middlegame,#45959
+dFDIb,2r2Nk1/5b1p/6pP/8/2pb2P1/pP6/P1K1Q3/R7 w - - 0 34,a1d1 c4b3 c2d3 f7c4 d3d4 c4e2,1507,75,95,14776,crushing discoveredCheck doubleCheck endgame long skewer,#45960
+Sh82D,4r3/1k4r1/1p1RP3/pP6/6n1/6N1/6KP/3R4 w - - 3 44,g3f5 g4e3 g2f3 e3f5,1507,76,99,3132,advantage doubleCheck endgame master short,#45961
+Ly72x,r5kr/ppq2ppp/8/1B1p3b/3Nn3/2P1BPbP/PP4P1/R2Q1RK1 w - - 12 21,d1b3 g3h2 g1h1 e4g3 h1h2 g3f1,1507,78,92,1973,advantage discoveredCheck doubleCheck fork long middlegame,#45962
+AipYg,5k2/pp1b2pQ/2p2rP1/2q1P3/6P1/7P/PP6/4R2K b - - 5 34,c5f2 h7h8 f8e7 e5f6,1507,81,97,22175,crushing discoveredCheck doubleCheck endgame master short,#45963
+JD51S,8/2p5/1p1p1pkp/p2P4/P1P2KP1/1P6/8/8 b - - 1 39,g6f7 f4f5 f7g7 f5e6 g7g6 e6d7 f6f5 g4f5 g6f5 d7c7 f5e5 c7b6,1507,82,94,15172,crushing endgame pawnEndgame veryLong zugzwang,#45964
+duMHF,r1bk1b1r/1pp2pp1/1p1P2np/1B1N4/5B1P/8/PPP2PP1/R3K2R b KQ - 0 14,g6f4 d6c7,1507,75,95,8142,advancedPawn mate mateIn1 middlegame oneMove,#45965
+7G04q,r5k1/pp1n2pr/2p2nN1/2b3Bp/6q1/2N5/PPP1Q1PP/R4R1K b - - 9 17,g4g5 e2e6,1507,81,92,3061,mate mateIn1 middlegame oneMove,#45966
+glfz5,1k5r/pp1r1ppp/4p3/3q4/1Q6/6P1/PP1PNnBP/R1BK2R1 w - - 0 22,d1c2 d5d3,1507,81,92,1243,mate mateIn1 middlegame oneMove,#45967
+hqttQ,8/8/6k1/3q4/5Q2/6P1/7K/8 w - - 13 64,h2h3 d5h1 h3g4 h1h5,1507,75,96,8837,endgame master mate mateIn2 queenEndgame short,#45968
+wUTBT,2r3k1/pp2ppb1/5nb1/3pB1p1/3P2P1/2q2PK1/6BQ/3R3R b - - 3 25,f6g4 h2h8 g7h8 h1h8,1507,77,100,2059,kingsideAttack mate mateIn2 middlegame sacrifice short,#45969
+j6Blo,8/p1p5/1p2P3/1P3k1p/1KPnR3/3r3P/P2N2P1/8 w - - 0 39,e6e7 d4c2 b4a4 d3a3,1507,77,100,2965,endgame mate mateIn2 short,#45970
+6bLIg,2k4N/ppp1Q1pp/8/8/3n4/6qP/PPb3P1/R2K1B1R w - - 3 21,d1c1 g3f4 e7e3 f4e3,1507,78,94,2771,mate mateIn2 middlegame short,#45971
+M9phU,3kr3/pQ6/2n5/3K1r2/3b4/B5P1/P7/1R6 w - - 4 38,d5c6 e8e6 a3d6 f5c5,1507,75,97,11970,endgame master mate mateIn2 operaMate pin short,#45972
+iZFyO,r1b2rk1/pp3p1p/1q3bN1/4p3/1PB5/P3P1P1/2Q2PP1/R3K2R b KQ - 0 19,h7g6 c2g6 f6g7 g6h7,1507,76,94,19482,kingsideAttack mate mateIn2 middlegame pin short,#45973
+qKjWs,3rr1k1/1p2Ppp1/p3n2p/4N3/q3NP2/6Q1/6PP/3R1R1K b - - 0 30,d8d1 e4f6 g8h8 e5f7,1507,77,99,2798,deflection mate mateIn2 middlegame pin short,#45974
+VO60l,5rk1/p2Q1ppp/3p1q2/8/2P1R3/5R1P/Pr4P1/7K b - - 0 26,f6g5 d7f7 f8f7 e4e8 f7f8 f3f8,1507,78,97,2598,endgame long mate mateIn3 sacrifice,#45975
+LJ1rP,r1b4r/p2p1kp1/1p6/2pn1N1p/8/b7/5PPP/B3R1K1 b - - 1 22,g7g6 f5d6 f7g8 e1e8 g8h7 e8h8,1507,78,95,6850,long mate mateIn3 middlegame operaMate,#45976
+QWGlC,2r1k3/6RR/p1n1p3/3pP3/1p1P3P/2N1Pr2/PP6/1K6 w - - 0 31,c3a4 f3f1 b1c2 c6d4 c2d2 c8c2 d2d3 f1d1,1507,77,100,2453,doubleCheck endgame mate mateIn4 queensideAttack veryLong,#45977
+CwXG0,8/p5pp/2Q5/4q2k/2P1Np2/4nP1P/P4RPK/4b3 w - - 1 42,f2e2 e1g3 e4g3 f4g3 h2g1 e5a1 e2e1 a1e1,1507,76,92,2657,endgame mate mateIn4 veryLong,#45978
+Yj4Cr,3r1rk1/R1Q2ppp/8/1P6/8/4P1P1/1q3P1P/5BK1 b - - 0 24,d8d2 c7f7 f8f7 a7a8 d2d8 a8d8 f7f8 f1c4 g8h8 d8f8,1507,79,92,5278,backRankMate deflection endgame mate mateIn5 sacrifice veryLong,#45979
+glkEy,r6k/1pp2r1p/1pbp1p1B/7q/8/P3Q1RP/1P3PPK/4R3 b - - 2 29,a8g8 g3g8 h8g8 e3e8 c6e8 e1e8 f7f8 e8f8,1507,83,93,22970,attraction kingsideAttack mate mateIn4 middlegame operaMate sacrifice veryLong,#45980
+wMPqo,r4rk1/p4ppp/q4N2/3P2P1/3R3Q/8/1Pp1bP2/2K3R1 b - - 3 26,g7f6 g5f6 g8h8 h4h7 h8h7 d4h4 e2h5 h4h5,1507,77,99,2847,attraction discoveredAttack mate mateIn4 middlegame sacrifice veryLong,#45981
+iTo7p,r5k1/pp1R1p1p/5qpB/2p1r3/6Q1/2P1n3/PP4PP/5RK1 w - - 1 22,f1f6 e3g4 f6f7 e5e1 f7f1 e1f1,1507,77,92,1804,advantage fork long middlegame,#45982
+99lA8,3r3r/ppp2k1p/4bp2/8/8/4PQ1N/n4PPP/bK3B1R b - - 1 19,a1e5 h3g5 f7e7 g5e6,1507,77,90,3790,crushing middlegame pin short,#45983
+7vnE8,r1b3k1/pppn2pp/4p1r1/3P1p2/2P1p2q/1N2P2P/PP2BPP1/2RQ1RK1 w - - 1 16,d5e6 h4h3 e2g4 g6g4 d1g4 h3g4,1507,76,94,11633,crushing long middlegame pin,#45984
+osmHZ,7k/7p/2pq3r/3p1R2/8/7Q/Pb4P1/5R1K w - - 2 37,f5f8 h8g7 f8f4 h6h3,1507,76,92,1415,advantage endgame pin short,#45985
+jY9ah,2b4r/2p4r/1p1q2k1/pP1p2p1/P2Pp3/2R1P1NP/2Q2PK1/7R b - - 6 38,c8h3 h1h3 h7h3 c3c6 g6f7 c6d6,1507,77,95,1222,crushing long middlegame pin sacrifice,#45986
+DZuhX,r5k1/pp1q1pbp/2pp4/7p/4PPn1/2N4B/PPPQ4/2KR2B1 w - - 2 17,f4f5 g7h6 d2h6 g4h6,1507,75,95,13079,crushing middlegame pin short,#45987
+ufToy,8/4r1k1/3pP1pp/p1p1b1q1/P1P5/3B1R1P/2Q3P1/6K1 w - - 1 38,c2f2 e5d4 f2d4 c5d4,1507,75,90,1743,crushing endgame pin short,#45988
+UqhfQ,r2r4/p3kppp/2p2nn1/4p3/2P1P1q1/1PN3P1/P1Q2PKP/2RR2N1 w - - 2 22,c2e2 g6f4 g2f1 f4e2,1507,77,98,2411,crushing middlegame pin short,#45989
+AkyPW,8/5pk1/4P3/5p2/5P2/5K1P/2RB3r/1r6 b - - 0 47,f7e6 d2c3 g7f7 c2h2 b1b3 h2c2,1507,77,97,10436,advantage defensiveMove discoveredAttack endgame long,#45990
+a3fUR,1k4r1/3p4/1p1bp1n1/5p2/P2Pq3/5RP1/1P2N1QP/4R2K w - - 9 34,a4a5 g6h4 g3h4 g8g2,1507,75,98,4177,advantage discoveredAttack middlegame short,#45991
+m0dcV,r2qkb1r/ppp2ppp/2n1p3/8/3P4/P1Q2N2/1PP2PPP/R1B1K2R b KQkq - 0 9,g7g6 d4d5 d8d5 c3h8,1507,76,96,29039,crushing discoveredAttack middlegame short,#45992
+yNlGA,r4r2/1pp2ppk/pbnp3p/3P4/P1B1Pn1q/1P3PRP/1B3P1K/RN1Q4 b - - 0 17,b6f2 g3g7 h7h8 g7g4,1507,75,94,1837,advantage discoveredAttack discoveredCheck middlegame short,#45993
+lKF0o,8/p1R4p/5k2/5p2/4b2N/2P1P1KP/r7/8 w - - 0 34,c7h7 f5f4 g3f4 e4h7,1507,76,98,8503,crushing discoveredAttack endgame master masterVsMaster short,#45994
+oGGgi,8/rp2k1pp/3np3/3pN3/3P4/bRB2PP1/P1K4P/8 b - - 6 27,d6f5 b3a3 a7a3 c3b4,1507,72,97,24538,advantage endgame sacrifice short,#45995
+2ReIs,2k3r1/pp1q4/1pn2n2/1B1pp3/PP6/2PPB1pr/6P1/R2Q1RK1 w - - 0 23,g2h3 d7h3 f1f6 h3h2 g1f1 g3g2,1507,77,100,1580,advancedPawn advantage exposedKing kingsideAttack long middlegame sacrifice,#45996
+BrxY8,1Q6/5pk1/4p1p1/3pP2p/p2P3P/2q3P1/1p4P1/4R1K1 w - - 1 50,e1b1 c3c1 b1c1 b2c1q,1507,78,95,16218,advancedPawn crushing endgame master promotion short,#45997
+sbzYd,8/5p2/8/p6P/Pk6/2p1K3/5P2/8 w - - 0 45,e3d3 b4b3 h5h6 c3c2 h6h7 c2c1q,1507,81,94,2410,advancedPawn crushing endgame long pawnEndgame promotion,#45998
+YyRST,8/1p6/p2k4/6p1/2BP1pK1/4p2P/PP6/8 w - - 0 37,g4g5 f4f3 g5g4 e3e2 g4f3 e2e1q,1507,75,96,4399,advancedPawn bishopEndgame crushing endgame long promotion,#45999
+QEcL4,5r2/6pk/3p3p/4p1q1/1B2Pn2/4Q2P/5RP1/6K1 w - - 4 28,b4d6 f4h3 e3h3 g5c1 g1h2 f8f2,1507,77,93,5787,clearance crushing deflection endgame long pin sacrifice,#46000
+cnkcf,Q2n1rk1/1p3ppp/1q2p3/2NpP3/1b1P4/4P2P/4B1P1/1R4K1 b - - 5 22,d8c6 a8f8 g8f8 c5d7 f8e7 d7b6,1507,76,99,3120,advantage attraction fork long middlegame sacrifice,#46001
+DqAPl,8/6k1/2n1p1pp/3p4/1q1P1N2/7P/5QPK/8 b - - 0 33,c6d4 f2d4 b4d4 f4e6 g7f6 e6d4,1507,75,100,1754,attraction crushing endgame fork long sacrifice,#46002
+OSCMW,4r1k1/3q1pp1/3p3p/2p4n/4b2N/PQ5P/B1r2PP1/R3R1K1 b - - 5 26,h5f4 e1e4 e8e4 b3c2,1507,77,94,21101,advantage capturingDefender middlegame short,#46003
+nLFcS,r2q1rk1/1b3p2/p1n3p1/1p1p2Np/2pB3Q/P1N5/BPp3PP/2R2RK1 w - - 2 20,g5f3 d8h4 f3h4 c6d4,1507,80,95,22721,advantage capturingDefender middlegame short,#46004
+MUKvY,r5k1/p1p2pbp/1p2r1p1/2qN4/2n5/1P3N2/P1Q2PPP/3R1RK1 b - - 0 19,c4d6 c2c5 b6c5 d5c7,1507,77,93,1350,advantage capturingDefender middlegame short,#46005
+t7FbO,r5k1/4Pp1p/5Pp1/1p6/p1p4r/P7/1P4PP/5RK1 b - - 0 31,h4e4 f1d1 h7h5 d1d8 g8h7 d8a8,1507,75,96,6967,crushing endgame long quietMove rookEndgame,#46006
+8TCoP,5k2/p6K/4p1P1/1p2Pn2/5P1P/8/1p6/1N6 b - - 0 57,a7a5 h4h5 b5b4 h5h6,1507,76,94,5790,crushing endgame knightEndgame quietMove short,#46007
+DUFHY,8/8/4K1kp/8/5P2/8/8/8 b - - 1 49,h6h5 f4f5 g6g7 e6e7 h5h4 f5f6,1507,77,99,3099,crushing endgame long pawnEndgame,#46008
+KjNkf,8/6N1/6p1/3k4/2n5/5P1P/3p2P1/3K4 w - - 2 49,h3h4 d5d4 d1c2 d4e3,1507,79,96,6908,crushing endgame knightEndgame short,#46009
+mxnZ1,4q1r1/p5pk/1p1r3p/2pbNp2/5P2/1PQPP1RP/P1K5/6R1 w - - 10 37,g3g7 g8g7 g1g7 h7g7 e5c4 d6f6,1507,76,94,3425,advantage defensiveMove long middlegame,#46010
+LKRlF,7r/2b1r1k1/p6p/2p1ppP1/2q2P1Q/6RP/PP3R2/6K1 b - - 1 29,e5f4 g5h6 g7f8 h4f6 e7f7 f6h8,1508,75,95,2717,advantage doubleCheck fork long middlegame,#46011
+IX362,2r4r/p4ppp/5k2/1B1p1b2/1B2n3/P7/1P3PPP/1K1R3R w - - 11 19,d1d5 e4c3 b1a1 c3d5,1508,81,92,1757,crushing discoveredCheck doubleCheck middlegame short,#46012
+ucROf,r1b2b1r/1p2kppp/p1n1pB2/8/8/1PN2N2/P1P2PPP/2KRR3 b - - 0 15,g7f6 c3d5 e7d7 d5b6 d7e8 b6a8,1508,79,96,26361,advantage discoveredCheck doubleCheck fork long middlegame pin,#46013
+05PrB,8/4k3/2pb1p2/5P2/p1P1K3/2P5/P2B4/8 w - - 4 49,d2f4 d6f4 e4f4 e7d6 f4e4 d6c5 e4d3 a4a3,1508,77,95,15780,bishopEndgame crushing endgame master veryLong zugzwang,#46014
+BfQZH,r5k1/3R1R2/4P2p/1pN3p1/1P5n/7P/2r4K/8 w - - 0 38,h2g3 c2g2,1508,84,91,3883,endgame hookMate mate mateIn1 oneMove,#46015
+vSCqi,r1b1k2r/ppp2Npp/2n5/3Pp3/2B4q/4KQn1/PPPP2PP/RNB4R w kq - 5 10,d5c6 h4d4,1508,76,95,5439,mate mateIn1 oneMove opening,#46016
+WmDCH,5r1r/5P2/pk1Qp3/3p3p/8/1P1Pn3/P2q2PP/5RK1 b - - 6 26,b6b5 a2a4 b5a5 d6c5,1508,77,98,3027,endgame epauletteMate mate mateIn2 short,#46017
+kuHjD,7k/5Qr1/6P1/7p/2p4P/2q5/5PK1/8 b - - 0 45,c3e5 f7f8 g7g8 f8h6,1508,76,94,1902,endgame mate mateIn2 short,#46018
+zG7Q3,r3r2k/2nb2bB/pp4Np/2pPp1q1/P1P5/2N3BP/1PQ3P1/5RK1 b - - 3 27,h8h7 g6f8 h7h8 c2h7,1508,79,93,1440,discoveredCheck doubleCheck fork master mate mateIn2 middlegame short,#46019
+7lD5L,r2q1rk1/2p2pp1/p1p4p/8/3P1n2/7b/PPQN1PP1/R1B2RK1 w - - 0 15,g2h3 d8g5 g1h1 g5g2,1508,75,95,11298,kingsideAttack mate mateIn2 middlegame short,#46020
+KlSgn,3Q4/6rk/8/8/2P3q1/1PN1P3/P4P1p/5R1K w - - 6 40,d8d5 g4g1 f1g1 h2g1q,1508,78,96,31667,advancedPawn endgame mate mateIn2 promotion short,#46021
+ol16H,8/p1p3pp/kp6/3Q4/4R1Pr/5PK1/2q5/8 w - - 0 36,g3h4 c2h2 h4g5 h2h6 g5f5 h6f6,1508,78,95,17320,endgame long mate mateIn3 swallowstailMate,#46022
+MjZwo,2rq3k/pp3Qpp/8/5p2/3P2b1/2PK2P1/PP3rP1/4R2R b - - 1 22,d8f8 h1h7 h8h7 e1h1 g4h3 h1h3,1508,75,91,2145,attraction kingsideAttack long mate mateIn3 middlegame sacrifice,#46023
+lNsbl,7r/b1p5/1pkpQ3/2N1p3/P5P1/3P4/6Pr/1R3RK1 w - - 1 30,c5e4 b6b5 e4c5 a7c5 d3d4 c5d4 f1f2 h2h1,1508,75,96,7548,discoveredAttack discoveredCheck mate mateIn4 middlegame pin veryLong,#46024
+Duxmp,4r2k/6p1/5q2/6n1/P5Qp/1P1B4/KN6/8 b - - 1 42,h4h3 g4h5 h8g8 h5e8,1508,75,93,1332,crushing endgame fork short,#46025
+vln7j,4b1k1/5ppp/1R2p3/1Q1pP3/8/P5P1/5P1P/2r1qBK1 b - - 5 30,g8f8 b6b8 e1f1 b5f1 c1f1 g1f1,1508,78,93,3573,advantage endgame long pin,#46026
+FFn0Q,4r1k1/6p1/7p/5B2/p7/Pb4P1/1R3K1P/8 w - - 1 41,b2d2 e8f8 g3g4 g7g6 d2d6 g6f5,1508,74,90,1727,advantage endgame long pin,#46027
+Z36pC,r1r3k1/n4Rp1/1p5p/pP1pN3/P2P4/q3PPP1/6P1/3Q1K1R w - - 1 24,f1f2 a3b2 f2g1 c8c1 g1h2 c1d1,1508,80,93,8217,advantage long middlegame pin,#46028
+0qHwc,6r1/pp3pkp/2n1p1p1/1q1p2QP/1P6/6P1/5PK1/2R5 b - - 0 35,b5b4 h5h6 g7f8 c1c6 f8e8 c6c8 e8d7 c8g8,1508,76,96,4943,advantage endgame skewer veryLong,#46029
+o7kOh,r7/1k5R/8/1K6/8/8/8/8 b - - 7 63,b7b8 b5b6 b8c8 h7h8 c8d7 h8a8,1508,75,95,19596,crushing endgame exposedKing long rookEndgame skewer,#46030
+iUjH7,r3kb1r/pp1n1pp1/4p1p1/8/2BPP1P1/2P1q1B1/PP5P/R2QK2R w KQkq - 1 16,d1e2 e3g3 h2g3 h8h1 e1d2 h1a1,1508,76,95,4700,advantage exposedKing long middlegame skewer,#46031
+6HB6K,8/pR6/2Pk4/1P1n1p2/7P/r7/3K4/8 b - - 0 34,f5f4 b7d7 d6e6 d7d5 e6d5 c6c7,1508,76,92,1191,advancedPawn advantage endgame long sacrifice,#46032
+CBjl1,3QK3/8/P7/4p3/2p1kq2/8/8/8 b - - 0 59,c4c3 a6a7 f4h6 a7a8q,1508,77,91,1407,advancedPawn crushing endgame promotion queenEndgame short,#46033
+r8BpT,1k1r1bnr/1p1q1ppp/p3p3/4P3/2Qn4/P1N5/1PbRBPPP/4K1NR b K - 5 14,d4f3 g1f3 d7d2 f3d2,1508,75,100,1965,advantage hangingPiece middlegame short,#46034
+QUZug,2k1r3/1p2b3/1pnr2b1/8/2P1p1P1/PP3N2/3NPPB1/R2R2K1 w - - 0 24,f3h4 e7h4 d2e4 d6d1,1508,78,90,4837,advantage hangingPiece kingsideAttack middlegame short,#46035
+OsB8P,r1b2rk1/p1pp1ppp/2pb4/8/2q1RPP1/2N5/PPPB3P/R2Q3K b - - 0 16,c4c5 d2e3 c5a5 e4a4 a5a4 c3a4,1508,76,96,8826,advantage long middlegame trappedPiece,#46036
+Jp2qV,8/3q1kbQ/7p/1p1n2p1/1PpP1p2/2P2P1P/2NB2P1/6K1 w - - 10 44,d2e1 d5f6 h7g7 f7g7,1508,77,94,1276,crushing endgame short trappedPiece,#46037
+WDkKE,7r/Rbkp2pp/3q1pn1/1p1P4/3Q4/1B4P1/1P3PP1/6K1 b - - 5 28,d6b6 d5d6 b6d6 a7b7 c7b7 d4d6,1508,76,97,5412,crushing deflection long middlegame,#46038
+p61XG,1RQ5/p1pr4/1pb5/k7/8/2N4p/PPP2Pp1/6K1 w - - 5 30,a2a3 h3h2 g1h2 d7h7 c8h3 h7h3 h2h3 g2g1q,1508,78,96,9384,advancedPawn attraction crushing endgame promotion veryLong,#46039
+cfeVo,r1bqr1k1/pppn1ppp/1b6/n2PN3/2BP4/2P4P/PP2QPP1/RNBR2K1 w - - 1 12,e2f3 d7e5 d4e5 a5c4,1508,76,90,1793,capturingDefender crushing opening short,#46040
+kXRqj,r4r1k/pp4pp/8/4QB2/8/PP1n3P/3q1PP1/R3R1K1 w - - 0 27,e1e2 d3e5 e2d2 f8f5,1508,80,95,29277,advantage capturingDefender middlegame short,#46041
+TFofa,6k1/5p2/2p1b2Q/1p1q2Bp/4p3/4P2P/1P4P1/6K1 b - - 1 37,d5f5 g5f6 f5f6 h6f6,1508,75,91,2475,crushing endgame master quietMove short,#46042
+vtJHp,6Q1/2K5/pp6/8/PP1q4/2k5/8/8 b - - 11 72,d4c4 g8c4 c3c4 c7b6 c4b4 a4a5 b4c4 b6a6,1508,76,99,3725,crushing endgame queenEndgame quietMove veryLong,#46043
+TBDKI,6r1/2Q2bk1/4p1q1/1p6/p1pPpPp1/P1P1P1K1/2P3P1/7R b - - 8 32,g8h8 c7e5 g6f6 e5f6 g7f6 h1h8,1508,75,96,15483,crushing endgame exposedKing long,#46044
+hBpFM,8/1p5p/1p1b1kp1/8/P1PR1nP1/1P3P1K/8/8 w - - 0 37,h3h4 g6g5 h4g3 f4e2,1509,77,93,6423,crushing discoveredCheck doubleCheck endgame short,#46045
+8d6sC,r6r/ppp2pkp/8/6q1/5n2/2N5/PPP1Q1PP/2KR1R2 w - - 0 20,e2b5 f4e2 c1b1 e2c3 b2c3 g5b5,1509,78,100,1530,crushing doubleCheck long middlegame queensideAttack,#46046
+xXoRi,8/8/2k1p1p1/5p1p/p1PK1P1P/P5P1/8/8 w - - 4 45,c4c5 c6b5 c5c6 b5c6,1509,81,94,4855,advantage endgame pawnEndgame short zugzwang,#46047
+ZDXEg,r3k2r/ppp3pp/3bB3/4qP2/8/7P/PPp3P1/RNBQ2K1 w kq - 0 18,d1c2 e5e1,1509,79,93,3879,mate mateIn1 middlegame oneMove,#46048
+hS4Db,3r2k1/Q4ppp/6q1/8/8/4PP2/4rP1P/4RK2 w - - 0 30,f1e2 g6d3,1509,86,90,2386,endgame mate mateIn1 oneMove,#46049
+kmaNe,1rkqr3/5pp1/Q2p1pb1/1p1P4/3P4/PnN2PPp/1PP4P/4RRK1 b - - 0 24,c8d7 a6c6,1509,83,92,1792,mate mateIn1 middlegame oneMove,#46050
+Dco71,2r1r1k1/1p2np2/p3pnpp/1b1p4/3P4/P3P1P1/1P1NNPP1/RB3K1R w - - 1 22,a3a4 c8c1,1509,82,91,3322,mate mateIn1 middlegame oneMove pin,#46051
+liJPo,1br2rk1/ppqn1ppp/2p2p2/2P5/P1BPb1P1/1P2BN1P/3Q1P2/3R1RK1 w - - 3 19,g1g2 c7h2,1509,86,91,3083,mate mateIn1 middlegame oneMove pin,#46052
+X00rx,r6k/1pp5/p2pQ2R/4n3/5P2/6q1/PPP5/2K5 b - - 0 25,h8g7 e6f6 g7g8 h6h8,1509,78,95,20787,endgame killBoxMate mate mateIn2 short,#46053
+Bgcmg,8/4kp2/R7/5pRK/4r2P/8/7r/8 w - - 9 46,g5f5 h2h4 h5g5 e4g4,1509,84,93,4797,blindSwineMate endgame mate mateIn2 rookEndgame short,#46054
+eMoJT,5r2/pp2Rpk1/2p2np1/6Q1/7P/P2B4/1qP4K/8 b - - 1 29,f6h7 g5g6 g7h8 g6h7,1509,76,97,3669,endgame mate mateIn2 pin short,#46055
+TMZaL,3r1rk1/1bq2ppp/p2b4/1p3N2/3p1P2/P2QB2R/1PP3PP/R6K b - - 1 21,d4e3 f5e7 g8h8 d3h7,1509,78,96,3571,discoveredAttack kingsideAttack mate mateIn2 middlegame short,#46056
+1NJfe,2r2r1k/pp3p2/1qp1pn2/4R3/3P4/2P3Q1/PP3PK1/R7 b - - 3 29,f8g8 a1h1 f6h7 h1h7 h8h7 e5h5,1509,77,96,7851,attraction exposedKing long mate mateIn3 middlegame sacrifice,#46057
+lAhWX,r1b2r1k/pp4p1/3R3p/6bQ/2P3P1/2B2q2/PP3P1P/5RK1 b - - 4 27,c8g4 d6h6 g5h6 h5h6 h8g8 h6g7,1509,78,97,24796,kingsideAttack long mate mateIn3 middlegame pin,#46058
+mqkyK,5rk1/ppp1r2p/4b1B1/4B2Q/1bqP4/3R2PP/P1P5/2K4R b - - 0 24,c4a2 g6h7 e7h7 h5g6 h7g7 g6g7,1509,77,96,21393,kingsideAttack long mate mateIn3 middlegame sacrifice,#46059
+rWyQv,2r3k1/pp2bpp1/qn2p1P1/3pP1N1/3P1B2/nP2K1P1/P4PB1/2Q4R b - - 0 24,f7g6 h1h8 g8h8 c1h1 h8g8 h1h7 g8f8 h7h8,1509,76,91,1304,attraction kingsideAttack master mate mateIn4 middlegame sacrifice veryLong,#46060
+4YoaS,5rk1/pR3ppp/2p1r1q1/3pP2P/3P1QP1/8/P7/5RK1 b - - 0 25,g6h6 f4f7 f8f7 b7b8 e6e8 b8e8 f7f8 f1f8,1509,78,94,2230,endgame mate mateIn4 sacrifice veryLong,#46061
+KXuNH,2r3k1/5p1p/4bQp1/1p6/1q6/2N5/6PP/4R2K w - - 1 37,e1e6 b4b1 c3b1 c8c1 e6e1 c1e1 f6f1 e1f1,1509,79,97,4875,backRankMate endgame fork mate mateIn4 sacrifice veryLong,#46062
+tswZn,3qrrkR/p2b2p1/2n1p3/5pN1/3P2N1/6P1/Pp3PP1/1KQR4 b - - 1 23,g8h8 d1h1 h8g8 h1h8 g8h8 c1h1 h8g8 h1h7,1509,76,93,1160,attraction kingsideAttack mate mateIn4 middlegame sacrifice veryLong,#46063
+ytWxl,6k1/Q7/5q1p/1b4p1/8/P5PP/1R4r1/2R3K1 w - - 0 32,g1g2 f6b2 a7f2 b2c1,1509,81,93,1519,crushing endgame fork hangingPiece short,#46064
+jRQ7o,r1b4r/pp1nk1p1/1bp1B1Q1/3pq3/8/P1N5/1PP1N2P/2K2R1R b - - 2 23,e5e6 g6g7 e7d6 g7h8,1509,77,100,1497,advantage fork middlegame short,#46065
+dy6vl,r2qk2r/1b2bppp/4pn2/3p4/4P3/2NQBP2/PPP3PP/1K1R3R b kq - 1 15,d5e4 d3b5 f6d7 b5b7,1509,75,93,2862,crushing fork middlegame short,#46066
+EsLMI,5kbQ/pR4p1/2p5/4b2P/5p2/7r/PP3K2/8 w - - 7 38,b7a7 e5d4 f2g2 h3g3,1509,77,95,25701,crushing endgame fork short,#46067
+y2HB9,r6r/p1Q3pp/5pk1/8/7q/3PPR2/PPPK2P1/8 b - - 2 23,h8g8 f3g3 g6h6 g3h3 h4h3 g2h3,1509,76,96,5503,advantage endgame long pin,#46068
+U9vMF,2r2rk1/5ppp/p7/nq1p4/1b1P4/2N1PN2/PP1Q2PP/2R1K2R w K - 0 21,c3b5 c8c1 e1e2 b4d2 h1c1 d2c1,1509,78,96,26951,crushing long middlegame pin,#46069
+CdGXE,8/p1p4k/2P4b/4p3/6p1/3P2N1/4QK1P/1r1n1N2 w - - 5 32,f2g2 b1b2 e2b2 d1b2,1509,74,94,4162,advantage endgame master pin short,#46070
+7X3ZH,4r1k1/pp2r3/2p3pp/3P2q1/4n3/3QR1P1/PPB2PK1/5R2 b - - 0 27,g5d5 c2b3 g8h7 b3d5,1509,76,94,20423,crushing middlegame pin short,#46071
+0lpCI,2r5/6p1/4k3/3pP2p/3KpP1P/4P1P1/8/r1R5 w - - 0 30,c1c8 a1d1 d4c3 d1c1 c3d2 c1c8,1509,77,97,2607,crushing endgame long rookEndgame skewer,#46072
+ov3YL,rn5r/pp3pkp/2pb1np1/5p2/3N4/1PB5/P1P2PPP/3RR1K1 b - - 3 21,a7a5 d4f5 g6f5 d1d6,1509,79,92,1390,advantage discoveredAttack middlegame short,#46073
+xGjv9,r2qkb1r/pp1b2pp/2n1pn2/1B1pN3/3P1B2/8/PP3PPP/RN1QK2R w KQkq - 3 10,e1g1 c6e5 d4e5 d7b5,1509,78,93,2727,advantage discoveredAttack opening short,#46074
+Y2MXu,r3r3/2p3kp/p2q1pb1/7R/1b1N2P1/1P2P2P/5K2/3Q3R b - - 0 26,c7c5 d4f5 g6f5 d1d6,1509,75,90,1360,crushing discoveredAttack fork middlegame short,#46075
+P1kUp,r1b1kr2/pp5B/2p1p3/3p4/2PP2q1/2N2p1N/PPK3P1/R1B2Q2 w q - 0 21,h3f2 f3g2 f1g1 f8f2,1509,79,92,4542,advancedPawn advantage discoveredAttack middlegame short,#46076
+pwpRj,6rk/ppp2R1n/6q1/4ppr1/4P3/N1P4Q/PP3RPP/7K w - - 1 27,f2f5 g5g2 f7h7 g6h7 h3h7 h8h7 f5h5 h7g6 h1g2 g6h5,1509,78,96,5577,advantage discoveredAttack discoveredCheck middlegame veryLong,#46077
+dSVGV,rn2k2r/ppp2pp1/1b1p3q/8/3N2p1/2PnP1P1/PP1N1PB1/R1BQR1K1 w kq - 6 16,e1e2 h6h2 g1f1 h2h1 g2h1 h8h1 f1g2 h1d1,1509,77,93,2070,advantage kingsideAttack opening sacrifice skewer veryLong,#46078
+X2st7,8/7p/p1kB1p1K/2P2b2/5P2/1P6/P7/8 w - - 1 44,h6g7 h7h5 g7f6 h5h4 f6f5 h4h3 f5g4 h3h2 f4f5 h2h1q,1509,78,94,1493,advancedPawn bishopEndgame crushing endgame promotion quietMove sacrifice veryLong,#46079
+xvRjt,8/6p1/P7/2r1p2p/3k4/1K1p1P2/R5PP/8 b - - 1 42,d4e3 a6a7 d3d2 a2d2 e3d2 a7a8q,1509,76,95,37075,advancedPawn advantage endgame long promotion rookEndgame,#46080
+rS1Nh,8/2k2p2/3RpPp1/3pP2p/2p5/r1P3PP/5PK1/8 b - - 0 33,a3c3 d6e6 f7e6 f6f7 c3b3 f7f8q,1509,78,96,34276,advancedPawn advantage endgame long promotion rookEndgame sacrifice,#46081
+NRvqF,8/4P3/6p1/3k4/5KN1/8/8/6r1 b - - 0 69,g1e1 g4e3 d5d6 e7e8q,1509,76,97,10205,advancedPawn crushing endgame master promotion short,#46082
+yitE0,4b3/8/5P2/3p1K2/1k1B4/2p1P2p/7P/8 w - - 0 59,d4c3 b4c3 e3e4 d5d4 e4e5 d4d3 e5e6 d3d2 f6f7 e8f7,1509,80,92,2244,advancedPawn bishopEndgame crushing endgame hangingPiece quietMove veryLong,#46083
+XTmLT,8/8/b2k4/p1p2ppN/2P1r3/5K1P/P2R4/8 b - - 2 42,d6e5 d2d5 e5e6 h5g7 e6e7 g7f5 e7f8 f3e4,1509,77,95,36650,crushing deflection endgame veryLong,#46084
+EcnmN,8/7p/p2R2kr/1b6/7P/2P3P1/PK3P2/8 b - - 2 36,g6h5 g3g4 h5h4 d6h6,1509,75,94,5071,crushing deflection endgame short,#46085
+0msIQ,8/8/5kPP/5B2/1B3PK1/P7/1b6/3r4 w - - 1 52,h6h7 d1g1 g4f3 f6f5 h7h8q b2h8,1509,75,100,2242,advantage deflection endgame long,#46086
+QELBL,r4rk1/ppp3pp/7q/3pPp2/1n1P3P/4R3/PPPQN1P1/R5K1 w - - 1 18,a2a3 b4c2 d2c2 h6e3,1509,76,98,3871,advantage deflection middlegame short,#46087
+Zzdoe,3r3r/1b2kp2/p3pn2/2b1N1P1/7p/2N3B1/PP4PP/3R1R1K b - - 0 21,h4g3 g5f6 e7e8 d1d8 e8d8 e5f7 d8c8 f7h8,1509,77,96,27801,attraction crushing fork middlegame veryLong,#46088
+MU7Sv,6k1/1b6/p3p3/1p2qp2/3N3p/P1PQ1P2/1P5P/1B5K w - - 0 33,d3e2 e5e2 d4e2 b7f3 h1g1 f3e2,1509,75,100,2747,advantage capturingDefender endgame fork long,#46089
+LGugc,3r2k1/1b3ppp/1q2p3/p3P3/Pp1N1P2/1Pr1R1P1/2PR1Q1P/6K1 b - - 0 30,d8d4 e3c3 b4c3 d2d4,1509,78,92,4006,advantage intermezzo middlegame short,#46090
+LwvaV,r3k2r/5ppp/pq2b3/2bpn3/2p5/2P1BN2/PP3PPP/R2QR1K1 w kq - 0 17,e3c5 e5f3 d1f3 b6c5,1509,78,91,2059,advantage intermezzo middlegame short,#46091
+iPZcv,2r3k1/1p3ppp/4b3/3p1q2/1Q1R4/P3PB1P/1P3PK1/2r4R w - - 13 28,h1c1 f5h3 g2g1 c8c1,1509,75,100,1409,crushing intermezzo middlegame short,#46092
+rrMiB,4r1k1/ppp3p1/2qp3p/4P3/2PQ1rb1/P1P5/7P/R3R1KB b - - 0 26,f4d4 h1c6 b7c6 c3d4,1509,76,96,5947,advantage intermezzo middlegame short,#46093
+20Ard,8/8/1PR2p2/K3pkp1/2R5/2P5/6r1/1r6 b - - 4 77,g2b2 c4b4 b1a1 a5b5,1509,76,94,4534,advantage endgame rookEndgame short,#46094
+4Lw7C,4r2k/2p1P1p1/pp1p3p/7q/5nQ1/5b1P/PP3PP1/2R1R2K w - - 0 29,g4f3 h5f3 g2f3 f4d3,1509,76,96,16118,advantage endgame short,#46095
+ARZdy,4r1k1/p4ppb/1p5p/2pQ1n1B/8/1N2q3/PP4PP/5R1K b - - 1 29,e3e1 d5f7 g8h8 f7e8 e1e8 h5e8,1509,79,93,1308,middlegame,#46096
+sZAwQ,2r3k1/5pp1/1q2p2p/3pP3/2rN1P2/b1PQ4/2R3PP/R6K b - - 3 26,c4d4 c3d4 c8c2 d3c2,1509,76,93,7787,advantage middlegame short,#46097
+DtE3B,1rr1n1k1/pQ3pbp/2n2qp1/4p3/B3P1b1/B4N2/P2N2PP/1RR4K w - - 4 26,c1c6 b8b7 c6f6 b7b1,1509,76,94,1740,advantage middlegame short,#46098
+1UfXd,1k1r2n1/p1p4p/1q4p1/4Q3/1p1n4/1P6/P1PB2PP/1R2K2R w K - 0 25,e1g1 d4f3 g1h1 f3e5,1510,77,94,1622,crushing discoveredCheck doubleCheck middlegame short,#46099
+m1FME,3r4/1p3kpn/pQ3p1p/2Pq1P2/8/8/PB4PP/4R1K1 b - - 4 30,d8d7 b6e6 d5e6 f5e6 f7e8 e6d7,1510,84,93,6424,advancedPawn crushing discoveredCheck doubleCheck endgame fork long,#46100
+PSlZl,r4b2/ppp2k1p/4p3/3pPP2/8/2P3rq/PP3QP1/RN3RK1 b - - 0 18,g3g5 f5e6 f7g8 f2f7 g8h8 f7f6 f8g7 f6g5,1510,76,94,2844,advantage discoveredCheck doubleCheck fork middlegame veryLong,#46101
+c9yyv,r1b1k2r/ppp2ppp/3p4/4p3/2Bnq3/P6P/1PPP1PP1/R1BQ1K1R b kq - 1 11,d4c2 d2d3 e4g6 d1c2,1510,77,94,10956,advantage interference intermezzo middlegame short,#46102
+QYe6t,6q1/4k3/5pr1/p2pP1p1/Pp1P4/1Pp2QK1/2P1R3/8 b - - 1 41,f6e5 e2e5 g6e6 f3d5,1510,76,93,20380,advantage endgame interference master short,#46103
+zCfKT,r1b2rk1/3pnpp1/1p3q1p/pNb5/2BpP3/3P2Q1/PPPB1PPP/R3K2R w KQ - 6 13,b5c7 c5d6 f2f4 d6c7,1510,76,94,25652,advantage interference middlegame short,#46104
+mEVjD,r4r1k/pp2nPpp/1q2b3/2pp3Q/8/7P/PPBN1PP1/R3R1K1 b - - 2 21,g7g6 h5e5,1510,86,94,5292,mate mateIn1 middlegame oneMove,#46105
+hY3sy,8/p7/4pQpk/3p3p/7P/5PK1/1P2qP2/8 b - - 13 38,e6e5 f6h8,1510,83,93,8010,endgame mate mateIn1 oneMove queenEndgame,#46106
+TJvNz,r1b1k2r/pp2npb1/1qpp2p1/3PN1B1/2P1n3/3B4/PP4PP/RN1Q1R1K w kq - 0 14,e5f7 e4g3,1510,85,90,2305,mate mateIn1 middlegame oneMove pin,#46107
+f4nR8,4rrk1/pp3ppp/8/8/3p2N1/P2B3R/1P1q2PP/5R1K b - - 5 25,g7g6 g4f6 g8g7 h3h7,1510,75,95,4679,fork mate mateIn2 middlegame short,#46108
+VY4j1,7k/p4p1p/1p1b3Q/2p5/2Pp2P1/1P1P1R1P/P7/4q1K1 w - - 0 29,f3f1 e1g3 g1h1 g3h2,1510,80,95,22999,endgame mate mateIn2 short,#46109
+n1EQt,3r3k/6pp/3Q4/1p2p1b1/3nP3/8/PPq3PP/K2R1R2 b - - 2 25,g5f6 d6d8 f6d8 f1f8,1510,80,95,30648,backRankMate mate mateIn2 middlegame sacrifice short,#46110
+WGDRh,r2q1rk1/4bpBp/2pp1n2/pp6/4P3/P1NB3P/1PPnKP2/R5R1 b - - 0 17,d2f3 g7f6 f3g1 a1g1,1510,80,94,1021,discoveredAttack discoveredCheck kingsideAttack mate mateIn2 middlegame pillsburysMate short,#46111
+GAqFq,rn3k2/pbpq2p1/1p3n1p/8/2P5/3B3P/P5P1/R1BQ1R1K w - - 1 19,d3g6 d7h3 h1g1 h3g2,1510,76,100,3161,kingsideAttack mate mateIn2 middlegame pin short,#46112
+qU20q,r5k1/pp3bq1/3b1B2/3pp3/3P3Q/2P2pP1/PP6/2K4R b - - 5 31,d6e7 h4h8 g7h8 h1h8,1510,76,96,23566,mate mateIn2 middlegame operaMate short,#46113
+OLLI7,r6k/7p/4q1nQ/p2pP3/1pp1p3/2P5/PP4PP/5RK1 b - - 0 31,e6e5 f1f7 g6f8 f7f8 a8f8 h6f8,1510,76,93,2246,endgame long mate mateIn3,#46114
+gT0DV,r2q1rn1/5p1k/p5Pp/8/1p1nP2N/2NP3P/5QP1/R4RK1 b - - 0 23,f7g6 f2f7 f8f7 f1f7 h7h8 h4g6,1510,76,95,20904,collinearMove long mate mateIn3 middlegame sacrifice,#46115
+V0GPg,2r3k1/pp1n1ppp/4p3/3pP3/qN1P4/2r2P2/3Q1RPP/R1B4K w - - 0 22,c1b2 a4a1 b2a1 c3c1 d2c1 c8c1 f2f1 c1f1,1510,76,97,3437,backRankMate fork mate mateIn4 middlegame sacrifice veryLong,#46116
+4l10T,1B5k/6q1/8/2N2pK1/1Q5p/5P1P/6P1/3r4 w - - 1 45,g5h4 d1d4 b4d4 g7d4,1510,77,100,2550,advantage endgame fork short,#46117
+ZrI59,1r3rk1/p1q1bb1p/2p2ppQ/3p4/4PN2/P1BP3P/6P1/R3R2K b - - 3 29,e7d6 c3f6 f7e8 f4e6 f8f6 e6c7,1510,77,94,18525,crushing fork long master middlegame,#46118
+IpTfo,r2k1b1r/pp1bpp1p/5np1/4p1B1/8/8/PPP1BPPP/RN1R2K1 b - - 3 11,h7h6 g5f6 e7f6 e2b5,1510,76,91,1988,advantage middlegame pin short,#46119
+Q75v6,r1bqk2r/pp1nbppp/2n1p3/3pP3/3N1P2/2N5/PPP1B1PP/R1BQK2R w KQkq - 1 9,e1g1 c6d4 d1d4 e7c5 d4c5 d7c5,1510,78,95,19083,crushing long opening pin,#46120
+35mIy,2r1k1n1/1bq2p2/4pPnr/pp1pP3/2pP2Q1/2P5/PPBN1R1P/5RK1 w - - 0 22,c2g6 h6g6 g4g6 f7g6 f6f7 e8f8,1510,77,95,18979,advantage long middlegame pin,#46121
+ECYNO,r5r1/pp2k2p/3qpp2/2p1nbp1/3p4/P1PP1B1P/1P3PPB/R2QR1K1 b - - 2 20,e5f3 d1f3 d6c6 f3f5,1510,74,97,8156,advantage middlegame pin short,#46122
+RVEUz,r4rk1/p1p2ppp/2p3q1/2b1P3/5Q2/6NP/PPP2p1P/R4R1K b - - 1 19,g6c2 a1c1 c2b2 c1c5,1510,76,93,1369,advantage middlegame short skewer,#46123
+U87zB,3r1rk1/pbp1bppp/1q6/3p4/B1pP1B2/4PPP1/PP5P/R2Q1RK1 b - - 1 16,b6b2 a1b1 b2a3 b1b7,1510,78,93,2970,advantage middlegame short skewer,#46124
+NeTk6,1k1r4/ppp2pp1/5r1p/R3p2q/4P3/2PP1N1P/3QBP2/6RK w - - 5 22,a5e5 h5h3 f3h2 f6f2 d2f4 f2f4,1510,77,96,14913,crushing kingsideAttack long middlegame skewer,#46125
+09mPQ,r3r1k1/3b1pp1/2pq1n1p/p1Np4/1PP2P2/P2B4/3Q2PP/R3R1K1 b - - 0 20,d5c4 d3h7 g8h7 d2d6 e8e1 a1e1,1510,76,92,4339,crushing discoveredAttack long middlegame,#46126
+vjVHs,6k1/ppp2ppp/5n2/1Pqp1N2/5P1r/2P1r3/P5PP/R2Q1RK1 w - - 0 19,f5h4 e3d3 g1h1 d3d1,1510,76,97,5472,advantage discoveredAttack discoveredCheck middlegame short,#46127
+NnquN,8/pb3r1p/1p4pk/4Qp2/4P3/2P1q3/PP2N1B1/3R1K2 w - - 1 31,e5f4 e3f4 e2f4 f5e4 f1e1 f7f4,1510,76,93,8714,advantage discoveredAttack long middlegame pin,#46128
+I0G4g,8/8/8/5p2/1Pn5/4k1KP/8/2N5 w - - 0 51,h3h4 f5f4 g3g4 f4f3 c1d3 c4e5 d3e5 f3f2,1510,75,97,1941,advancedPawn crushing endgame knightEndgame sacrifice veryLong,#46129
+XoScR,rnbq1rk1/1pp2ppp/8/p2p4/1b1P4/1QN1P3/PP1N1PPP/R3KB1R w KQ - 0 10,b3d5 b4c3 d5d8 c3d2 e1d2 f8d8,1510,77,94,13648,crushing long opening sacrifice,#46130
+aW1St,4k3/1p2P1p1/3K3p/3p1N2/p5P1/P2r3P/2p5/8 b - - 2 42,e8f7 d6d7 f7f6 e7e8q,1510,76,100,3011,advancedPawn crushing endgame master promotion short,#46131
+OKPkI,8/1p6/1r4pR/p2k2K1/6PP/8/8/8 w - - 0 38,h6g6 b6g6 g5g6 a5a4 g6h7 a4a3 g4g5 a3a2 g5g6 a2a1q g6g7 a1b1,1510,79,94,6879,advancedPawn crushing endgame promotion quietMove rookEndgame veryLong,#46132
+GOUwN,5rk1/pb1qR2p/3p2p1/1p1P2Q1/2pN2P1/7P/PP4K1/5r2 b - - 1 32,b7d5 g5d5 f1f7 e7d7,1510,77,95,5063,crushing hangingPiece middlegame pin short,#46133
+cAbPL,2r3k1/1pqb2pp/p2bpr2/n2p4/3P4/P2B1NNP/1P3PP1/R2QR1K1 w - - 0 20,d3h7 g8h7 f3g5 h7g8 d1h5 f6h6,1510,76,90,1323,advantage hangingPiece long middlegame,#46134
+nsczX,3r1rk1/5ppp/p1q2bb1/1p1N4/2B5/1Q6/PP3PPP/2R2RK1 w - - 0 19,d5e7 f6e7 c4f7 g6f7,1510,77,93,5445,crushing hangingPiece middlegame short,#46135
+mxUnX,r2qk2r/p2bnppp/1pnbp3/8/8/1QN1BN2/PPP2PPP/R3KB1R w KQkq - 0 12,e1c1 c6a5 d1d6 a5b3,1510,78,92,3008,advantage opening queensideAttack short trappedPiece,#46136
+a5V0B,r4rk1/pp1n1ppp/8/2bPpP2/4N2q/3B1Q1P/PP4P1/R1B4K b - - 2 20,c5d4 c1g5 h4g5 e4g5,1510,76,94,4197,advantage middlegame short trappedPiece,#46137
+vY28J,6k1/7p/b2p2p1/1p1Pbp2/qP6/P2QpP2/4B1PP/2N3K1 b - - 0 30,f5f4 e2d1 a4d1 d3d1,1510,77,94,1888,crushing endgame short trappedPiece,#46138
+qikUF,2r4k/p2R2p1/1p3rqp/8/2P3QR/4P2P/6P1/7K w - - 8 28,d7a7 f6f1 h1h2 g6d6 g4g3 f1h1 h2h1 d6g3,1510,76,97,2913,crushing deflection endgame veryLong,#46139
+v80zq,2rq2k1/5ppp/2N2n2/p2p4/8/1N2PP2/P3B1PP/2R3K1 b - - 0 24,d8e8 c6e7 e8e7 c1c8 f6e8 e2b5 e7e3 g1f1,1510,75,96,20347,crushing deflection discoveredAttack middlegame veryLong,#46140
+7Hwc5,5r2/p7/2r1pNpk/3nP2p/1P1P3P/P4QP1/6K1/8 w - - 2 53,f3e2 c6c2 e2c2 d5e3 g2f3 e3c2,1510,76,95,14810,attraction crushing endgame fork long master pin sacrifice,#46141
+lOSfW,1r3rk1/p2nnppp/4b3/q1pp2N1/1p4P1/P2P3P/NPPQ1PB1/2KRR3 b - - 5 18,a5a4 g5e6 f7e6 e1e6 e7g6 g2d5,1510,77,95,7731,capturingDefender crushing long middlegame,#46142
+ZsVB2,5r1k/bb4p1/pp4qp/n4p2/P3n3/2N1B3/1PQ1BPPP/3R1RK1 w - - 2 22,e2f3 e4c3 f3b7 c3d1 f1d1 a5b7,1510,76,100,1966,advantage intermezzo long middlegame,#46143
+Ra9vr,r1bq1k2/1pp2p2/p2p3p/P3np2/4P3/1NQ5/1PP2bPP/2KR1B1R w - - 0 18,c3e5 d8g5 c1b1 d6e5,1510,79,94,4815,advantage intermezzo middlegame short,#46144
+9XYCg,5rk1/rb3pp1/pp1qp2p/2p4Q/P1Bn2P1/3P4/1PP2RPP/3N1RK1 w - - 1 20,f2f7 d4e2 g1f2 f8f7,1510,78,91,12363,crushing intermezzo middlegame short,#46145
+4kKq0,8/8/1K2k2p/p5p1/P5P1/1P6/8/8 w - - 0 45,b6a5 h6h5 g4h5 g5g4 b3b4 g4g3,1510,78,94,4223,crushing endgame long pawnEndgame quietMove,#46146
+XJP1b,8/7p/p2k4/3p4/1p3PP1/3K4/2P4P/8 w - - 0 36,h2h4 a6a5 g4g5 a5a4,1510,77,93,2654,crushing defensiveMove endgame pawnEndgame quietMove short,#46147
+rhXTF,8/8/p1p5/1PPpkp2/P3p3/2P1K1P1/8/8 b - - 0 44,a6b5 a4a5 b5b4 c3b4,1510,78,96,34297,crushing endgame pawnEndgame quietMove short,#46148
+1IESP,8/PK6/2R3p1/5k2/5p2/8/r6P/8 b - - 0 47,a2b2 c6b6 b2a2 b6a6,1510,79,92,1885,crushing defensiveMove endgame rookEndgame short,#46149
+ynmzN,8/1R6/8/2r5/6P1/2k2K2/1p6/8 w - - 3 45,f3f4 c5c4 f4g5 c4b4,1510,76,94,5927,crushing endgame rookEndgame short,#46150
+P57T0,r1bq1rk1/1pp2pp1/p5np/3pP1RQ/7N/2NB4/PPP2KPP/R7 w - - 1 19,f2g1 d8g5 h5g5 h6g5 h4g6 f7g6,1510,75,91,2421,advantage long middlegame,#46151
+VuPX3,8/1K6/3kp1n1/4p1p1/4P1Pp/3N1P1P/8/8 b - - 4 49,g6f4 d3f4 e5f4 b7b6 e6e5 b6b5,1511,76,90,2636,crushing defensiveMove endgame knightEndgame long zugzwang,#46152
+AXjo5,r3r1k1/ppp1qppp/8/2Pn4/1B6/5n2/PP3PPP/2RQ1K1R w - - 0 15,d1d5 e7e2,1511,81,91,6502,mate mateIn1 middlegame oneMove,#46153
+pWR3f,2kr3r/1pp2pp1/p1n5/2b2q1p/4P1bP/1P2Q3/PBP2PP1/RN2K1NR w KQ - 1 15,e4f5 d8d1,1511,77,100,3008,mate mateIn1 middlegame oneMove,#46154
+q03KW,rnb2rk1/p2p1p1p/2p3NP/4q3/1p2N3/6Q1/PPP2PP1/2KR3R b - - 0 16,e5g3 e4f6,1511,77,98,2577,mate mateIn1 middlegame oneMove,#46155
+hkoZe,r2qk2r/pp1b1pb1/2pBP2p/6pn/2BQ4/2N5/PPP2PPP/2KR3R b kq - 0 15,g7d4 e6f7,1511,77,95,4948,advancedPawn attackingF2F7 mate mateIn1 middlegame oneMove,#46156
+S4QKP,r3k1nr/ppp1qppp/3p4/2b1nP2/5B2/2N5/PPP2PPP/R2QKB1R w KQkq - 1 9,c3d5 e5f3,1511,82,91,1494,discoveredCheck doubleCheck epauletteMate mate mateIn1 oneMove opening,#46157
+ft6Dt,8/6k1/1p2Q3/p1p2PPp/P1P2K2/1P6/5q2/8 w - - 3 51,f4e5 f2d4,1511,85,93,2959,endgame mate mateIn1 oneMove queenEndgame,#46158
+ZVOr8,r4rk1/5p1p/p2p4/2pP4/1p3P1Q/2nBR3/P1K1N1q1/8 b - - 1 32,c3e2 h4h7,1511,88,90,2772,mate mateIn1 middlegame oneMove,#46159
+F6PYr,8/2Q4k/b7/2Pp2pN/8/6K1/8/3q4 b - - 1 45,h7h6 c7g7 h6h5 g7h7,1511,77,97,17568,endgame mate mateIn2 sacrifice short,#46160
+ffPQ8,2r2rk1/p4ppp/2Q5/1B1pp3/N2qn3/P7/3N1bPP/1RBK1R2 w - - 3 23,c6a6 c8c1 d1c1 d4d2,1511,79,95,32030,attraction mate mateIn2 middlegame short,#46161
+OGFHQ,rnbqkb1r/ppp3p1/3p1n1p/4Np1Q/2B1P3/2N5/PPPP1PPP/R1B1K2R b KQkq - 2 6,f6h5 c4f7 e8e7 c3d5,1511,81,96,25610,fork mate mateIn2 opening short,#46162
+YLMqh,r1b2rk1/pppp3p/6p1/2bPpq2/2P1N1p1/4P1P1/PP2N1KP/R1BQ3R w - - 4 15,d1d3 f5f3 g2g1 f3f1,1511,77,94,15541,mate mateIn2 middlegame short,#46163
+UgYBD,1r4r1/pN2R2p/2pk1n2/3p4/3P1n2/1QP2qP1/PP3P1P/R5K1 b - - 0 25,b8b7 b3a3 b7b4 a3b4 c6c5 b4c5,1511,73,95,26468,killBoxMate long mate mateIn3 middlegame,#46164
+NhWFv,r2q1rbk/1p4p1/2p2bQp/1p1nP3/3P1P2/1P1B3R/P6P/B4RK1 b - - 4 28,d5f4 h3h6 g7h6 g6h6 g8h7 h6h7,1511,79,92,1535,fork long mate mateIn3 middlegame sacrifice,#46165
+ApjoV,k7/2KR4/p7/1p6/2N5/1P6/P7/2r5 b - - 5 69,b5c4 c7b6 c4b3 d7d8 c1c8 d8c8,1511,76,94,1479,endgame exposedKing long mate mateIn3 rookEndgame,#46166
+VAJNK,rn2kb1r/ppp1q1pp/8/4Np2/3pnP2/5B1P/PPPP2P1/R1BQK2R w KQkq - 0 10,d2d3 e7h4 g2g3 h4g3 e1f1 g3f2,1511,78,96,22908,exposedKing long mate mateIn3 opening,#46167
+00iWt,8/pk5p/1pp1Q3/8/3R2P1/P1P1K2n/1qP2r2/8 b - - 1 35,b2c2 d4d7 b7a6 e6c4 b6b5 c4c6 a6a5 d7a7,1511,78,100,1161,deflection endgame mate mateIn4 veryLong,#46168
+jArOz,r4r2/5pkp/p2p2p1/1pp5/3nP2q/P1NP1R2/1PPQ2PP/R5K1 w - - 1 18,f3h3 h4h3 g2h3 d4f3 g1f2 f3d2,1511,76,95,7159,advantage fork long middlegame sacrifice,#46169
+h3Q3P,r5k1/5pp1/2Q4p/p1N5/1q1P2P1/4P1K1/5PP1/8 b - - 5 28,a8b8 c5a6 b4f8 a6b8,1511,79,94,4888,advantage endgame fork short,#46170
+Wtxec,7k/pb3prp/1p1q4/2pP4/4Q1n1/6P1/P1B2P1P/3RR2K w - - 1 33,e4f4 d6f4 e1e8 g7g8 e8g8 h8g8 g3f4 g4f2 h1g1 f2d1,1511,78,94,4479,advantage fork middlegame veryLong,#46171
+9KLbc,r7/ppp2kp1/2p2q2/8/8/1P5P/P1Q3P1/4R2K b - - 0 26,a8e8 c2c4 e8e6 e1f1 f6f1 c4f1,1511,75,100,2404,crushing endgame long pin,#46172
+GHOAB,2r2rk1/5p1p/3p1qpQ/p2Bp3/1p1nP3/6RP/PP3P2/1K4R1 b - - 1 22,d4e2 g3g6 f6g6 g1g6 h7g6 h6g6,1511,78,92,1027,advantage kingsideAttack long middlegame pin,#46173
+78plL,r3kb1r/pbppqppp/1pn1P2n/3Q2N1/2B5/8/PB3PPP/RN2R1K1 b kq - 0 12,f7e6 g5e6 d7e6 e1e6,1511,77,98,3189,advantage opening pin short,#46174
+gH52Y,r1bq1b1r/pp1n1kpp/3p4/2p5/2Q5/8/PPP2PPP/RNB2RK1 b - - 3 12,f7f6 c4h4 f6g6 h4d8,1511,76,94,1604,crushing opening short skewer,#46175
+kAjWf,r3k2r/1p1qpp2/p1bp4/5p2/2P1P3/3BB3/PR5P/3Q1RK1 w kq - 0 20,e4f5 h8g8 g1f2 g8g2 f2e1 g2b2,1511,75,93,1196,crushing long middlegame skewer,#46176
+q6ILn,1r3bk1/5p1p/4p3/p3P3/3B1PP1/r1P1K3/3R3P/3R4 w - - 1 34,f4f5 f8h6 e3f3 h6d2,1511,79,94,1802,advantage endgame master short skewer,#46177
+Zg9vt,5rk1/1p2Rpp1/7p/p7/Q2P4/6P1/P1r1RP1P/3q1K2 w - - 4 28,e2e1 c2f2 f1f2 d1a4,1511,81,96,21575,crushing discoveredAttack endgame short,#46178
+Fy2IF,8/2r2p2/4pkp1/8/p1N5/1p1P4/5PP1/4RK2 w - - 2 37,e1a1 c7c4 d3c4 b3b2 a1b1 a4a3,1511,74,95,25768,advancedPawn crushing endgame long sacrifice,#46179
+7qFsH,3r2k1/pp1r1pp1/1q5p/3PP3/4Q1P1/7P/PP6/2RR2K1 w - - 1 27,e4d4 d7d5 d4b6 d5d1 c1d1 d8d1 g1g2 a7b6,1511,74,96,3725,crushing endgame exposedKing sacrifice veryLong,#46180
+bnKFK,5k2/p3np2/B1p4r/3q4/3P2p1/P1PQ2Pp/5P1P/4R1K1 w - - 6 30,d3e4 h6e6 e4d5 e6e1,1511,77,94,1341,crushing endgame sacrifice short skewer,#46181
+m5Qw2,r5k1/ppp1q2p/5Pp1/4pr2/7Q/1P6/PKPP4/6RR b - - 0 24,f5f6 g1g6 h7g6 h4h8,1511,76,96,4460,advantage endgame sacrifice short,#46182
+CwlsH,8/2p5/P1P3k1/4R3/1K1PP1p1/6Pp/r7/8 w - - 1 53,e5a5 a2a5 b4a5 h3h2 a6a7 h2h1q,1511,77,93,1256,advancedPawn crushing endgame long promotion rookEndgame,#46183
+2VEpP,8/6k1/p7/2K5/8/2p4B/PP4P1/8 w - - 0 46,c5c4 c3c2 c4b3 c2c1q,1511,77,93,5942,advancedPawn bishopEndgame crushing endgame master promotion short,#46184
+70EHv,8/8/PK1b4/2p3p1/1p6/1P4kP/8/8 b - - 0 55,c5c4 a6a7 c4b3 a7a8q,1511,80,94,11915,advancedPawn advantage bishopEndgame endgame promotion short,#46185
+EbHMO,7r/p3kP2/4P1R1/8/P7/r2p2pP/6P1/4K3 b - - 2 36,a3a2 g6g8 e7e6 f7f8q,1511,78,92,16523,advancedPawn crushing endgame promotion rookEndgame short,#46186
+dAifU,1r6/Qb3k2/2p3p1/2Np4/3P4/1P2qP1P/P5PK/8 b - - 3 30,e3d4 a7b8 d4c5 b8b7,1511,78,94,11038,advantage endgame hangingPiece short trappedPiece,#46187
+cU2i1,r4b1r/pppk2pp/3n1p2/3Np3/6b1/1N3P2/PPP3PP/R1B1R1K1 b - - 0 15,g4e6 b3c5 d7c6 c5e6 c6d5 e6c7,1511,75,98,4031,advantage deflection long middlegame,#46188
+ojizR,Q7/p6p/4kp2/4p3/1B3nq1/P5R1/1PP2PK1/8 w - - 7 39,g2f1 g4d1 b4e1 d1e2 f1g1 e2e1 g1h2 e1f2,1511,77,94,9541,crushing deflection endgame veryLong,#46189
+Ug1F3,2rq2k1/pb4p1/1pnbpr2/3p3Q/3P4/PP3N1R/1BP3PP/R5K1 b - - 1 20,d8e8 h5h8 g8f7 f3g5 f7e7 h8g7,1511,76,94,2869,crushing deflection kingsideAttack long master middlegame,#46190
+FK2P3,r2qr1k1/3n1b1p/3p1ppB/p2P4/1pPQ2BP/8/R4PP1/5RK1 b - - 4 24,d8e7 g4d7 e7d7 d4f6 f7d5 c4d5,1511,82,94,27064,advantage capturingDefender long middlegame,#46191
+AdakP,r2q1rk1/pp1b1ppp/1bn2n2/1B1p4/3N4/N1P1B3/PP3PPP/R2QR1K1 w - - 8 13,a3c2 c6d4 c2d4 b6d4 e3d4 d7b5,1511,75,94,10924,capturingDefender crushing long master opening,#46192
+OZryF,r2q1rk1/pp1b2bp/3p2p1/2pP2P1/2PnPp1N/2N3p1/PP4B1/R1BQ1RK1 w - - 0 17,c1f4 f8f4 f1f4 d8g5,1511,82,93,2542,advantage capturingDefender middlegame short,#46193
+3iFEr,1r6/2Rnkp1p/4p1p1/pp1p4/3q3P/6Q1/1P6/1K2R3 b - - 1 28,e7e8 c7d7 e8d7 g3b8,1511,78,93,2813,advantage capturingDefender discoveredAttack endgame short,#46194
+lQDpV,r1b2rk1/1p3pp1/p3pnq1/3p4/3B1P1Q/1P2P3/7P/R3K1NR b KQ - 2 22,g6h6 h4h6 g7h6 d4f6,1511,78,93,1926,capturingDefender crushing middlegame short,#46195
+GOCn9,2kr1b1r/ppp1pn1p/3qbp2/2Npn3/3P4/2PBP1B1/PP3PPP/R2QK2R w KQ - 7 14,c5e6 e5d3 d1d3 d6e6,1511,77,94,8407,advantage intermezzo opening short,#46196
+vlU31,4kbnr/6pp/p3p3/1pq5/3rN3/8/PPP3PP/R2Q1RK1 w k - 0 17,e4c5 d4d1 f1d1 f8c5,1511,80,95,6301,advantage intermezzo middlegame short,#46197

@@ -18,7 +18,8 @@ import {
 } from '../lib/roguelike.ts'
 import { HOME_TABS, type HomeTab } from '../lib/pages.ts'
 import { timeControlLabel } from '../lib/i18n.ts'
-import { go } from '../lib/router.ts'
+import { go, goToArrival, keepArrival } from '../lib/router.ts'
+import { copyLink, seedUrl } from '../lib/shareLink.ts'
 import { useI18n } from '../lib/useI18n.ts'
 import { buildConfig, useGame, type GameConfig } from '../store/game.ts'
 import {
@@ -51,12 +52,14 @@ export function Onboarding() {
       rival: { name: 'Calibración', piece: 'n', elo: rating, mods: [] },
       color: randomColor(),
     })
+    keepArrival()
     useGame.getState().start(config)
     go('partida')
   }
   const skipCalibration = (rating: number) => {
+    keepArrival()
     useProfile.getState().onboard(rating)
-    go('jugar')
+    goToArrival()
   }
   if (level !== null) {
     return (
@@ -362,8 +365,8 @@ function Roguelike({ clock, setClock, initialSeed }: ClockProps & { initialSeed?
 
   const copySeedLink = (seed?: string) => {
     if (!seed) return
-    const url = `${location.origin}${location.pathname}#/jugar/semilla:${encodeURIComponent(seed)}`
-    void navigator.clipboard?.writeText(url).then(() => {
+    void copyLink(seedUrl(seed)).then((copied) => {
+      if (!copied) return
       setCopiedSeed(true)
       setTimeout(() => setCopiedSeed(false), 1800)
     })

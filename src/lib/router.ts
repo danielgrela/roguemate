@@ -27,3 +27,19 @@ export function decodeParam(param?: string): string | undefined {
 export const go = (route: Route, param?: string) => {
   location.hash = `/${route}${param ? `/${param}` : ''}`
 }
+
+let arrival: string | undefined
+
+/** Un enlace compartido abre la app en un reto, un problema o una semilla; las pantallas de partida no cuentan. */
+export const isArrival = (hash: string) => /^#\/(reto|problemas|jugar)\/./.test(hash)
+
+/** Guarda el enlace con el que se llegó, porque la prueba de nivel cambia la ruta. */
+export function keepArrival() {
+  if (isArrival(location.hash)) arrival = location.hash
+}
+
+/** Al acabar la bienvenida, lleva a lo que pedía el enlace o, si no había, a Jugar. */
+export function goToArrival() {
+  location.hash = arrival ?? '/jugar'
+  arrival = undefined
+}

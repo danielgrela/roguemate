@@ -7,6 +7,15 @@ export default defineConfig({
   base: './',
   build: {
     target: 'es2022',
+    rolldownOptions: {
+      output: {
+        // Divide el banco de puzzles en chunks por banda de ELO para mantener cada archivo muy por debajo del límite PWA de 8 MB.
+        manualChunks(id) {
+          const match = id.replace(/\\/g, '/').match(/\/src\/problems\/lichess-(\d{4}-(?:\d{4}|plus))(?:-[a-z])?\.csv/)
+          if (match) return `problems-${match[1]}`
+        },
+      },
+    },
   },
   plugins: [
     react(),

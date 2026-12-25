@@ -55,6 +55,7 @@ export function pageFor(route: Route, param?: string, current?: Page, playing?: 
       return current?.section === 'mejoras' ? current : { section: 'mejoras', tab: 'upgrades' }
     case 'problemas':
       if (target === 'daily' || target === 'free') return { section: 'problemas', tab: target }
+      if (target && /^\d+$/.test(target)) return { section: 'problemas', tab: 'free' }
       return current?.section === 'problemas' ? current : { section: 'problemas', tab: 'free' }
     case 'perfil':
       return { section: 'perfil', tab: 'perfil' }
