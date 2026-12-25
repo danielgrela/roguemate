@@ -4,7 +4,7 @@ import { ItemSprite } from './ItemSprite.tsx'
 
 const DURATION = { instant: 'un solo uso', match: 'dura esta partida', run: 'permanente' } as const
 
-/** Rareza y duración en palabras: el color del marco solo las refuerza. */
+/** Calidad y duración por escrito: el color del marco solo las refuerza. */
 export const itemMeta = (item: RogueItem) => `${QUALITY_INFO[item.quality].tag}, ${DURATION[item.scope]}`
 
 export function ItemToken({ id, size = 48 }: { id: RogueItemId; size?: number }) {

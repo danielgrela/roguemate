@@ -18,11 +18,11 @@ export { ROGUE_ITEMS }
 export type { MissionCheck, RogueEffect, RogueItem, RogueItemId, RogueMission, RogueQuality, RogueScope, RogueTag }
 
 export const QUALITY_INFO: Record<RogueQuality, { tag: string; weight: number; color: string }> = {
-  0: { tag: 'Común', weight: 45, color: '#6b7796' },
-  1: { tag: 'Buena', weight: 30, color: '#37706f' },
-  2: { tag: 'Rara', weight: 16, color: '#3b78b8' },
-  3: { tag: 'Épica', weight: 7, color: '#8a52b5' },
-  4: { tag: 'Legendaria', weight: 2, color: '#d94a35' },
+  0: { tag: 'Q0', weight: 45, color: '#6b7796' },
+  1: { tag: 'Q1', weight: 30, color: '#37706f' },
+  2: { tag: 'Q2', weight: 16, color: '#3b78b8' },
+  3: { tag: 'Q3', weight: 7, color: '#8a52b5' },
+  4: { tag: 'Q4', weight: 2, color: '#d94a35' },
 }
 
 export const QUALITY_WEIGHTS: Record<RogueQuality, number> = {

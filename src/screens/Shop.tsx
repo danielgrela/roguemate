@@ -114,8 +114,8 @@ function Collection() {
           <option value="unlocked">Conseguidos ({unlocked.size})</option>
           <option value="locked">Por conseguir ({ITEMS.length - unlocked.size})</option>
         </select>
-        <select aria-label="Rareza" value={quality} onChange={(e) => setQuality(e.target.value)}>
-          <option value="all">Cualquier rareza</option>
+        <select aria-label="Calidad" value={quality} onChange={(e) => setQuality(e.target.value)}>
+          <option value="all">Cualquier calidad</option>
           {QUALITIES.map((q) => <option key={q} value={q}>{QUALITY_INFO[q].tag}</option>)}
         </select>
       </div>
