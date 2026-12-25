@@ -1,6 +1,6 @@
 import { decodeParam, type Route } from './router.ts'
 
-export const HOME_TABS = [['run', 'Escalada'], ['roguelike', 'Roguelike'], ['free', 'Normal']] as const
+export const HOME_TABS = [['free', 'Normal'], ['run', 'Escalada'], ['roguelike', 'Roguelike']] as const
 export const PROBLEM_TABS = [['free', 'Libre'], ['daily', 'Diario']] as const
 export const BOOK_TABS = [['road', 'Camino'], ['library', 'Biblioteca']] as const
 export const SHOP_TABS = [['upgrades', 'Ayudas'], ['items', 'Objetos'], ['board', 'Tablero']] as const
@@ -62,7 +62,7 @@ export function pageFor(route: Route, param?: string, current?: Page, playing?: 
       if (target?.startsWith(SEED)) return { section: 'jugar', tab: 'roguelike' }
       if (isHomeTab(target)) return { section: 'jugar', tab: target }
       if (current?.section === 'jugar') return current
-      return { section: 'jugar', tab: isHomeTab(playing) ? playing : 'run' }
+      return { section: 'jugar', tab: isHomeTab(playing) ? playing : 'free' }
   }
 }
 

@@ -64,7 +64,7 @@ El APK queda en `android/app/build/outputs/apk/debug/`. Si no tienes el SDK, el 
 
 ## Cómo se calculan las cosas
 
-**Clasificación de jugadas.** Cada evaluación se convierte en probabilidad de ganar y se mide cuánta pierde la jugada: menos de 2 puntos es excelente, hasta 5 buena, hasta 10 imprecisión, hasta 20 error y, a partir de ahí, error grave. Es *genial* si era la única buena y no resultaba obvia (recapturar, salvar una pieza atacada o apartar el rey de un jaque no cuentan), y *brillante* si entrega una pieza por voluntad propia, pudiendo no perderla, sin que la partida estuviera ya ganada. Durante la partida no se ve: aparece en el análisis, salvo que compres la mejora pasiva Veredicto. Son criterios propios: no coinciden siempre con los de otras webs.
+**Clasificación de jugadas.** Cada evaluación se convierte en probabilidad de ganar y se mide cuánta pierde la jugada: menos de 2 puntos es excelente, hasta 5 buena, hasta 10 imprecisión, hasta 20 error y, a partir de ahí, error grave. Es *genial* si era la única buena y no resultaba obvia (recapturar, salvar una pieza atacada o apartar el rey de un jaque no cuentan), y *brillante* si entrega una pieza por voluntad propia, pudiendo no perderla, sin que la partida estuviera ya ganada. Durante la partida no se ve: aparece en el análisis y en la prueba de nivel, salvo que compres la mejora pasiva Veredicto. Son criterios propios: no coinciden siempre con los de otras webs.
 
 **Puntos.** Se suman los de cada jugada (25 una brillante, 10 una genial, 3 la mejor…) y los del resultado, y se multiplican según el ELO del rival y lo lejos que esté del tuyo. Con la partida decidida solo puntúan las jugadas geniales y brillantes, y una jugada soplada por la pista no da nada.
 

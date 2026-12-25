@@ -8,7 +8,7 @@ import { Panes, type SectionProps } from '../components/Pager.tsx'
 import { Pedestal, Stairs } from '../components/Stairs.tsx'
 import { ConfirmLink, Fold, Piece, Points, Tabs } from '../components/ui.tsx'
 import { MIN_ELO, PERSONALITIES } from '../lib/bot.ts'
-import { eloPresets, modeMaxElo, recommendedElo, type RecommendMode } from '../lib/calibration.ts'
+import { CALIBRATION_MIN_MOVES, eloPresets, modeMaxElo, recommendedElo, type RecommendMode } from '../lib/calibration.ts'
 import { chess960Fen, SAVE_SCENARIOS, type SaveScenario } from '../lib/chess960.ts'
 import { randomRivalName, rivalTierForElo } from '../lib/rivals.ts'
 import { BASE_LIVES, BOSS_RULES, MODS, relicById, TIME_CONTROLS, type Rival } from '../lib/rogue.ts'
@@ -44,6 +44,7 @@ export function Onboarding() {
     [t('welcome.l3'), 1200],
     [t('welcome.l4'), 1600],
   ]
+  const [level, setLevel] = useState<number | null>(null)
   const startCalibration = (rating: number) => {
     const config = buildConfig({
       mode: 'calibration',
@@ -53,6 +54,24 @@ export function Onboarding() {
     useGame.getState().start(config)
     go('partida')
   }
+  const skipCalibration = (rating: number) => {
+    useProfile.getState().onboard(rating)
+    go('jugar')
+  }
+  if (level !== null) {
+    return (
+      <main className="home welcome">
+        <section className="home-text">
+          <h1>{t('welcome.testQuestion')}</h1>
+          <p>{t('welcome.testText', { n: CALIBRATION_MIN_MOVES })}</p>
+          <button className="btn primary big" onClick={() => startCalibration(level)}>{t('welcome.testYes')}</button>
+          <button className="btn" onClick={() => skipCalibration(level)}>{t('welcome.testNo', { n: level })}</button>
+          <button className="link" onClick={() => setLevel(null)}>{t('welcome.changeLevel')}</button>
+        </section>
+        <Stairs position={0} />
+      </main>
+    )
+  }
   return (
     <main className="home welcome">
       <section className="home-text">
@@ -61,7 +80,7 @@ export function Onboarding() {
         <h2>{t('welcome.question')}</h2>
         <div className="choices">
           {levels.map(([title, rating]) => (
-            <button key={rating} className="choice" onClick={() => startCalibration(rating)}>
+            <button key={rating} className="choice" onClick={() => setLevel(rating)}>
               {title}
               <small>{t('welcome.approxElo', { n: rating })}</small>
             </button>

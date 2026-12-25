@@ -67,13 +67,18 @@ const ES = {
   'common.dayStreakMany': '{n} días seguidos',
 
   // Bienvenida
-  'welcome.subtitle': 'Sube la escalera a base de ajedrez. Primero una partida corta para medir tu nivel.',
+  'welcome.subtitle': 'Sube la escalera a base de ajedrez. Dinos tu nivel y te buscamos rival.',
   'welcome.question': '¿Cuánto juegas?',
   'welcome.l1': 'Estoy aprendiendo',
   'welcome.l2': 'Juego a veces',
   'welcome.l3': 'Juego bastante',
   'welcome.l4': 'Juego en un club',
   'welcome.approxElo': 'Unos {n} ELO',
+  'welcome.testQuestion': '¿Medimos tu nivel?',
+  'welcome.testText': 'Una partida de al menos {n} jugadas ajusta tu ELO según cómo juegas. También puedes hacerla más tarde desde Perfil.',
+  'welcome.testYes': 'Hacer la prueba',
+  'welcome.testNo': 'Empezar con {n} ELO',
+  'welcome.changeLevel': 'Cambiar nivel',
 
   // Jugar (Home)
   'home.climb.title': 'Escalada',
@@ -340,13 +345,18 @@ const EN: Record<I18nKey, string> = {
   'common.dayStreakMany': '{n} day streak',
 
   // Onboarding
-  'welcome.subtitle': 'Climb the stairs with chess. First, a short game to gauge your level.',
+  'welcome.subtitle': 'Climb the stairs with chess. Tell us your level and we’ll find you a rival.',
   'welcome.question': 'How much do you play?',
   'welcome.l1': 'Just learning',
   'welcome.l2': 'Casual player',
   'welcome.l3': 'Regular player',
   'welcome.l4': 'Club player',
   'welcome.approxElo': 'Around {n} ELO',
+  'welcome.testQuestion': 'Shall we measure your level?',
+  'welcome.testText': 'A game of at least {n} moves sets your ELO from how you play. You can also do it later from Profile.',
+  'welcome.testYes': 'Take the test',
+  'welcome.testNo': 'Start at {n} ELO',
+  'welcome.changeLevel': 'Change level',
 
   // Home
   'home.climb.title': 'Climb',

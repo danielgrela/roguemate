@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { neighbour, pageFor, PAGES, swipeTarget, type Page } from '../src/lib/pages.ts'
 
-const run: Page = { section: 'jugar', tab: 'run' }
+const free: Page = { section: 'jugar', tab: 'free' }
 
 describe('páginas', () => {
   it('recorre las pestañas y sigue con la sección vecina', () => {
-    const trip: Page[] = [run]
-    for (let next = neighbour(run, 1); next; next = neighbour(next, 1)) trip.push(next)
+    const trip: Page[] = [free]
+    for (let next = neighbour(free, 1); next; next = neighbour(next, 1)) trip.push(next)
     expect(trip.map((p) => p.tab)).toEqual(PAGES.map((p) => p.tab))
     expect(neighbour({ section: 'mejoras', tab: 'upgrades' }, -1)).toEqual({ section: 'jugadas', tab: 'library' })
-    expect(neighbour(run, -1)).toBeUndefined()
+    expect(neighbour(free, -1)).toBeUndefined()
   })
 
   it('abre la pestaña que pide el enlace', () => {
@@ -25,9 +25,9 @@ describe('páginas', () => {
   it('sin pestaña en el enlace conserva la actual de la sección o abre la primera', () => {
     const items: Page = { section: 'mejoras', tab: 'items' }
     expect(pageFor('mejoras', undefined, items)).toBe(items)
-    expect(pageFor('mejoras', undefined, run)).toEqual({ section: 'mejoras', tab: 'upgrades' })
+    expect(pageFor('mejoras', undefined, free)).toEqual({ section: 'mejoras', tab: 'upgrades' })
     expect(pageFor('jugar', undefined, undefined, 'roguelike')).toEqual({ section: 'jugar', tab: 'roguelike' })
-    expect(pageFor('jugar', undefined, undefined, 'calibration')).toEqual(run)
+    expect(pageFor('jugar', undefined, undefined, 'calibration')).toEqual(free)
   })
 
   it('pasa de página con un gesto rápido o largo, y vuelve si no', () => {

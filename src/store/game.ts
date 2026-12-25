@@ -158,10 +158,11 @@ const silenced = (c: GameConfig) => c.pureBonus || c.rival.mods.includes('silenc
 
 /**
  * La valoración de las jugadas se reserva para el análisis; en partida solo la enseña la mejora Veredicto.
+ * La prueba de nivel la enseña siempre: de ella sale el ELO que se va estimando.
  * Todo lo que delate si una jugada fue buena o mala (insignia, sonido, frase del rival) debe consultar esto.
  */
 export const showsVerdict = (c: GameConfig, upgrades: Upgrades) =>
-  upgrades.verdict > 0 && c.mode !== 'calibration' && c.curse !== 'blind_eval' && !silenced(c)
+  c.mode === 'calibration' || (upgrades.verdict > 0 && c.curse !== 'blind_eval' && !silenced(c))
 
 export function effectiveElo(
   baseElo: number,
