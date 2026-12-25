@@ -1,0 +1,15 @@
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "chessrun",
+  "compatibility_date": "2026-12-01",
+  // Sin `main`: solo se sirven los archivos de dist/, no hay código en el servidor.
+  "assets": {
+    "directory": "./dist"
+  },
+  // La zona danielgrela.com tiene que estar en la misma cuenta; Cloudflare crea el DNS y el certificado.
+  "routes": [{ "pattern": "chessrun.danielgrela.com", "custom_domain": true }],
+  // El progreso se guarda por origen: una segunda dirección pública lo partiría en dos.
+  "workers_dev": false,
+  // Con un dominio propio y workers.dev apagado, las URL de prueba por rama hay que pedirlas.
+  "preview_urls": true
+}

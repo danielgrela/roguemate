@@ -1,0 +1,4 @@
+# Vite pone un hash del contenido en estos nombres, así que nunca cambian.
+# El resto (index.html, sw.js, engine/) conserva la revalidación por defecto para recibir las versiones nuevas.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
