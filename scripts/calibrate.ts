@@ -1,31 +1,9 @@
 // Enfrenta niveles vecinos del rival y compara el resultado con el que predice la fórmula ELO.
 // Uso: npm run calibrate -- [partidas por emparejamiento]
-import { createRequire } from 'node:module'
 import { Chess } from 'chess.js'
 import { botPlan, pickMove } from '../src/lib/bot.ts'
-import { Engine, type Transport } from '../src/lib/uci.ts'
-
-const require = createRequire(import.meta.url)
-const createStockfish = require('stockfish') as (
-  engine: string,
-  cb: (line: string) => void,
-) => { processCommand(cmd: string): void }
-
-function nodeTransport(): Transport {
-  let onLine: (line: string) => void = () => {}
-  const pending: string[] = []
-  let ready = false
-  const sf = createStockfish('lite-single', (line) => onLine(line))
-  setTimeout(() => {
-    ready = true
-    pending.forEach((c) => sf.processCommand(c))
-  }, 1500)
-  return {
-    send: (cmd) => (ready ? sf.processCommand(cmd) : void pending.push(cmd)),
-    onLine: (cb) => (onLine = cb),
-    onError: () => {},
-  }
-}
+import { Engine } from '../src/lib/uci.ts'
+import { nodeTransport } from './node-engine.ts'
 
 const engine = new Engine(nodeTransport())
 

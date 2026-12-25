@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-export type Route = 'jugar' | 'jugadas' | 'mejoras' | 'perfil' | 'partida' | 'analisis' | 'repaso' | 'reto'
+export type Route = 'jugar' | 'problemas' | 'jugadas' | 'mejoras' | 'perfil' | 'partida' | 'analisis' | 'repaso' | 'reto'
 
 const subscribe = (cb: () => void) => {
   window.addEventListener('hashchange', cb)

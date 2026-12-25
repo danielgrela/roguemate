@@ -1,6 +1,7 @@
 import { Chess, validateFen } from 'chess.js'
 import { useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
+import { EloChart } from '../components/EloChart.tsx'
 import { Icon } from '../components/Icon.tsx'
 import { ItemSprite } from '../components/ItemSprite.tsx'
 import { ConfirmLink, Fold, Piece, Points } from '../components/ui.tsx'
@@ -115,19 +116,6 @@ function eloPiece(elo: number): 'p' | 'n' | 'b' | 'r' | 'q' | 'k' {
 
 const days = (n: number) => `${n} ${n === 1 ? 'día seguido' : 'días seguidos'}`
 const percent = (wins: number, total: number) => (total ? `${Math.round((wins / total) * 100)} %` : '–')
-
-function EloChart({ history, current, pace }: { history: { date: number; elo: number }[]; current: number; pace: string }) {
-  if (history.length < 2) return <p>Aquí verás cómo cambia tu ELO {pace}.</p>
-  const values = history.map((p) => p.elo)
-  const min = Math.min(...values) - 25
-  const span = Math.max(...values) + 25 - min
-  const coords = values.map((elo, i) => `${(i / (values.length - 1)) * 100},${100 - ((elo - min) / span) * 100}`).join(' ')
-  return (
-    <svg className="elo-chart" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={`Evolución de tu ELO ${pace}. Ahora: ${current}`}>
-      <polyline points={coords} />
-    </svg>
-  )
-}
 
 function Activity({ dates }: { dates: readonly string[] }) {
   const active = new Set(dates)

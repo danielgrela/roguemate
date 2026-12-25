@@ -3,6 +3,8 @@ import { persist } from 'zustand/middleware'
 import type { MoveClass } from '../lib/classify.ts'
 import { PIECE_SETS, type PieceSetId } from '../lib/pieces.ts'
 import { newRating, type Outcome } from '../lib/points.ts'
+import { rateProblem, START_DEVIATION, type Skill } from '../lib/problemRating.ts'
+import type { ProblemEntry } from '../lib/problems.ts'
 import {
   advanceRun, DEFAULT_TIME_CONTROL, isLoadoutUpgrade, MAX_EQUIPPED, newRun, NO_UPGRADES, RUN_COMPLETE_POINTS,
   sanitizeEquipped, takeRelic, THEMES, TIME_CONTROL_IDS, UPGRADES, upgradeCost,
@@ -107,6 +109,32 @@ export interface Puzzle {
   nextReview?: number
 }
 
+/** Sección Problemas: su ELO va aparte del de las partidas. */
+export interface ProblemProgress {
+  /** Sin valor hasta el primer problema: se empieza con el nivel que se tenga jugando. */
+  rating: number | null
+  /** Desviación del ELO (ver `problemRating.ts`). */
+  deviation: number
+  peak: number
+  attempts: number
+  solved: number
+  streak: number
+  bestStreak: number
+  /** Del más antiguo al más reciente. */
+  seen: string[]
+  history: { date: number; elo: number }[]
+}
+
+export const PROBLEM_POINTS = 5
+
+type ProblemProfile = { problems: ProblemProgress; rating: number }
+export const problemElo = (p: ProblemProfile) => p.problems.rating ?? p.rating
+export const problemSkill = (p: ProblemProfile): Skill => ({
+  rating: problemElo(p),
+  deviation: p.problems.deviation,
+  date: p.problems.history.at(-1)?.date,
+})
+
 export const SRS_INTERVAL_DAYS = [1, 3, 7] as const
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -179,6 +207,7 @@ interface ProfileData {
   hallOfFame: RogueBuildRecord[]
   games: SavedGame[]
   puzzles: Puzzle[]
+  problems: ProblemProgress
   eloHistory: { date: number; elo: number }[]
   eloHistoryByTime: EloHistoryByTime
   run: Run | null
@@ -237,6 +266,8 @@ interface ProfileActions {
   saveReview(id: string, review: NonNullable<SavedGame['review']>): void
   deleteGame(id: string): void
   solvePuzzle(id: string, points: number): void
+  /** Apunta el primer intento y devuelve cuánto cambia el ELO. Repetir un problema ya visto no puntúa. */
+  recordProblem(problem: ProblemEntry, solved: boolean): number
   setSettings(s: Partial<Settings>): void
   restore(data: unknown): void
   reset(): void
@@ -266,6 +297,7 @@ const INITIAL: ProfileData = {
   hallOfFame: [],
   games: [],
   puzzles: [],
+  problems: { rating: null, deviation: START_DEVIATION, peak: 0, attempts: 0, solved: 0, streak: 0, bestStreak: 0, seen: [], history: [] },
   eloHistory: [],
   eloHistoryByTime: makeEloHistories(),
   run: null,
@@ -747,6 +779,41 @@ export const useProfile = create<ProfileData & ProfileActions>()(
           }
         }),
 
+      recordProblem: (problem, solved) => {
+        const { id } = problem
+        const s = get()
+        const p = s.problems
+        const seen = [...p.seen.filter((x) => x !== id), id]
+        const activityDates = recordToday(s.activityDates)
+        if (p.seen.includes(id)) {
+          set({ problems: { ...p, seen }, activityDates })
+          return 0
+        }
+        const before = problemElo(s)
+        const streak = solved ? p.streak + 1 : 0
+        const points = solved ? PROBLEM_POINTS : 0
+        const now = Date.now()
+        const { rating: elo, deviation } = rateProblem(problemSkill(s), problem, solved, now)
+        const history = p.history.length ? p.history : [{ date: now, elo: before }]
+        set({
+          problems: {
+            rating: elo,
+            deviation,
+            peak: Math.max(p.peak, before, elo),
+            attempts: p.attempts + 1,
+            solved: p.solved + (solved ? 1 : 0),
+            streak,
+            bestStreak: Math.max(p.bestStreak, streak),
+            seen,
+            history: [...history, { date: now, elo }].slice(-80),
+          },
+          points: s.points + points,
+          lifetime: s.lifetime + points,
+          activityDates,
+        })
+        return elo - before
+      },
+
       setSettings: (settings) => set((s) => ({ settings: { ...s.settings, ...settings } })),
       restore: (data) => {
         if (!isProfile(data)) throw new Error('El archivo no es una copia de ChessRun.')
@@ -770,6 +837,7 @@ export const useProfile = create<ProfileData & ProfileActions>()(
         known.activityDates = Array.isArray(data.activityDates) ? data.activityDates : []
         known.hallOfFame = Array.isArray(data.hallOfFame) ? data.hallOfFame : []
         known.stats = { ...INITIAL.stats, ...data.stats }
+        known.problems = { ...INITIAL.problems, ...data.problems }
         set(known)
       },
       reset: () => set(INITIAL),
@@ -819,6 +887,7 @@ export const useProfile = create<ProfileData & ProfileActions>()(
           eloHistoryByTime,
           roguelikeRun: rr,
           stats: { ...current.stats, ...s.stats },
+          problems: { ...current.problems, ...s.problems },
           settings: { ...current.settings, ...s.settings },
         }
       },

@@ -11,6 +11,7 @@ export type ShopTab = (typeof SHOP_TABS)[number][0]
 /** Una pantalla a la que se llega deslizando: una pestaña, o la sección entera si no tiene pestañas. */
 export type Page =
   | { section: 'jugar'; tab: HomeTab }
+  | { section: 'problemas'; tab: 'problemas' }
   | { section: 'jugadas'; tab: BookTab }
   | { section: 'mejoras'; tab: ShopTab }
   | { section: 'perfil'; tab: 'perfil' }
@@ -19,6 +20,7 @@ export type Section = Page['section']
 /** De izquierda a derecha, en el mismo orden que el menú y las pestañas. */
 export const PAGES: readonly Page[] = [
   ...HOME_TABS.map(([tab]) => ({ section: 'jugar', tab }) as const),
+  { section: 'problemas', tab: 'problemas' },
   ...BOOK_TABS.map(([tab]) => ({ section: 'jugadas', tab }) as const),
   ...SHOP_TABS.map(([tab]) => ({ section: 'mejoras', tab }) as const),
   { section: 'perfil', tab: 'perfil' },
@@ -49,6 +51,8 @@ export function pageFor(route: Route, param?: string, current?: Page, playing?: 
       return current?.section === 'jugadas' ? current : { section: 'jugadas', tab: 'road' }
     case 'mejoras':
       return current?.section === 'mejoras' ? current : { section: 'mejoras', tab: 'upgrades' }
+    case 'problemas':
+      return { section: 'problemas', tab: 'problemas' }
     case 'perfil':
       return { section: 'perfil', tab: 'perfil' }
     default:

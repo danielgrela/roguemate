@@ -13,6 +13,7 @@ import { useProfile, useUnlocks } from './store/profile.ts'
 
 const BookScreen = lazy(() => import('./screens/Book.tsx').then((m) => ({ default: m.BookScreen })))
 const GameScreen = lazy(() => import('./screens/Game.tsx').then((m) => ({ default: m.GameScreen })))
+const ProblemsScreen = lazy(() => import('./screens/Problems.tsx').then((m) => ({ default: m.ProblemsScreen })))
 const ProfileScreen = lazy(() => import('./screens/Profile.tsx').then((m) => ({ default: m.ProfileScreen })))
 const ReviewScreen = lazy(() => import('./screens/Review.tsx').then((m) => ({ default: m.ReviewScreen })))
 const ShopScreen = lazy(() => import('./screens/Shop.tsx').then((m) => ({ default: m.ShopScreen })))
@@ -21,11 +22,12 @@ const ChallengeScreen = lazy(() => import('./screens/Challenge.tsx').then((m) =>
 
 /** Trae por adelantado las secciones a las que se llega deslizando: si no, asomarían vacías la primera vez. */
 const preload = () => Promise.all([
-  import('./screens/Book.tsx'), import('./screens/Shop.tsx'), import('./screens/Profile.tsx'),
+  import('./screens/Problems.tsx'), import('./screens/Book.tsx'), import('./screens/Shop.tsx'), import('./screens/Profile.tsx'),
 ]).catch(() => {}) // Sin conexión y sin caché, `lazy` volverá a intentarlo al abrirlas.
 
 const NAV = [
   { route: 'jugar', label: 'Jugar', piece: 'p' },
+  { route: 'problemas', label: 'Problemas', piece: 'r' },
   { route: 'jugadas', label: 'Jugadas', piece: 'n' },
   { route: 'mejoras', label: 'Mejoras', piece: 'q' },
   { route: 'perfil', label: 'Perfil', piece: 'k' },
@@ -74,6 +76,7 @@ function renderSection(section: Page['section'], props: SectionProps<string>, pa
   const target = decodeParam(param)
   switch (section) {
     case 'jugar': return <HomeScreen {...own<HomeTab>()} seed={target?.startsWith(SEED) ? target.slice(SEED.length) : undefined} />
+    case 'problemas': return <Panes panes={props.panes}>{() => <ProblemsScreen />}</Panes>
     case 'jugadas': return <BookScreen {...own<BookTab>()} opening={target} />
     case 'mejoras': return <ShopScreen {...own<ShopTab>()} />
     case 'perfil': return <Panes panes={props.panes}>{() => <ProfileScreen />}</Panes>
