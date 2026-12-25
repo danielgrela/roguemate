@@ -4,6 +4,7 @@ import { Icon, type IconName } from '../components/Icon.tsx'
 import { ItemSprite } from '../components/ItemSprite.tsx'
 import type { SpriteName } from '../lib/itemSprites.ts'
 import { ItemChoice, ItemList } from '../components/RogueItem.tsx'
+import { Panes, type SectionProps } from '../components/Pager.tsx'
 import { Pedestal, Stairs } from '../components/Stairs.tsx'
 import { ConfirmLink, Fold, Piece, Points, Tabs } from '../components/ui.tsx'
 import { MIN_ELO, PERSONALITIES } from '../lib/bot.ts'
@@ -15,7 +16,8 @@ import {
   activeSynergies, CURSES, dailyDateKey, normalizeSeedCode, ROGUE_CLASS_LIST, ROGUE_CLASSES, SYNERGIES,
   type RogueClassId,
 } from '../lib/roguelike.ts'
-import { decodeParam, go } from '../lib/router.ts'
+import { HOME_TABS, type HomeTab } from '../lib/pages.ts'
+import { go } from '../lib/router.ts'
 import { buildConfig, useGame, type GameConfig } from '../store/game.ts'
 import { useProfile } from '../store/profile.ts'
 
@@ -562,24 +564,11 @@ function Free({ rating, elo, setElo, clock, setClock }: ClockProps & { rating: n
   )
 }
 
-const MODES = [['run', 'Escalada'], ['roguelike', 'Roguelike'], ['free', 'Partida normal']] as const
-type HomeMode = (typeof MODES)[number][0]
-const isHomeMode = (v?: string): v is HomeMode => MODES.some(([id]) => id === v)
-
-export function HomeScreen({ tab }: { tab?: string }) {
+export function HomeScreen({ panes, onTab, seed }: SectionProps<HomeTab> & { seed?: string }) {
   const { run, roguelikeRun, ratings } = useProfile(
     useShallow((p) => ({ run: p.run, roguelikeRun: p.roguelikeRun, ratings: p.ratings })),
   )
-  const decodedTab = decodeParam(tab)
-  const initialSeed = decodedTab?.startsWith('semilla:') ? decodedTab.slice('semilla:'.length) : undefined
   const game = useGame((s) => (s.status === 'playing' || s.status === 'mated' ? s.config : null))
-  const [mode, setMode] = useState<HomeMode>(
-    initialSeed ? 'roguelike' : isHomeMode(decodedTab) ? decodedTab : isHomeMode(game?.mode) ? game.mode : 'run',
-  )
-  useEffect(() => {
-    if (initialSeed) setMode('roguelike')
-    else if (isHomeMode(decodedTab)) setMode(decodedTab)
-  }, [decodedTab, initialSeed])
   const [clock, setClock] = useState(2) // Rápida 10 por defecto
   const rating = ratings[TIME_CONTROLS[clock].id]
   const recFree = recommendedElo('free', rating)
@@ -587,34 +576,38 @@ export function HomeScreen({ tab }: { tab?: string }) {
   useEffect(() => {
     setElo(recFree)
   }, [recFree])
-  // Solo puede haber una partida abierta; las otras modalidades esperan a que se cierre.
-  const busy = game && game.mode !== mode ? game : mode === 'free' ? game : null
   const active = run?.stage === 'choose' || run?.stage === 'playing'
 
-  return (
-    <div className="home">
-      <Tabs label="Modo de juego" tabs={MODES} value={mode} onChange={setMode} />
-      <section className="home-text">
-        {busy ? (
-          <>
-            <h1 className="huge">Tienes una partida a medias</h1>
-            <p>Contra {busy.rival.name}.</p>
-            <button className="btn primary big" onClick={() => go('partida')}>Continuar</button>
-            <StartOver mode={busy.mode} />
-          </>
-        ) : mode === 'run' ? (
-          <Climb clock={clock} setClock={setClock} />
-        ) : mode === 'roguelike' ? (
-          <Roguelike clock={clock} setClock={setClock} initialSeed={initialSeed} />
+  const content = (mode: HomeTab) => {
+    // Solo puede haber una partida abierta; las otras modalidades esperan a que se cierre.
+    const busy = game && game.mode !== mode ? game : mode === 'free' ? game : null
+    return (
+      <div className="home">
+        <Tabs label="Modo de juego" tabs={HOME_TABS} value={mode} onChange={onTab} />
+        <section className="home-text">
+          {busy ? (
+            <>
+              <h1 className="huge">Tienes una partida a medias</h1>
+              <p>Contra {busy.rival.name}.</p>
+              <button className="btn primary big" onClick={() => go('partida')}>Continuar</button>
+              <StartOver mode={busy.mode} />
+            </>
+          ) : mode === 'run' ? (
+            <Climb clock={clock} setClock={setClock} />
+          ) : mode === 'roguelike' ? (
+            <Roguelike clock={clock} setClock={setClock} initialSeed={seed} />
+          ) : (
+            <Free rating={rating} elo={elo} setElo={setElo} clock={clock} setClock={setClock} />
+          )}
+        </section>
+        {mode === 'run' ? (
+          <Stairs position={run?.path.length ?? 0} rival={active ? run!.options[0].piece : undefined} fallen={run?.stage === 'lost'} />
         ) : (
-          <Free rating={rating} elo={elo} setElo={setElo} clock={clock} setClock={setClock} />
+          <Pedestal type={mode === 'roguelike' ? (roguelikeRun?.rival.piece ?? 'q') : rivalTierForElo(elo).piece} />
         )}
-      </section>
-      {mode === 'run' ? (
-        <Stairs position={run?.path.length ?? 0} rival={active ? run!.options[0].piece : undefined} fallen={run?.stage === 'lost'} />
-      ) : (
-        <Pedestal type={mode === 'roguelike' ? (roguelikeRun?.rival.piece ?? 'q') : rivalTierForElo(elo).piece} />
-      )}
-    </div>
-  )
+      </div>
+    )
+  }
+
+  return <Panes panes={panes}>{content}</Panes>
 }

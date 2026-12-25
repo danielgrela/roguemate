@@ -4,12 +4,14 @@ import { useShallow } from 'zustand/react/shallow'
 import { Board } from '../components/Board.tsx'
 import { Icon } from '../components/Icon.tsx'
 import { ItemToken } from '../components/RogueItem.tsx'
+import { activeTab, Panes, type SectionProps } from '../components/Pager.tsx'
 import { Road } from '../components/Road.tsx'
 import { Sheet, Tabs } from '../components/ui.tsx'
 import { figurine, lineStates, uciParts } from '../lib/chess.ts'
 import { ENDGAMES, type EndgameDrill } from '../lib/endgames.ts'
 import { openingGroups } from '../lib/openings.ts'
 import { LESSONS, nextLesson, type Lesson } from '../lib/road.ts'
+import { BOOK_TABS, LESSON, type BookTab } from '../lib/pages.ts'
 import { missionForOpening } from '../lib/roguelike.ts'
 import { go } from '../lib/router.ts'
 import { play } from '../lib/sound.ts'
@@ -20,8 +22,6 @@ import { LessonScreen } from './Lesson.tsx'
 const GROUPS = openingGroups()
 const ALL_LINES = GROUPS.flatMap((g) => g.lines.map((l) => ({ ...l, groupTitle: g.name })))
 
-const TABS = [['road', 'Camino'], ['library', 'Biblioteca']] as const
-type BookTab = (typeof TABS)[number][0]
 type LibraryFilter = 'all' | 'repertoire' | 'done' | 'todo' | 'unlock'
 
 function findOpening(target?: string): string {
@@ -43,29 +43,31 @@ function Row({ name, done, selected, onClick }: { name: string; done?: string; s
   )
 }
 
-/** Prefijo de ruta de una lección: así «atrás» sale de ella en vez de cerrar la sección. */
-const LESSON = 'leccion:'
 /** Prefijo de ruta de un final: al terminar de jugarlo se vuelve a su ficha. */
 const ENDGAME = 'final:'
 const findEndgame = (target?: string) => (target?.startsWith(ENDGAME) ? ENDGAMES.find((d) => ENDGAME + d.id === target) : undefined) ?? null
 const openLesson = (l: Lesson) => go('jugadas', encodeURIComponent(LESSON + l.name))
 
-export function BookScreen({ opening }: { opening?: string }) {
+type BookProps = SectionProps<BookTab> & { opening?: string }
+
+export function BookScreen({ opening, ...section }: BookProps) {
   const { practicedOpenings, markOpeningPracticed } = useProfile(
     useShallow((p) => ({ practicedOpenings: p.practicedOpenings, markOpeningPracticed: p.markOpeningPracticed })),
   )
   const lesson = opening?.startsWith(LESSON) ? LESSONS.find((l) => l.name === opening.slice(LESSON.length)) : undefined
   const learn = useCallback(() => { if (lesson) markOpeningPracticed(lesson.name) }, [lesson, markOpeningPracticed])
-  if (!lesson) return <BookTabs opening={opening?.startsWith(LESSON) ? undefined : opening} />
+  if (!lesson) return <BookTabs {...section} opening={opening?.startsWith(LESSON) ? undefined : opening} />
   return (
-    <LessonScreen
-      key={lesson.name}
-      lesson={lesson}
-      following={nextLesson(new Set([...practicedOpenings, lesson.name]))}
-      onLearned={learn}
-      onOpen={openLesson}
-      onClose={() => go('jugadas')}
-    />
+    <div className="pane">
+      <LessonScreen
+        key={lesson.name}
+        lesson={lesson}
+        following={nextLesson(new Set([...practicedOpenings, lesson.name]))}
+        onLearned={learn}
+        onOpen={openLesson}
+        onClose={() => go('jugadas')}
+      />
+    </div>
   )
 }
 
@@ -98,7 +100,7 @@ function RoadTab({ practiced, onLibrary }: { practiced: ReadonlySet<string>; onL
   )
 }
 
-function BookTabs({ opening }: { opening?: string }) {
+function BookTabs({ panes, onTab, opening }: BookProps) {
   const { games, unlockedRogueItems, practicedOpenings, repertoire, completedEndgames, markOpeningPracticed, toggleRepertoire } = useProfile(
     useShallow((p) => ({
       games: p.games,
@@ -115,7 +117,7 @@ function BookTabs({ opening }: { opening?: string }) {
   const repSet = useMemo(() => new Set(repertoire), [repertoire])
   const doneEndgames = useMemo(() => new Set(completedEndgames), [completedEndgames])
 
-  const [tab, setTab] = useState<BookTab>(opening ? 'library' : 'road')
+  const tab = activeTab(panes)
   /** Final elegido; sin él, la ficha muestra la apertura `name`. */
   const [drill, setDrill] = useState(() => findEndgame(opening))
   const [name, setName] = useState(() => findOpening(opening))
@@ -130,7 +132,6 @@ function BookTabs({ opening }: { opening?: string }) {
 
   useEffect(() => {
     if (!opening) return
-    setTab('library')
     const endgame = findEndgame(opening)
     setDrill(endgame)
     if (!endgame) setName(findOpening(opening))
@@ -270,20 +271,17 @@ function BookTabs({ opening }: { opening?: string }) {
   )
   const searching = filter !== 'all' || !!query.trim()
 
-  const tabs = <Tabs label="Qué aprender" tabs={TABS} value={tab} onChange={setTab} />
-  if (tab === 'road') {
-    return (
-      <div className="path">
-        {tabs}
-        <RoadTab practiced={practiced} onLibrary={(n) => { choose(n); setTab('library'); scrollTo(0, 0) }} />
-      </div>
-    )
-  }
-
-  return (
+  const tabs = (current: BookTab) => <Tabs label="Qué aprender" tabs={BOOK_TABS} value={current} onChange={onTab} />
+  const road = () => (
+    <div className="path">
+      {tabs('road')}
+      <RoadTab practiced={practiced} onLibrary={(n) => { choose(n); onTab('library'); scrollTo(0, 0) }} />
+    </div>
+  )
+  const library = () => (
     <div className="book">
-      {tabs}
-      <section className="book-board">
+      {tabs('library')}
+      <section className="book-board" data-no-swipe={practicing || undefined}>
         <Board
           fen={drill ? drill.fen : fen}
           orientation={drill ? drill.color : practicing ? practiceColor : 'w'}
@@ -386,4 +384,6 @@ function BookTabs({ opening }: { opening?: string }) {
       </section>
     </div>
   )
+
+  return <Panes panes={panes}>{(t) => (t === 'road' ? road() : library())}</Panes>
 }

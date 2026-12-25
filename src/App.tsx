@@ -1,10 +1,12 @@
-import { lazy, Suspense, useEffect, useLayoutEffect } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
+import { Panes, useSwipe, type Pane, type SectionProps } from './components/Pager.tsx'
 import { ItemToken } from './components/RogueItem.tsx'
 import { Piece, Points } from './components/ui.tsx'
+import { LESSON, pageFor, pageIndex, SEED, type BookTab, type HomeTab, type Page, type ShopTab } from './lib/pages.ts'
 import { LAST_RANK, THEMES } from './lib/rogue.ts'
 import { rogueItemById } from './lib/roguelike.ts'
-import { decodeParam, useRoute, type Route } from './lib/router.ts'
+import { decodeParam, go, useRoute, type Route } from './lib/router.ts'
 import { HomeScreen, Onboarding } from './screens/Home.tsx'
 import { useGame } from './store/game.ts'
 import { useProfile, useUnlocks } from './store/profile.ts'
@@ -16,6 +18,11 @@ const ReviewScreen = lazy(() => import('./screens/Review.tsx').then((m) => ({ de
 const ShopScreen = lazy(() => import('./screens/Shop.tsx').then((m) => ({ default: m.ShopScreen })))
 const TrainScreen = lazy(() => import('./screens/Train.tsx').then((m) => ({ default: m.TrainScreen })))
 const ChallengeScreen = lazy(() => import('./screens/Challenge.tsx').then((m) => ({ default: m.ChallengeScreen })))
+
+/** Trae por adelantado las secciones a las que se llega deslizando: si no, asomarían vacías la primera vez. */
+const preload = () => Promise.all([
+  import('./screens/Book.tsx'), import('./screens/Shop.tsx'), import('./screens/Profile.tsx'),
+]).catch(() => {}) // Sin conexión y sin caché, `lazy` volverá a intentarlo al abrirlas.
 
 const NAV = [
   { route: 'jugar', label: 'Jugar', piece: 'p' },
@@ -54,19 +61,49 @@ function UnlockToast() {
 
 function renderScreen(route: Route, param?: string) {
   switch (route) {
-    case 'jugadas': return <BookScreen opening={decodeParam(param)} />
-    case 'mejoras': return <ShopScreen />
-    case 'perfil': return <ProfileScreen />
     case 'partida': return <GameScreen />
     case 'analisis': return <ReviewScreen id={param} />
     case 'repaso': return <TrainScreen rush={param === 'racha'} />
     case 'reto': return <ChallengeScreen key={param} payload={param} />
-    default: return <HomeScreen tab={param} />
   }
 }
 
-export function App() {
+function renderSection(section: Page['section'], props: SectionProps<string>, param?: string): ReactNode {
+  // Las pestañas salen siempre de PAGES, así que cada sección recibe solo las suyas.
+  const own = <T extends string>() => props as unknown as SectionProps<T>
+  const target = decodeParam(param)
+  switch (section) {
+    case 'jugar': return <HomeScreen {...own<HomeTab>()} seed={target?.startsWith(SEED) ? target.slice(SEED.length) : undefined} />
+    case 'jugadas': return <BookScreen {...own<BookTab>()} opening={target} />
+    case 'mejoras': return <ShopScreen {...own<ShopTab>()} />
+    case 'perfil': return <Panes panes={props.panes}>{() => <ProfileScreen />}</Panes>
+  }
+}
+
+/** La ruta decide la sección; la pestaña se guarda aquí para poder pasar de una sección a otra deslizando. */
+function usePage() {
   const [route, param] = useRoute()
+  const arrive = (current?: Page) => ({ route, param, page: pageFor(route, param, current, useGame.getState().config?.mode) })
+  const [saved, setSaved] = useState(() => arrive())
+  let place = saved
+  if (saved.route !== route || saved.param !== param) {
+    place = arrive(saved.page ?? undefined)
+    setSaved(place)
+  }
+  const setPage = (page: Page) => {
+    if (page.section === place.page?.section) return setSaved({ ...place, page })
+    // El hash se cambia antes para que el siguiente render ya encuentre la ruta nueva.
+    go(page.section)
+    setSaved({ route: page.section, param: undefined, page })
+  }
+  return { route, param, page: place.page, setPage }
+}
+
+export function App() {
+  const { route, param, page, setPage } = usePage()
+  // Una lección es una pantalla propia dentro de Jugadas: ahí el arrastre es para las piezas.
+  const inLesson = route === 'jugadas' && !!decodeParam(param)?.startsWith(LESSON)
+  const { main, peek, onPointerDown } = useSwipe(inLesson ? null : page, setPage)
   const { onboarded, points, theme, darkMode, runLength, rogueRound } = useProfile(
     useShallow((p) => ({
       onboarded: p.onboarded,
@@ -92,6 +129,8 @@ export function App() {
 
   useEffect(() => {
     useGame.getState().resume()
+    const t = setTimeout(preload, 1000)
+    return () => clearTimeout(t)
   }, [])
   useLayoutEffect(() => {
     const t = THEMES.find((x) => x.id === theme) ?? THEMES[0]
@@ -137,6 +176,15 @@ export function App() {
     )
   }
 
+  // Siempre en el orden de PAGES: así ninguna página cambia de sitio en el DOM y conserva su desplazamiento.
+  const sections: { section: Page['section']; panes: Pane<string>[] }[] = []
+  const visible = [page && { page }, peek && { page: peek.page, peek }].filter((v) => !!v)
+  for (const v of visible.sort((a, b) => pageIndex(a.page) - pageIndex(b.page))) {
+    const pane = { tab: v.page.tab, peek: 'peek' in v ? v.peek : undefined }
+    if (sections.at(-1)?.section === v.page.section) sections.at(-1)!.panes.push(pane)
+    else sections.push({ section: v.page.section, panes: [pane] })
+  }
+
   return (
     <div className="shell">
       <header className={route === 'mejoras' ? 'wallet' : undefined}>
@@ -150,7 +198,14 @@ export function App() {
         </nav>
         <Points value={points} />
       </header>
-      <main>{screen}</main>
+      <main ref={main} onPointerDown={onPointerDown}>
+        {sections.map(({ section, panes }) => (
+          <Suspense key={section} fallback={null}>
+            {renderSection(section, { panes, onTab: (tab) => setPage({ section, tab } as Page) }, section === page?.section ? param : undefined)}
+          </Suspense>
+        ))}
+        {!page && <div className="pane">{screen}</div>}
+      </main>
       <UnlockToast />
     </div>
   )

@@ -133,9 +133,13 @@ export function Road({ done, onOpen, onLocked }: {
   const next = nextLesson(done)
   const map = useRef<HTMLDivElement>(null)
   const [astray, setAstray] = useState(false)
-  // Sin devolver nada: en los navegadores nuevos `scrollIntoView` da una promesa y un efecto no puede devolverla.
+  // Sin `scrollIntoView`: también movería la página entera, y el mapa puede montarse mientras asoma al deslizar.
   const find = (behavior: ScrollBehavior) => {
-    void map.current?.querySelector('.next')?.scrollIntoView({ block: 'center', behavior })
+    const target = map.current?.querySelector('.next')
+    if (!map.current || !target) return
+    const view = map.current.getBoundingClientRect()
+    const box = target.getBoundingClientRect()
+    void map.current.scrollBy({ top: box.top + box.height / 2 - view.top - view.height / 2, behavior })
   }
 
   useLayoutEffect(() => { find('instant') }, [])

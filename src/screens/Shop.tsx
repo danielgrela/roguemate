@@ -3,7 +3,9 @@ import { useShallow } from 'zustand/react/shallow'
 import { Icon } from '../components/Icon.tsx'
 import { ItemSprite } from '../components/ItemSprite.tsx'
 import { itemMeta, ItemToken } from '../components/RogueItem.tsx'
+import { Panes, type SectionProps } from '../components/Pager.tsx'
 import { Points, Sheet, Tabs } from '../components/ui.tsx'
+import { SHOP_TABS, type ShopTab } from '../lib/pages.ts'
 import { PIECE_SETS, pieceSvg } from '../lib/pieces.ts'
 import { MAX_EQUIPPED, THEMES, UPGRADES, upgradeCost, type Upgrade } from '../lib/rogue.ts'
 import { QUALITIES, QUALITY_INFO, ROGUE_ITEMS, type RogueItem } from '../lib/roguelike.ts'
@@ -191,15 +193,16 @@ function BoardStyles() {
   )
 }
 
-const TABS = [['upgrades', 'Ayudas'], ['items', 'Objetos'], ['board', 'Tablero']] as const
-
-export function ShopScreen() {
-  const [tab, setTab] = useState<(typeof TABS)[number][0]>('upgrades')
+export function ShopScreen({ panes, onTab }: SectionProps<ShopTab>) {
   return (
-    <div className="page">
-      <Tabs label="Categorías de mejoras" tabs={TABS} value={tab} onChange={setTab} />
-      <h1 className="sr-only">Mejoras</h1>
-      {tab === 'upgrades' ? <Upgrades /> : tab === 'items' ? <Collection /> : <BoardStyles />}
-    </div>
+    <Panes panes={panes}>
+      {(tab) => (
+        <div className="page">
+          <Tabs label="Categorías de mejoras" tabs={SHOP_TABS} value={tab} onChange={onTab} />
+          <h1 className="sr-only">Mejoras</h1>
+          {tab === 'upgrades' ? <Upgrades /> : tab === 'items' ? <Collection /> : <BoardStyles />}
+        </div>
+      )}
+    </Panes>
   )
 }
