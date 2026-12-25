@@ -1,5 +1,5 @@
-import { Chess, type PieceSymbol } from 'chess.js'
-import { hangingPieces, PIECE_VALUE } from './see.ts'
+import { Chess, type Move, type PieceSymbol, type Square } from 'chess.js'
+import { exchangeGain, hangingPieces, PIECE_VALUE } from './see.ts'
 import type { Analysis, Score } from './uci.ts'
 
 export type MoveClass =
@@ -76,16 +76,43 @@ export interface MoveContext {
   isBook?: boolean
 }
 
-/** Una pieza (no peón) queda en manos del rival por bastante más de lo que se ha capturado. */
-export function isSacrifice(fen: string, uci: string): boolean {
+/** Material que el rival puede ganar en una pieza (no peón) tras la jugada, descontando lo capturado. */
+function materialOffered(fen: string, move: Move): number {
   const chess = new Chess(fen)
   const color = chess.turn()
-  const move = chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] as PieceSymbol })
-  if (move.promotion || chess.isGameOver()) return false
+  chess.move(move)
   const captured = move.captured ? PIECE_VALUE[move.captured] : 0
-  return hangingPieces(chess.fen(), color).some(
-    ({ square, loss }) => chess.get(square)!.type !== 'p' && loss - captured >= 2,
-  )
+  const losses = hangingPieces(chess.fen(), color)
+    .filter(({ square }) => chess.get(square)!.type !== 'p')
+    .map(({ loss }) => loss)
+  return Math.max(0, ...losses) - captured
+}
+
+/**
+ * Entrega voluntaria de una pieza: queda en manos del rival por bastante más de lo capturado
+ * y había otra jugada legal que no la perdía. Sin esa alternativa (un doble, una pieza atrapada,
+ * un jaque del que hay que salir) la pérdida es forzosa y no tiene mérito.
+ */
+export function isSacrifice(fen: string, uci: string): boolean {
+  const chess = new Chess(fen)
+  const legal = chess.moves({ verbose: true })
+  const move = chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] as PieceSymbol })
+  // El rey no se puede entregar: lo que quede colgado al moverlo es una consecuencia, no una oferta.
+  if (move.piece === 'k' || move.promotion || chess.isGameOver()) return false
+  const offered = materialOffered(fen, move)
+  return offered >= 2 && legal.some((m) => m.lan !== move.lan && offered - materialOffered(fen, m) >= 2)
+}
+
+/** Jugadas que encuentra cualquiera aunque sean las únicas buenas: no merecen un «genial». */
+function isObvious(fen: string, uci: string, previousLoss: number): boolean {
+  const chess = new Chess(fen)
+  const from = uci.slice(0, 2) as Square
+  const to = uci.slice(2, 4) as Square
+  if (chess.inCheck() && chess.get(from)?.type === 'k') return true
+  // Recapturar, o llevarse material que estaba regalado.
+  if (chess.get(to) && (previousLoss < 5 || exchangeGain(new Chess(fen), to) >= 2)) return true
+  // Retirar una pieza atacada.
+  return hangingPieces(fen, chess.turn()).some(({ square, loss }) => square === from && loss >= 2)
 }
 
 export function classifyMove({ uci, before, after, previousLoss = 0, isBook }: MoveContext): Verdict {
@@ -97,16 +124,18 @@ export function classifyMove({ uci, before, after, previousLoss = 0, isBook }: M
   const loss = Math.max(0, winBefore - winAfter)
   const verdict = (cls: MoveClass): Verdict => ({ cls, loss, winBefore, winAfter })
 
+  // Va antes que el libro: con una sola jugada legal no hay nada que valorar.
+  if (new Chess(before.fen).moves().length === 1) return verdict('forzada')
   if (isBook) return verdict('libro')
-  const chess = new Chess(before.fen)
-  if (chess.moves().length === 1) return verdict('forzada')
+  if (after.lines[0].mate === 0) return verdict('mejor')
 
   if (loss < 2) {
     const second = before.lines[1] ? winPercent(before.lines[1]) : winBefore
     // Sacrificar cuando ya se gana de todas formas no tiene mérito.
-    if (winAfter >= 45 && second < 97 && isSacrifice(before.fen, uci)) return verdict('brillante')
-    const recapture = chess.get(uci.slice(2, 4) as never) && previousLoss < 5
-    if (isBest && winBefore - second >= 12 && winBefore > 30 && !recapture) return verdict('genial')
+    if (winAfter >= 45 && second < 85 && isSacrifice(before.fen, uci)) return verdict('brillante')
+    // Si la segunda opción también gana con claridad, no era «la única buena».
+    const onlyGood = isBest && winBefore - second >= 12 && winBefore > 30 && second < 80
+    if (onlyGood && !isObvious(before.fen, uci, previousLoss)) return verdict('genial')
     return verdict(isBest ? 'mejor' : 'excelente')
   }
   if (loss < 5) return verdict('buena')

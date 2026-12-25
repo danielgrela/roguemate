@@ -605,6 +605,7 @@ const UPGRADE_EN: Partial<Record<UpgradeId, { name: string; text: string }>> = {
   hourglass: { name: 'Hourglass', text: 'Adds extra time to your clock.' },
   blunder: { name: 'Sabotage', text: 'Forces the rival to play a weak move.' },
   brilliant: { name: 'Spark', text: 'Lights up when a brilliant move exists.' },
+  verdict: { name: 'Verdict', text: 'Rates your moves during the game.' },
 }
 
 export function upgradeLabel(lang: Lang, id: UpgradeId, fallbackName: string, fallbackText: string): { name: string; text: string } {

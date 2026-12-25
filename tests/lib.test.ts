@@ -78,6 +78,39 @@ describe('clasificación', () => {
     expect(classifyMove({ uci: 'f3e5', before, after: analysis(after(legalTrap, 'Nxe5'), { cp: -250, pv: [] }) }).cls).toBe('brillante')
     expect(isSacrifice('3qk3/8/8/8/8/8/8/3QK3 w - - 0 1', 'd1d8')).toBe(false)
   })
+  it('perder una pieza a la fuerza no es un sacrificio', () => {
+    // Doble de caballo a rey y dama: salga por donde salga el rey, la dama cae.
+    const fork = '6k1/8/8/8/8/3n4/8/Q3K3 w - - 0 1'
+    for (const m of new Chess(fork).moves({ verbose: true })) expect(isSacrifice(fork, m.lan), m.lan).toBe(false)
+    // Torre atrapada en la esquina: mover otra cosa la deja donde ya estaba perdida.
+    const trapped = '6k1/6b1/8/8/8/8/PP5P/RN5K w - - 0 1'
+    expect(isSacrifice(trapped, 'h2h3')).toBe(false)
+  })
+  it('apartar el rey de un jaque nunca es brillante ni genial', () => {
+    // El rey deja la torre de a1 colgada del alfil, y la otra casilla pierde.
+    const check = '4r1k1/6b1/8/8/8/8/3P1P2/R3K3 w - - 0 1'
+    for (const m of new Chess(check).moves({ verbose: true })) {
+      const before = analysis(check, { cp: 50, pv: [m.lan] }, { cp: -600, pv: ['a1a2'] })
+      expect(classifyMove({ uci: m.lan, before, after: analysis(after(check, m.san), { cp: -50, pv: [] }) }).cls, m.lan).toBe('mejor')
+    }
+  })
+  it('con una sola jugada legal es forzada aunque esté en el libro', () => {
+    const fen = '7k/8/8/8/8/8/1r6/K7 w - - 0 1'
+    expect(new Chess(fen).moves()).toEqual(['Kxb2'])
+    const before = analysis(fen, { cp: 0, pv: ['a1b2'] })
+    expect(classifyMove({ uci: 'a1b2', before, after: analysis(after(fen, 'Kxb2'), { cp: 0, pv: [] }), isBook: true }).cls).toBe('forzada')
+  })
+  it('solo es genial la única buena que no salta a la vista', () => {
+    const cls = (fen: string, uci: string, second: number) =>
+      classifyMove({ uci, before: analysis(fen, { cp: 300, pv: [uci] }, { cp: second, pv: ['h1g1'] }), after: analysis(fen, { cp: -300, pv: [] }), previousLoss: 30 }).cls
+    const quiet = '6k1/5ppp/8/8/8/8/5PPP/3R3K w - - 0 1'
+    expect(cls(quiet, 'd1d7', 0)).toBe('genial')
+    expect(cls(quiet, 'd1d7', 290)).toBe('mejor')
+    // Comerse una dama regalada.
+    expect(cls('6k1/5ppp/8/3q4/8/8/5PPP/3R3K w - - 0 1', 'd1d5', 0)).toBe('mejor')
+    // Retirar la dama atacada por un peón.
+    expect(cls('6k1/5ppp/8/4p3/3Q4/8/5PPP/7K w - - 0 1', 'd4d8', 0)).toBe('mejor')
+  })
   it('dar mate es siempre la mejor jugada, aunque el motor prefiera otro mate', () => {
     const before = analysis(legal, { mate: 1, pv: ['d1d8'] }, { mate: 1, pv: ['h2h3'] })
     const v = classifyMove({ uci: 'h2h3', before, after: analysis(after(legal, 'h3'), { mate: 0, pv: [] }) })

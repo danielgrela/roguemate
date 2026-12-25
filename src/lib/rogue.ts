@@ -50,7 +50,7 @@ export function timeControlForClock(minutes: number, increment: number): TimeCon
 export type UpgradeCategory = 'loadout' | 'meta'
 export const MAX_EQUIPPED = 3
 
-export type UpgradeId = ChargeId | 'xray' | 'evalbar' | 'heart' | 'greed' | 'choice'
+export type UpgradeId = ChargeId | 'xray' | 'evalbar' | 'verdict' | 'heart' | 'greed' | 'choice'
 export interface Upgrade {
   id: UpgradeId
   category: UpgradeCategory
@@ -74,6 +74,7 @@ export const UPGRADES: Upgrade[] = [
   { id: 'brilliant', category: 'loadout', name: 'Destello', icon: 'gem', base: 900, max: 1, isCharge: true, text: 'Avisa y señala jugadas brillantes.' },
   { id: 'xray', category: 'loadout', name: 'Rayos X', icon: 'target', base: 250, max: 1, text: 'Marca piezas colgadas.' },
   { id: 'evalbar', category: 'meta', name: 'Balanza', icon: 'scale', base: 400, max: 1, text: 'Barra de evaluación en vivo.' },
+  { id: 'verdict', category: 'meta', name: 'Veredicto', icon: 'check', base: 300, max: 1, text: 'Valora tus jugadas durante la partida.' },
   { id: 'heart', category: 'meta', name: 'Corazón', icon: 'heart', base: 300, max: 2, text: '+1 vida en Escalada y Roguelike.' },
   { id: 'greed', category: 'meta', name: 'Codicia', icon: 'plus', base: 200, max: 5, text: '+10 % fichas siempre.' },
   { id: 'choice', category: 'meta', name: 'Buen ojo', icon: 'gem', base: 500, max: 1, text: '4 opciones en lugar de 3.' },

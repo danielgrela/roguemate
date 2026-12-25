@@ -360,7 +360,7 @@ export const CURSES: Record<CurseId, { name: string; text: string }> = {
   shuffled: { name: 'Caos 960', text: 'Piezas mezcladas al inicio.' },
   no_castle: { name: 'Sin enroque', text: 'Nadie puede enrocar.' },
   blitz3: { name: 'Prisa', text: 'Contrarreloj de 3 min.' },
-  blind_eval: { name: 'A ciegas', text: 'Sin Rayos X ni Balanza.' },
+  blind_eval: { name: 'A ciegas', text: 'Sin Rayos X, Balanza ni Veredicto.' },
   headless: { name: 'Sin caballo', text: 'Empiezas sin un caballo, con +50 % de oro.' },
 }
 

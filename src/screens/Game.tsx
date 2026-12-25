@@ -13,20 +13,18 @@ import { BOARD_POWER_INFO, boardPowerTargets, type BoardPowerKind } from '../lib
 import { PERSONALITIES } from '../lib/bot.ts'
 import { CALIBRATION_MIN_MOVES } from '../lib/calibration.ts'
 import { formatScore, isSpecialMove, materialDiff, uciParts } from '../lib/chess.ts'
-import { CLASS_INFO, gameAccuracy, type MoveClass } from '../lib/classify.ts'
+import { CLASS_INFO, gameAccuracy } from '../lib/classify.ts'
 import { openingName } from '../lib/openings.ts'
 import { atPace, BOSS_RULES, MODS, UPGRADES, type ChargeId } from '../lib/rogue.ts'
 import { activeSynergies, CURSES, foggedFen, rogueItemById, SYNERGIES, visibleSquares } from '../lib/roguelike.ts'
 import { go } from '../lib/router.ts'
-import { upgradeLabel } from '../lib/i18n.ts'
+import { classLabel, upgradeLabel } from '../lib/i18n.ts'
 import { hangingPieces } from '../lib/see.ts'
 import { shareCard } from '../lib/shareCard.ts'
 import { useI18n } from '../lib/useI18n.ts'
-import { currentFen, effectiveElo, useClock, useGame } from '../store/game.ts'
+import { currentFen, effectiveElo, showsVerdict, useClock, useGame } from '../store/game.ts'
 import { useProfile } from '../store/profile.ts'
 
-// Durante la partida solo se celebran los aciertos: saber que has fallado es algo que se desbloquea.
-const PRAISED: MoveClass[] = ['brillante', 'genial', 'mejor', 'excelente', 'libro']
 const POWERS: ChargeId[] = ['rewind', 'warn', 'hint', 'intent', 'oracle', 'hourglass', 'blunder', 'brilliant']
 
 function clockText(ms: number) {
@@ -303,6 +301,7 @@ function Result() {
 }
 
 export function GameScreen() {
+  const { lang } = useI18n()
   const s = useGame(
     useShallow((st) => ({
       config: st.config,
@@ -472,9 +471,10 @@ export function GameScreen() {
   }, [fen])
 
   const lastMine = s.moves.findLast((m) => config && !isSpecialMove(m.uci) && m.before.split(' ')[1] === config.color)
+  const verdictOn = !!config && showsVerdict(config, upgrades)
   useEffect(() => {
-    if (lastMine?.cls === 'brillante') triggerFx('brilliant')
-  }, [lastMine?.uci, lastMine?.cls, triggerFx])
+    if (verdictOn && lastMine?.cls === 'brillante') triggerFx('brilliant')
+  }, [verdictOn, lastMine?.uci, lastMine?.cls, triggerFx])
 
   // Mantener pantalla encendida (Wake Lock) durante partidas con reloj activo.
   useEffect(() => {
@@ -511,7 +511,7 @@ export function GameScreen() {
   const mine = s.moves[mineIndex]
   const playerMovesCount = s.moves.filter((m) => !isSpecialMove(m.uci) && m.before.split(' ')[1] === config.color).length
   const canFinishCalibration = playerMovesCount >= CALIBRATION_MIN_MOVES
-  const praised = !s.tentative && mine?.cls && PRAISED.includes(mine.cls) ? mine : null
+  const rated = verdictOn && !s.tentative && mine?.cls ? mine : null
   const showEval = isCalibration
     ? false
     : isRoguelike
@@ -529,7 +529,7 @@ export function GameScreen() {
   }
   const lead = config.color === 'w' ? diff : -diff
   const rivalColor = config.color === 'w' ? 'b' : 'w'
-  const badge = praised ? { square: uciParts(praised.uci).to, cls: praised.cls! } : undefined
+  const badge = rated ? { square: uciParts(rated.uci).to, cls: rated.cls! } : undefined
   const lastNormalMove = previewMove ?? [...s.moves].reverse().find((m) => !isSpecialMove(m.uci))?.uci
   const liveElo = effectiveElo(config.rival.elo, s.eloDelta, s.tempEloDebuff)
   const runItems = isRoguelike ? (roguelikeRun?.runItems ?? []) : []
@@ -654,11 +654,11 @@ export function GameScreen() {
           <>
             <div className="status">
               <div>
-              <p key={praised ? `${mineIndex}-${praised.cls}` : s.notice ?? 'none'} className="praise" aria-live="polite">
+              <p key={rated ? `${mineIndex}-${rated.cls}` : s.notice ?? 'none'} className="praise" aria-live="polite">
                 {s.notice ? s.notice : (
                   <>
-                    {praised && <><i style={{ background: CLASS_INFO[praised.cls!].color }} />{CLASS_INFO[praised.cls!].label}{praised.points > 0 && ` +${praised.points}`}</>}
-                    {!praised && canMove && (config.localPvp ? (turn === 'w' ? 'Juegan blancas' : 'Juegan negras') : 'Te toca')}
+                    {rated && <><i style={{ background: CLASS_INFO[rated.cls!].color }} />{classLabel(lang, rated.cls!, CLASS_INFO[rated.cls!].label)}{rated.points > 0 && ` +${rated.points}`}</>}
+                    {!rated && canMove && (config.localPvp ? (turn === 'w' ? 'Juegan blancas' : 'Juegan negras') : 'Te toca')}
                   </>
                 )}
               </p>

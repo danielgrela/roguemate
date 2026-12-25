@@ -12,7 +12,7 @@ import { computeReward, movePoints, type Outcome, type Reward } from '../lib/poi
 import { rivalQuote } from '../lib/rivals.ts'
 import {
   DEFAULT_TIME_CONTROL, gameCharges, MODS, START_FEN, startFen, timeControlForClock, ZERO_CHARGES,
-  type ChargeId, type Charges, type ModId, type Rival, type TimeControlId,
+  type ChargeId, type Charges, type ModId, type Rival, type TimeControlId, type Upgrades,
 } from '../lib/rogue.ts'
 import {
   activeSynergies, checkRogueTrigger, evaluateMatchEndMissions, evaluateMoveMissions, rogueItemById,
@@ -153,6 +153,15 @@ const other = (c: 'w' | 'b') => (c === 'w' ? 'b' : 'w')
 
 export const currentFen = (s: Pick<GameState, 'moves' | 'config'>) => s.moves.at(-1)?.after ?? s.config?.startFen ?? START_FEN
 const turnOf = (fen: string) => fen.split(' ')[1] as 'w' | 'b'
+
+const silenced = (c: GameConfig) => c.pureBonus || c.rival.mods.includes('silence')
+
+/**
+ * La valoración de las jugadas se reserva para el análisis; en partida solo la enseña la mejora Veredicto.
+ * Todo lo que delate si una jugada fue buena o mala (insignia, sonido, frase del rival) debe consultar esto.
+ */
+export const showsVerdict = (c: GameConfig, upgrades: Upgrades) =>
+  upgrades.verdict > 0 && c.mode !== 'calibration' && c.curse !== 'blind_eval' && !silenced(c)
 
 export function effectiveElo(
   baseElo: number,
@@ -372,17 +381,11 @@ export const useGame = create<GameState>()(
             .filter((m) => !isSpecialMove(m.uci) && turnOf(m.before) === s.config!.color && m.cls).length
           const current = effectiveElo(s.config!.rival.elo, s.eloDelta, null)
           const next = nextCalibrationElo(current, verdict.cls, classifiedMineCount)
-          const stepDiff = next - current
-          set({
-            moves,
-            eloDelta: next - s.config!.rival.elo,
-            ...(s.status === 'playing' && stepDiff !== 0
-              ? { notice: `ELO estimado: ${next} (${stepDiff > 0 ? `+${stepDiff}` : stepDiff})` }
-              : {}),
-          })
+          set({ moves, eloDelta: next - s.config!.rival.elo })
         } else {
           const blunderQuote =
             mine &&
+            showsVerdict(s.config!, useProfile.getState().upgrades) &&
             !s.config!.localPvp &&
             s.status === 'playing' &&
             (verdict.cls === 'grave' || verdict.cls === 'error') &&
@@ -395,13 +398,11 @@ export const useGame = create<GameState>()(
         if (verdict.cls === 'brillante') useProfile.getState().unlockRogueItems(['colapso_rival'])
         if (verdict.cls === 'genial') useProfile.getState().unlockRogueItems(['tec_genial'])
         if (verdict.cls !== 'brillante' && verdict.cls !== 'genial') return
-        if (s.status === 'playing') play('brilliant')
+        if (s.status === 'playing' && showsVerdict(s.config!, useProfile.getState().upgrades)) play('brilliant')
         if (s.config!.mode === 'run' && useProfile.getState().run?.relics.includes('spark') && !silenced(s.config!)) {
           set({ charges: { ...get().charges, hint: get().charges.hint + 1 } })
         }
       }
-
-      const silenced = (c: GameConfig) => c.pureBonus || c.rival.mods.includes('silence')
 
       function availableRoguePool(s: GameState, extraExclude: readonly RogueItemId[] = []): RogueItemId[] {
         const profile = useProfile.getState()
