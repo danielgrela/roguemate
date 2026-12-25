@@ -627,6 +627,7 @@ progress { width: 100%; height: 10px; accent-color: var(--coral); }
   .problem .problem-board { grid-area: auto; padding: 0; border-radius: 12px; background: none; box-shadow: none; }
   .problem-actions { grid-area: auto; width: 100%; padding: 0 0.5rem; }
   .problem-actions .btn:not(.primary) { background: var(--tint); box-shadow: none; }
+  .problem-actions .elo-chart { --plate: color-mix(in srgb, var(--paper), var(--ink) 8%); box-shadow: none; }
 }
 
 /* ---------- Mejoras ---------- */
@@ -669,8 +670,25 @@ progress { width: 100%; height: 10px; accent-color: var(--coral); }
 .history i { flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--soft); }
 .history i.win { background: #3f9a86; }
 .history i.loss { background: var(--coral); }
-.elo-chart { width: 100%; height: 90px; overflow: visible; }
-.elo-chart polyline { fill: none; stroke: var(--coral); stroke-width: 3.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.elo-chart { display: grid; gap: 0.7rem; padding: 0.8rem 0.9rem 0.9rem; border-radius: 18px; background: var(--plate, var(--paper)); box-shadow: 0 4px 0 var(--canto); }
+.elo-readout { line-height: 1.2; }
+.elo-readout strong { margin-right: 0.15rem; font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* A la izquierda caben los niveles; a la derecha y arriba, la pieza que corona la línea. */
+.elo-plot { position: relative; height: 132px; margin: 1.3rem 17px 0 2.5rem; border-radius: 4px; cursor: crosshair; touch-action: pan-y; user-select: none; }
+.elo-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.elo-plot polygon { fill: var(--coral); fill-opacity: 0.16; }
+.elo-plot polyline { fill: none; stroke: var(--coral); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.elo-level { position: absolute; left: -2.5rem; right: 0; height: 0; border-top: 2px solid var(--edge); border-image: linear-gradient(90deg, transparent 2.5rem, var(--edge) 2.5rem) 1; line-height: 0; font-size: 0.8rem; color: var(--soft); font-variant-numeric: tabular-nums; }
+.elo-peak, .elo-point { position: absolute; width: 12px; height: 12px; margin: -6px; border-radius: 50%; background: var(--sun); box-shadow: 0 0 0 2px var(--plate, var(--paper)); }
+.elo-point { background: var(--coral); }
+.elo-peak b { position: absolute; bottom: 14px; left: 0; padding: 2px 0; background: var(--plate, var(--paper)); white-space: nowrap; font-size: 0.85rem; font-weight: 650; line-height: 1; }
+.elo-peak.before b { left: auto; right: 0; }
+.elo-cursor { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--canto); }
+.elo-now { position: absolute; translate: -50% -88%; line-height: 0; pointer-events: none; }
+.elo-chart .elo-now .piece-art { filter: drop-shadow(0 2px 0 var(--canto)); }
+[open] > .fold-body .elo-plot svg { animation: elo-draw 0.8s ease-out; }
+[open] > .fold-body :is(.elo-peak, .elo-now) { animation: pop 0.3s 0.65s ease-out backwards; }
+@keyframes elo-draw { from { clip-path: inset(-20px 100% -20px -20px); } to { clip-path: inset(-20px); } }
 .fold-body h3 { margin-bottom: 0.6rem; }
 .activity { display: grid; grid-template-columns: repeat(14, 1fr); gap: 5px; }
 .activity i { aspect-ratio: 1; border-radius: 6px; background: var(--tint); }
