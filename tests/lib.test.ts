@@ -1,12 +1,14 @@
 import { Chess } from 'chess.js'
 import { describe, expect, it } from 'vitest'
-import { applyBoardPower } from '../src/lib/boardPowers.ts'
+import { applyBoardPower, boardPowerTargets } from '../src/lib/boardPowers.ts'
 import { botPlan, pickMove } from '../src/lib/bot.ts'
 import {
   CALIBRATION_MAX_ELO, CALIBRATION_MAX_GAIN, calibrationMoveDelta, eloPresets, finalizeCalibrationElo, nextCalibrationElo, recommendedElo,
 } from '../src/lib/calibration.ts'
 import { FEN_MOVE_PREFIX, legalDests, materialDiff, PASS_MOVE, replay, toPgn } from '../src/lib/chess.ts'
+import { chess960BackRank, chess960Fen, SAVE_SCENARIOS } from '../src/lib/chess960.ts'
 import { classifyMove, gameAccuracy, isSacrifice, winPercent } from '../src/lib/classify.ts'
+import { buildCoachReport, explainMove } from '../src/lib/coach.ts'
 import { ENDGAMES } from '../src/lib/endgames.ts'
 import { ITEM_SPRITES } from '../src/lib/itemSprites.ts'
 import { isBookPosition, openingName, OPENINGS } from '../src/lib/openings.ts'
@@ -23,12 +25,14 @@ import {
 import { BUILTIN_TACTICS } from '../src/lib/tactics.ts'
 import { currentStreak, isPuzzleDue } from '../src/store/profile.ts'
 import {
-  activeSynergies, advanceRoguelikeRun, checkRogueTrigger, DEFAULT_UNLOCKED_ROGUE_ITEMS, evaluateMoveMissions,
-  evaluateProfileMissions, foggedFen, isBossRound, matchOpeningMissions, missionForOpening, newRoguelikeRun,
-  nextRoguelikeRound, ROGUE_ITEMS, rogueItemById, roguelikeRoundMultiplier, roguelikeStartFen, rollRogueOffers,
+  activeSynergies, advanceRoguelikeRun, buildCampfireEvent, checkRogueTrigger, DEFAULT_UNLOCKED_ROGUE_ITEMS, evaluateMoveMissions,
+  evaluateProfileMissions, foggedFen, generateSeedCode, isBossRound, matchOpeningMissions, missionForOpening, newRoguelikeRun,
+  nextRoguelikeRound, normalizeSeedCode, ROGUE_ITEMS, rogueItemById, roguelikeRoundMultiplier, roguelikeStartFen, rollRogueOffers,
   sanitizeUnlockedRogueItems, seededRng, visibleSquares,
 } from '../src/lib/roguelike.ts'
+import { decodeParam } from '../src/lib/router.ts'
 import { exchangeGain, hangingPieces } from '../src/lib/see.ts'
+import { decodeChallenge, encodeChallenge } from '../src/lib/shareLink.ts'
 import { Engine, parseInfo, type Analysis, type Line } from '../src/lib/uci.ts'
 
 const analysis = (fen: string, ...lines: Line[]): Analysis => ({ fen, depth: 14, lines })
@@ -173,6 +177,9 @@ describe('rival', () => {
     const { diff, taken } = materialDiff('4k3/8/8/8/8/8/8/3QK3 w - - 0 1')
     expect(diff).toBe(9)
     expect(taken.w).toContain('q')
+    const scenario = '4k3/8/8/3p4/8/8/8/3QK3 w - - 0 1'
+    expect(materialDiff(scenario, scenario).taken).toEqual({ w: [], b: [] })
+    expect(materialDiff('4k3/8/8/3Q4/8/8/8/4K3 b - - 0 1', scenario).taken).toEqual({ w: ['p'], b: [] })
     const dests = legalDests(new Chess())
     expect(dests.get('e2')).toEqual(['e3', 'e4'])
   })
@@ -575,5 +582,127 @@ describe('islas del camino', () => {
     const gold = (n: number) => land(n).split('walked').length
     expect(gold(0)).toBeLessThan(gold(3))
     expect(gold(3)).toBeLessThan(gold(7))
+  })
+})
+
+describe('Roadmap v2: clases, eventos, semillas, objetivos, entrenador, 960 y retos por enlace', () => {
+  it('genera y normaliza semillas compartibles reproducibles y aplica clases iniciales', () => {
+    const seed = generateSeedCode(seededRng('demo'))
+    expect(seed).toMatch(/^RUN-[A-Z0-9]{4}$/)
+    expect(normalizeSeedCode(' run-ab12 ')).toBe('RUN-AB12')
+
+    const runA = newRoguelikeRun(900, NO_UPGRADES, Math.random, { seed: 'RUN-TEST', classId: 'gambit' })
+    const runB = newRoguelikeRun(900, NO_UPGRADES, Math.random, { seed: 'RUN-TEST', classId: 'gambit' })
+    expect(runA.rival).toEqual(runB.rival)
+    expect(runA.gold).toBe(35)
+    expect(runA.rerolls).toBe(1)
+
+    const scholar = newRoguelikeRun(900, NO_UPGRADES, Math.random, { classId: 'scholar' })
+    expect(scholar.lives).toBe(1)
+
+    const ev = buildCampfireEvent(DEFAULT_UNLOCKED_ROGUE_ITEMS, [], 2, seededRng('ev-1'))
+    expect(ev).toBeDefined()
+    expect(['blacksmith', 'altar', 'pact']).toContain(ev!.kind)
+  })
+
+  it('permite elegir casilla objetivo explícita en poderes de tablero', () => {
+    const fen = '4k3/pp6/8/8/8/8/PP6/4K3 w - - 0 1'
+    const targets = boardPowerTargets(fen, 'w', 'promote_pawn')
+    expect('squares' in targets).toBe(true)
+    if ('squares' in targets) {
+      expect(targets.squares).toContain('a2')
+      expect(targets.squares).toContain('b2')
+      const res = applyBoardPower(fen, 'w', 'promote_pawn', 'a2')
+      expect('fen' in res).toBe(true)
+      if ('fen' in res) {
+        const afterChess = new Chess(res.fen)
+        expect(afterChess.get('a2')?.type).toBe('r')
+        expect(afterChess.get('b2')?.type).toBe('p')
+      }
+    }
+  })
+
+  it('explica errores humanos y construye el informe del entrenador', () => {
+    // Blanca deja su dama en e4 sin defensa frente a un peón/torre negra.
+    const fen = '4k3/4r3/8/8/8/8/4Q3/4K3 w - - 0 1'
+    const why = explainMove({
+      beforeFen: fen,
+      playedUci: 'e2e4',
+      bestUci: 'e2e7',
+      cls: 'grave',
+      loss: 40,
+      scoreAfter: { cp: -900 },
+    })
+    expect(why).toBeTruthy()
+    expect(why!.toLowerCase()).toContain('dama')
+
+    const report = buildCoachReport(
+      [
+        {
+          id: '1', date: 1, mode: 'free', white: 'Yo', black: 'Rival', playerColor: 'w', startFen: START_FEN,
+          moves: Array(64).fill('e2e4'), result: '0-1', outcome: 'loss', reason: 'jaque mate', points: 0, opening: 'Apertura Italiana',
+        },
+        {
+          id: '2', date: 2, mode: 'free', white: 'Yo', black: 'Rival', playerColor: 'w', startFen: START_FEN,
+          moves: Array(64).fill('e2e4'), result: '0-1', outcome: 'loss', reason: 'jaque mate', points: 0, opening: 'Apertura Italiana',
+        },
+        {
+          id: '3', date: 3, mode: 'free', white: 'Yo', black: 'Rival', playerColor: 'w', startFen: START_FEN,
+          moves: Array(20).fill('e2e4'), result: '1-0', outcome: 'win', reason: 'jaque mate', points: 10, opening: 'Defensa Siciliana',
+        },
+      ],
+      ['Apertura Italiana'],
+    )
+    expect(report.weakestPhase).toBe('final')
+    expect(report.bestOpening).toBeNull()
+    expect(report.worstOpening?.name).toBe('Apertura Italiana')
+    expect(report.repertoireStats[0]?.name).toBe('Apertura Italiana')
+  })
+
+  it('genera posiciones Chess960 válidas (incluyendo la clásica #518) y escenarios legales', () => {
+    expect(chess960BackRank(518)).toBe('rnbqkbnr')
+    for (const idx of [0, 123, 518, 959]) {
+      const { fen } = chess960Fen(idx)
+      expect(() => new Chess(fen)).not.toThrow()
+      const rank = chess960BackRank(idx)
+      const bishops = [...rank].map((c, i) => (c === 'b' ? i : -1)).filter((i) => i >= 0)
+      expect(bishops[0] % 2).not.toBe(bishops[1] % 2)
+      const rooks = [...rank].map((c, i) => (c === 'r' ? i : -1)).filter((i) => i >= 0)
+      const king = rank.indexOf('k')
+      expect(king).toBeGreaterThan(rooks[0])
+      expect(king).toBeLessThan(rooks[1])
+    }
+    for (const sc of SAVE_SCENARIOS) {
+      const chess = new Chess(sc.fen)
+      expect(chess.turn(), sc.id).toBe(sc.color)
+      // «Salva la posición» no puede empezar con un mate en una a favor de quien juega.
+      expect(chess.moves().some((m) => m.endsWith('#')), sc.id).toBe(false)
+    }
+  })
+
+  it('explica las jugadas con figuritas y sin tutear, porque también comenta las del rival', () => {
+    const why = explainMove({
+      beforeFen: 'r1b1kbnr/pppp1ppp/8/4N1q1/2BnP3/8/PPPP1PPP/RNBQK2R w KQkq - 1 5',
+      playedUci: 'e5f7',
+      bestUci: 'c4f7',
+      cls: 'grave',
+      loss: 28,
+      scoreAfter: { cp: -455 },
+    })
+    expect(why).toContain('♝')
+    expect(why).not.toMatch(/Bxf7|\btu\b/)
+  })
+
+  it('ignora parámetros de ruta mal codificados', () => {
+    expect(decodeParam('semilla%3ARUN-TEST')).toBe('semilla:RUN-TEST')
+    expect(decodeParam('%E0%A4%A')).toBeUndefined()
+    expect(decodeParam()).toBeUndefined()
+  })
+
+  it('codifica y decodifica retos por enlace y rechaza FEN inválidos', () => {
+    const payload = encodeChallenge({ fen: START_FEN, best: 'e2e4', title: 'Reto de prueba', elo: 1200 })
+    const decoded = decodeChallenge(payload)
+    expect(decoded).toEqual({ fen: START_FEN, best: 'e2e4', title: 'Reto de prueba', elo: 1200 })
+    expect(decodeChallenge('invalido!!!')).toBeNull()
   })
 })

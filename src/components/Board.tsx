@@ -25,6 +25,11 @@ interface Props {
   premoveColor?: 'w' | 'b'
   shapes?: DrawShape[]
   badge?: { square: string; cls: MoveClass }
+  /** Casillas seleccionables para elegir objetivo de un poder de tablero. */
+  selectableSquares?: Square[]
+  onSelectSquare?: (sq: Square) => void
+  /** Breve efecto visual sobre el tablero (brillante, poder, sinergia). */
+  fx?: 'brilliant' | 'power' | null
 }
 
 const longColor = (c: 'w' | 'b') => (c === 'w' ? 'white' : 'black')
@@ -62,16 +67,27 @@ export const Board = memo(function Board({
   premoveColor,
   shapes = [],
   badge,
+  selectableSquares,
+  onSelectSquare,
+  fx,
 }: Props) {
   const pieceSet = useProfile((p) => p.pieceSet)
   const host = useRef<HTMLDivElement>(null)
   const api = useRef<Api | null>(null)
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null)
+  const [submitted, setSubmitted] = useState(0)
   const chess = useMemo(() => new Chess(fen), [fen])
   const turn = chess.turn()
   const interactive = !!onMove
   const dests = useMemo(() => (interactive ? legalDests(chess) : new Map<Key, Key[]>()), [chess, interactive])
   const visualFen = displayFen ?? fen
+
+  // Chessground ya ha movido la pieza por su cuenta. Si la pantalla rechaza la jugada, la FEN no cambia,
+  // así que el contador fuerza a repintar la posición y a devolver las jugadas legales.
+  const submit = (uci: string) => {
+    onMove?.(uci)
+    setSubmitted((n) => n + 1)
+  }
 
   // Chessground guarda el callback una sola vez; el ref le da siempre las props actuales.
   const onUserMove = useRef<(from: string, to: string) => void>(() => {})
@@ -80,7 +96,7 @@ export const Board = memo(function Board({
     const piece = chess.get(from as Square)
     const promotes = piece?.type === 'p' && (to[1] === '8' || to[1] === '1')
     if (promotes) setPromotion({ from, to })
-    else onMove?.(from + to)
+    else submit(from + to)
   }
 
   useEffect(() => {
@@ -121,10 +137,10 @@ export const Board = memo(function Board({
     }
     setPromotion(null)
     // `drawn` resume shapes y badge, que cambian de identidad en cada render.
-  }, [fen, visualFen, visibleSquares, orientation, lastMove, interactive, premoveColor, drawn, dests])
+  }, [fen, visualFen, visibleSquares, orientation, lastMove, interactive, premoveColor, drawn, dests, submitted])
 
   const promote = (piece: string | null) => {
-    if (piece && promotion) onMove?.(promotion.from + promotion.to + piece)
+    if (piece && promotion) submit(promotion.from + promotion.to + piece)
     else api.current?.set({ fen: visualFen, turnColor: longColor(turn), movable: { color: longColor(turn), dests } })
     setPromotion(null)
   }
@@ -132,8 +148,10 @@ export const Board = memo(function Board({
   const fogFiles = orientation === 'w' ? FILES_W : [...FILES_W].reverse()
   const fogRanks = orientation === 'w' ? RANKS_W : [...RANKS_W].reverse()
 
+  const selectableSet = useMemo(() => (selectableSquares?.length ? new Set<string>(selectableSquares) : null), [selectableSquares])
+
   return (
-    <div className="board">
+    <div className={`board${fx ? ` board-fx-${fx}` : ''}`}>
       <div ref={host} className="board-host" />
       {visibleSquares && (
         <div className="fog-grid" aria-hidden="true">
@@ -141,6 +159,21 @@ export const Board = memo(function Board({
             fogFiles.map((f) => {
               const sq = `${f}${r}`
               return <i key={sq} className={visibleSquares.has(sq) ? undefined : 'fogged'} />
+            }),
+          )}
+        </div>
+      )}
+      {selectableSet && onSelectSquare && (
+        <div className="target-grid" role="group" aria-label="Elige casilla objetivo">
+          {fogRanks.map((r) =>
+            fogFiles.map((f) => {
+              const sq = `${f}${r}` as Square
+              const valid = selectableSet.has(sq)
+              return valid ? (
+                <button key={sq} type="button" className="target-sq" aria-label={`Casilla ${sq}`} onClick={() => onSelectSquare(sq)} />
+              ) : (
+                <span key={sq} className="target-dim" />
+              )
             }),
           )}
         </div>

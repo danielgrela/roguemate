@@ -8,10 +8,12 @@ import { MoveList } from '../components/MoveList.tsx'
 import { ClassBadge, EvalBar, Fold } from '../components/ui.tsx'
 import { figurine, formatScore, isFenMove, isSpecialMove, PASS_MOVE, sanLine, sanOf, toPgn, toWhite, uciParts } from '../lib/chess.ts'
 import { BAD_CLASSES, CLASS_INFO, CLASS_ORDER, gameAccuracy, winPercent } from '../lib/classify.ts'
+import { explainMove } from '../lib/coach.ts'
 import { analyst } from '../lib/engine.ts'
 import { positions, reviewGame } from '../lib/review.ts'
 import { START_FEN } from '../lib/rogue.ts'
 import { go } from '../lib/router.ts'
+import { challengeUrl } from '../lib/shareLink.ts'
 import type { Analysis } from '../lib/uci.ts'
 import { buildConfig, useGame } from '../store/game.ts'
 import { useProfile, type MoveReview, type SavedGame } from '../store/profile.ts'
@@ -80,6 +82,7 @@ function ReviewGame({ game }: { game: SavedGame }) {
   const [error, setError] = useState('')
   const [live, setLive] = useState<Analysis | null>(null)
   const [copied, setCopied] = useState(false)
+  const [sharedLink, setSharedLink] = useState(false)
   const review = game.review?.moves
   const blackStarts = fens[0].split(' ')[1] === 'b'
 
@@ -152,12 +155,39 @@ function ReviewGame({ game }: { game: SavedGame }) {
     shapes.push({ orig: uciParts(move.best).from, dest: uciParts(move.best).to, brush: 'green' })
   }
   const showBetter = move && move.best && move.best !== game.moves[index] && !['libro', 'excelente', 'buena'].includes(move.cls)
+  const explanation = useMemo(
+    () =>
+      move && index >= 0 && !isSpecial
+        ? explainMove({
+            beforeFen: fens[index],
+            playedUci: game.moves[index],
+            bestUci: move.best,
+            cls: move.cls,
+            loss: move.loss,
+            scoreAfter: move.score,
+          })
+        : null,
+    [move, index, isSpecial, fens, game.moves],
+  )
   const boardLastMove = variation.at(-1) ?? (isSpecial ? undefined : game.moves[index])
 
   const copyPgn = async () => {
     await navigator.clipboard.writeText(toPgn(game, START_FEN))
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
+  }
+
+  const copyChallenge = async () => {
+    const shareFen = move && index >= 0 ? fens[index] : fen
+    const url = challengeUrl({
+      fen: shareFen,
+      best: move?.best || live?.lines[0]?.pv[0],
+      title: game.opening ? `Reto · ${game.opening}` : '¿Encuentras la mejor jugada?',
+      elo: game.rivalElo,
+    })
+    await navigator.clipboard.writeText(url)
+    setSharedLink(true)
+    setTimeout(() => setSharedLink(false), 2000)
   }
 
   const practiceHere = () => {
@@ -200,10 +230,13 @@ function ReviewGame({ game }: { game: SavedGame }) {
           ) : isFen ? (
             <p><strong>Objeto usado.</strong> Cambió las piezas del tablero.</p>
           ) : move ? (
-            <p>
-              <ClassBadge cls={move.cls} /> <strong>{figurine(sans[index])}</strong> {CLASS_INFO[move.cls].phrase}.
-              {showBetter && <> Mejor <strong>{figurine(sanOf(fens[index], move.best))}</strong>.</>}
-            </p>
+            <>
+              <p>
+                <ClassBadge cls={move.cls} /> <strong>{figurine(sans[index])}</strong> {CLASS_INFO[move.cls].phrase}.
+                {showBetter && <> Mejor <strong>{figurine(sanOf(fens[index], move.best))}</strong>.</>}
+              </p>
+              {explanation && <p className="coach-why">{explanation}</p>}
+            </>
           ) : review || !game.moves.length ? (
             <p>Mueve cualquier pieza para probar ideas.</p>
           ) : !error && (
@@ -233,6 +266,7 @@ function ReviewGame({ game }: { game: SavedGame }) {
           {review && <Counts game={game} review={review} fens={fens} />}
           <div className="row">
             <button className="btn primary" onClick={practiceHere}>Practicar desde aquí</button>
+            <button className="btn" onClick={() => void copyChallenge()}>{sharedLink ? 'Enlace copiado' : 'Compartir reto'}</button>
             <button className="btn" onClick={() => setFlipped(!flipped)}>Girar</button>
             {game.moves.length > 0 && <button className="btn" onClick={() => void copyPgn()}>{copied ? 'Copiado' : 'Copiar PGN'}</button>}
           </div>

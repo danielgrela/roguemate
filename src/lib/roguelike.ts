@@ -475,6 +475,81 @@ export function foggedFen(fen: string, player: Color): string {
   return chess.fen()
 }
 
+// ---------- Clases iniciales y Semillas ----------
+
+export type RogueClassId = 'classic' | 'gambit' | 'clockmaker' | 'scholar'
+
+export interface RogueClassInfo {
+  id: RogueClassId
+  name: string
+  short: string
+  text: string
+  piece: Rival['piece']
+}
+
+export const ROGUE_CLASSES: Record<RogueClassId, RogueClassInfo> = {
+  classic: {
+    id: 'classic',
+    name: 'Clásico',
+    short: 'Equilibrado',
+    text: 'Sin modificadores iniciales. El recorrido estándar.',
+    piece: 'p',
+  },
+  gambit: {
+    id: 'gambit',
+    name: 'Gambito',
+    short: '+40 % oro · −1 peón',
+    text: 'Empiezas cada ronda sin un peón, pero ganas +40 % oro y arrancas con 35 oro y 1 cambio.',
+    piece: 'n',
+  },
+  clockmaker: {
+    id: 'clockmaker',
+    name: 'Relojero',
+    short: '5 min · +12 s/captura',
+    text: 'Juegas con reloj de 5 min, pero cada captura te suma +12 s y empiezas con 1 Doble turno.',
+    piece: 'r',
+  },
+  scholar: {
+    id: 'scholar',
+    name: 'Erudito',
+    short: 'Rayos X + Telepatía · −1\u00a0vida',
+    text: 'Empiezas cada ronda con Rayos X y 1 Telepatía, a cambio de 1 vida menos al empezar.',
+    piece: 'b',
+  },
+}
+
+export const ROGUE_CLASS_LIST: RogueClassId[] = ['classic', 'gambit', 'clockmaker', 'scholar']
+
+const SEED_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
+
+export function generateSeedCode(rng: Rng = Math.random): string {
+  let code = 'RUN-'
+  for (let i = 0; i < 4; i++) {
+    code += SEED_ALPHABET[Math.floor(rng() * SEED_ALPHABET.length)]
+  }
+  return code
+}
+
+export function normalizeSeedCode(raw: string): string {
+  const clean = raw.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 20)
+  return clean
+}
+
+// ---------- Eventos de Hoguera ----------
+
+export type CampfireEventKind = 'blacksmith' | 'altar' | 'pact'
+
+export interface CampfireEvent {
+  kind: CampfireEventKind
+  title: string
+  text: string
+  actionLabel: string
+  costGold?: number
+  costLife?: boolean
+  rewardItem?: RogueItemId
+  done?: boolean
+}
+
 // ---------- Run Roguelike ----------
 
 export const ROGUELIKE_BASE_LIVES = 2
@@ -491,6 +566,7 @@ export interface CampfireShop {
   rerollCost: number
   rerollBought?: boolean
   bossOffers?: RogueItemId[]
+  event?: CampfireEvent
 }
 
 export interface RoguelikeRun {
@@ -503,6 +579,8 @@ export interface RoguelikeRun {
   isBoss: boolean
   isDaily?: boolean
   seed?: string
+  classId?: RogueClassId
+  nextEloBoost?: number
   gold: number
   rerolls: number
   runItems: RogueItemId[]
@@ -518,14 +596,20 @@ const BOSS_PIECES: Rival['piece'][] = ['q', 'r', 'k', 'k']
 
 export const SHOP_ITEM_PRICE: Record<RogueQuality, number> = { 0: 30, 1: 45, 2: 70, 3: 100, 4: 140 }
 
-export function roguelikeRival(baseElo: number, round: number, runItems: readonly RogueItemId[], rng: Rng = Math.random): Rival {
+export function roguelikeRival(
+  baseElo: number,
+  round: number,
+  runItems: readonly RogueItemId[],
+  rng: Rng = Math.random,
+  extraElo = 0,
+): Rival {
   const rawDelta = runItems.reduce((sum, id) => sum + (rogueItemById(id).effect.runEloDelta ?? 0), 0)
   const riskBoost = runItems.reduce((sum, id) => sum + (rogueItemById(id).effect.riskEloBoost ?? 0), 0)
   const boss = isBossRound(round)
   // Tope de bajada para que cada ronda siempre suponga un avance real de ELO.
   const maxReduction = Math.min(100, 35 + (round - 1) * 20)
   const runDelta = Math.max(-maxReduction, rawDelta)
-  const raw = baseElo + (round - 1) * 65 + runDelta + riskBoost + (boss ? 60 : 0)
+  const raw = baseElo + (round - 1) * 65 + runDelta + riskBoost + (boss ? 60 : 0) + extraElo
   const elo = Math.min(MAX_ELO, Math.max(MIN_ELO, Math.round(raw / 10) * 10))
   const personality = PERSONALITY_LIST[Math.floor(rng() * PERSONALITY_LIST.length)]
   const piece = boss
@@ -542,20 +626,63 @@ export function roguelikeRival(baseElo: number, round: number, runItems: readonl
   }
 }
 
+export function buildCampfireEvent(
+  pool: readonly RogueItemId[],
+  picked: readonly RogueItemId[],
+  lives: number,
+  rng: Rng = Math.random,
+): CampfireEvent | undefined {
+  const eligible = pool.filter((id) => !picked.includes(id))
+  const roll = rng()
+  if (roll < 0.36) {
+    const forged = rollRogueOffers(eligible, 1, 2, rng)[0]
+    if (!forged) return undefined
+    return {
+      kind: 'blacksmith',
+      title: 'Herrero itinerante',
+      text: `Forja ${rogueItemById(forged).name}. ${rogueItemById(forged).text}`,
+      actionLabel: '45 oro',
+      costGold: 45,
+      rewardItem: forged,
+    }
+  }
+  if (roll < 0.68 && lives > 1) {
+    const mythic = rollRogueOffers(eligible, 1, 4, rng)[0] ?? rollRogueOffers(eligible, 1, 3, rng)[0]
+    if (!mythic) return undefined
+    return {
+      kind: 'altar',
+      title: 'Altar oscuro',
+      text: `Sacrifica una vida por ${rogueItemById(mythic).name}. ${rogueItemById(mythic).text}`,
+      actionLabel: '−1 vida',
+      costLife: true,
+      rewardItem: mythic,
+    }
+  }
+  return {
+    kind: 'pact',
+    title: 'Pacto del maestro',
+    text: '+50 oro y +1 cambio, pero el próximo rival tendrá +80 ELO.',
+    actionLabel: 'Aceptar',
+  }
+}
+
 export function buildCampfireShop(
   pool: readonly RogueItemId[],
   picked: readonly RogueItemId[],
   wasBoss: boolean,
   rng: Rng = Math.random,
+  lives = 2,
 ): CampfireShop {
   const eligible = pool.filter((id) => !picked.includes(id))
   const shopIds = rollRogueOffers(eligible, 2, 1, rng)
   const bossOffers = wasBoss ? rollRogueOffers(eligible.filter((id) => !shopIds.includes(id)), 3, 3, rng) : undefined
+  const event = wasBoss ? undefined : buildCampfireEvent(eligible.filter((id) => !shopIds.includes(id)), picked, lives, rng)
   return {
     items: shopIds.map((id) => ({ id, cost: SHOP_ITEM_PRICE[rogueItemById(id).quality] })),
     healCost: 60,
     rerollCost: 35,
     bossOffers: bossOffers?.length ? bossOffers : undefined,
+    event,
   }
 }
 
@@ -563,22 +690,26 @@ export function newRoguelikeRun(
   baseElo: number,
   upgrades: Upgrades,
   rng: Rng = Math.random,
-  opts?: { isDaily?: boolean; seed?: string },
+  opts?: { isDaily?: boolean; seed?: string; classId?: RogueClassId },
 ): RoguelikeRun {
-  const r = opts?.seed ? seededRng(`${opts.seed}-r1`) : rng
+  const classId: RogueClassId = opts?.classId ?? 'classic'
+  const seed = opts?.seed ? normalizeSeedCode(opts.seed) : (opts?.isDaily ? `DAILY-${dailyDateKey()}` : generateSeedCode(rng))
+  const r = seededRng(`${seed}-r1`)
   const isBoss = isBossRound(1)
+  const baseLives = ROGUELIKE_BASE_LIVES + upgrades.heart + (classId === 'scholar' ? -1 : 0)
   return {
     round: 1,
-    lives: ROGUELIKE_BASE_LIVES + upgrades.heart,
+    lives: Math.max(1, baseLives),
     baseElo,
     stage: 'ready',
     rival: roguelikeRival(baseElo, 1, [], r),
     curse: rollCurse(r, isBoss),
     isBoss,
     isDaily: opts?.isDaily,
-    seed: opts?.seed,
-    gold: 0,
-    rerolls: 0,
+    seed,
+    classId,
+    gold: classId === 'gambit' ? 35 : 0,
+    rerolls: classId === 'gambit' ? 1 : 0,
     runItems: [],
     pickedItems: [],
     shop: null,
@@ -597,26 +728,28 @@ export function advanceRoguelikeRun(
 ): RoguelikeRun {
   const r = run.seed ? seededRng(`${run.seed}-r${run.round}-${outcome}`) : rng
   if (outcome === 'draw') {
-    return { ...run, stage: 'ready', rival: roguelikeRival(run.baseElo, run.round, run.runItems, r) }
+    return { ...run, stage: 'ready', rival: roguelikeRival(run.baseElo, run.round, run.runItems, r, run.nextEloBoost ?? 0) }
   }
   if (outcome === 'loss') {
     const lives = run.lives - 1
     if (lives <= 0) return { ...run, lives: 0, stage: 'lost', shop: null }
-    return { ...run, lives, stage: 'ready', rival: roguelikeRival(run.baseElo, run.round, run.runItems, r) }
+    return { ...run, lives, stage: 'ready', rival: roguelikeRival(run.baseElo, run.round, run.runItems, r, run.nextEloBoost ?? 0) }
   }
   const syns = activeSynergies(run.runItems)
   const goldMult = run.runItems.reduce((acc, id) => acc * (rogueItemById(id).effect.runGoldMult ?? rogueItemById(id).effect.runPointsMult ?? 1), 1)
     * (syns.includes('fortuna') ? 1.5 : 1)
     * (run.curse === 'headless' ? 1.5 : 1)
     * (run.isBoss ? 1.5 : 1)
+    * (run.classId === 'gambit' ? 1.4 : 1)
   const baseGold = earnedGold > 0 ? earnedGold : 45 + run.round * 15
   const gainedGold = Math.round(baseGold * goldMult)
-  const shop = buildCampfireShop(unlockedPool, run.pickedItems, run.isBoss, r)
+  const shop = buildCampfireShop(unlockedPool, run.pickedItems, run.isBoss, r, run.lives)
   return {
     ...run,
     gold: run.gold + gainedGold,
     earned: run.earned + gainedGold,
     roundsWon: run.roundsWon + 1,
+    nextEloBoost: 0,
     stage: 'shop',
     shop,
   }
@@ -632,7 +765,7 @@ export function nextRoguelikeRound(run: RoguelikeRun, rng: Rng = Math.random): R
     stage: 'ready',
     isBoss,
     curse: rollCurse(r, isBoss),
-    rival: roguelikeRival(run.baseElo, round, run.runItems, r),
+    rival: roguelikeRival(run.baseElo, round, run.runItems, r, run.nextEloBoost ?? 0),
     shop: null,
   }
 }

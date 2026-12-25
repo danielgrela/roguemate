@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-export type Route = 'jugar' | 'jugadas' | 'mejoras' | 'perfil' | 'partida' | 'analisis' | 'repaso'
+export type Route = 'jugar' | 'jugadas' | 'mejoras' | 'perfil' | 'partida' | 'analisis' | 'repaso' | 'reto'
 
 const subscribe = (cb: () => void) => {
   window.addEventListener('hashchange', cb)
@@ -12,6 +12,16 @@ export function useRoute(): [route: Route, param: string | undefined] {
   const hash = useSyncExternalStore(subscribe, () => location.hash)
   const [route = 'jugar', param] = hash.replace(/^#\/?/, '').split('/')
   return [(route || 'jugar') as Route, param]
+}
+
+/** Los enlaces compartidos pueden llegar cortados o mal codificados: en ese caso se ignora el parámetro. */
+export function decodeParam(param?: string): string | undefined {
+  if (!param) return undefined
+  try {
+    return decodeURIComponent(param)
+  } catch {
+    return undefined
+  }
 }
 
 export const go = (route: Route, param?: string) => {

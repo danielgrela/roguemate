@@ -10,7 +10,8 @@ import {
 } from '../lib/rogue.ts'
 import {
   advanceRoguelikeRun, dailyDateKey, DEFAULT_UNLOCKED_ROGUE_ITEMS, evaluateProfileMissions, newRoguelikeRun,
-  nextRoguelikeRound, rogueItemById, sanitizeUnlockedRogueItems, type RogueItemId, type RoguelikeRun,
+  nextRoguelikeRound, rogueItemById, sanitizeUnlockedRogueItems,
+  type RogueClassId, type RogueItemId, type RoguelikeRun,
 } from '../lib/roguelike.ts'
 
 /** Cola transitoria de cartas recién desbloqueadas para mostrar el pop-up en pantalla. */
@@ -150,6 +151,8 @@ export interface Settings {
   sound: boolean
   reviewDepth: 12 | 16 | 20
   darkMode?: boolean
+  haptics?: boolean
+  confirmMove?: boolean
 }
 
 interface ProfileData {
@@ -170,6 +173,7 @@ interface ProfileData {
   pieceSets: PieceSetId[]
   pieceSet: PieceSetId
   practicedOpenings: string[]
+  repertoire: string[]
   completedEndgames: string[]
   activityDates: string[]
   hallOfFame: RogueBuildRecord[]
@@ -205,13 +209,14 @@ interface ProfileActions {
   buyTheme(id: string): void
   buyPieceSet(id: PieceSetId): void
   markOpeningPracticed(name: string): void
+  toggleRepertoire(name: string): void
   markEndgameCompleted(id: string): void
   recordRushScore(score: number): void
   startRun(baseElo: number): void
   chooseRival(column: number): void
   takeRelic(id: RelicId): void
   abandonRun(): void
-  startRoguelikeRun(baseElo: number, opts?: { isDaily?: boolean }): void
+  startRoguelikeRun(baseElo: number, opts?: { isDaily?: boolean; seed?: string; classId?: RogueClassId }): void
   enterRoguelikeRound(): void
   addRoguelikeRunItem(id: RogueItemId): void
   markRogueItemPicked(id: RogueItemId): void
@@ -224,6 +229,7 @@ interface ProfileActions {
   campfireBuyReroll(): void
   campfireBuyItem(id: RogueItemId): void
   campfirePickBoss(id: RogueItemId): void
+  campfireTakeEvent(): void
   leaveCampfire(): void
   abandonRoguelikeRun(): void
   recordGame(game: SavedGame, info: { rated: boolean; brilliants: number; puzzles: Puzzle[] }): void
@@ -254,6 +260,7 @@ const INITIAL: ProfileData = {
   pieceSets: ['classic'],
   pieceSet: 'classic',
   practicedOpenings: [],
+  repertoire: [],
   completedEndgames: [],
   activityDates: [],
   hallOfFame: [],
@@ -264,7 +271,7 @@ const INITIAL: ProfileData = {
   run: null,
   roguelikeRun: null,
   stats: { win: 0, loss: 0, draw: 0, brilliant: 0, bestRank: 0, crowns: 0, bestRogueRound: 0, rogueRuns: 0, bestRush: 0 },
-  settings: { sound: true, reviewDepth: 16, darkMode: false },
+  settings: { sound: true, reviewDepth: 16, darkMode: false, haptics: true, confirmMove: false },
 }
 
 // localStorage ronda los 5 MB; con revisión incluida una partida larga ocupa unos 15 KB.
@@ -388,6 +395,12 @@ export const useProfile = create<ProfileData & ProfileActions>()(
 
       markOpeningPracticed: (name) =>
         set((s) => (s.practicedOpenings.includes(name) ? s : { practicedOpenings: [...s.practicedOpenings, name] })),
+      toggleRepertoire: (name) =>
+        set((s) => ({
+          repertoire: s.repertoire.includes(name)
+            ? s.repertoire.filter((x) => x !== name)
+            : [...s.repertoire, name],
+        })),
 
       markEndgameCompleted: (id) =>
         set((s) => ({
@@ -417,9 +430,13 @@ export const useProfile = create<ProfileData & ProfileActions>()(
 
       startRoguelikeRun: (baseElo, opts) =>
         set((s) => {
-          const seed = opts?.isDaily ? `daily-${dailyDateKey()}` : undefined
+          const seed = opts?.seed ? opts.seed : opts?.isDaily ? `DAILY-${dailyDateKey()}` : undefined
           return {
-            roguelikeRun: newRoguelikeRun(baseElo, s.upgrades, Math.random, { isDaily: opts?.isDaily, seed }),
+            roguelikeRun: newRoguelikeRun(baseElo, s.upgrades, Math.random, {
+              isDaily: opts?.isDaily,
+              seed,
+              classId: opts?.classId,
+            }),
             stats: { ...s.stats, rogueRuns: s.stats.rogueRuns + 1 },
           }
         }),
@@ -539,6 +556,48 @@ export const useProfile = create<ProfileData & ProfileActions>()(
             pickedItems: nextPicked,
             runItems: nextRunItems,
             shop: { ...roguelikeRun.shop, bossOffers: undefined },
+          },
+        })
+      },
+      campfireTakeEvent: () => {
+        const { roguelikeRun } = get()
+        const ev = roguelikeRun?.shop?.event
+        if (!roguelikeRun?.shop || roguelikeRun.stage !== 'shop' || !ev || ev.done) return
+        if (ev.costGold && roguelikeRun.gold < ev.costGold) return
+        if (ev.costLife && roguelikeRun.lives <= 1) return
+
+        let gold = roguelikeRun.gold - (ev.costGold ?? 0)
+        let lives = ev.costLife ? roguelikeRun.lives - 1 : roguelikeRun.lives
+        let rerolls = roguelikeRun.rerolls
+        let nextEloBoost = roguelikeRun.nextEloBoost ?? 0
+        let pickedItems = roguelikeRun.pickedItems
+        let runItems = roguelikeRun.runItems
+
+        if (ev.kind === 'pact') {
+          gold += 50
+          rerolls += 1
+          nextEloBoost += 80
+        } else if (ev.rewardItem) {
+          const id = ev.rewardItem
+          const item = rogueItemById(id)
+          const fx = item.effect
+          if (!pickedItems.includes(id)) pickedItems = [...pickedItems, id]
+          if (item.scope === 'run' && !runItems.includes(id)) runItems = [...runItems, id]
+          if (fx.runHealLife) lives = Math.min(4, lives + fx.runHealLife)
+          if (fx.riskLoseLife) lives = Math.max(1, lives - fx.riskLoseLife)
+          rerolls += fx.rerolls ?? 0
+        }
+
+        set({
+          roguelikeRun: {
+            ...roguelikeRun,
+            gold,
+            lives,
+            rerolls,
+            nextEloBoost,
+            pickedItems,
+            runItems,
+            shop: { ...roguelikeRun.shop, event: { ...ev, done: true } },
           },
         })
       },
@@ -706,6 +765,7 @@ export const useProfile = create<ProfileData & ProfileActions>()(
         known.pieceSets = Array.isArray(data.pieceSets) && data.pieceSets.length ? data.pieceSets : ['classic']
         known.pieceSet = data.pieceSet ?? 'classic'
         known.practicedOpenings = Array.isArray(data.practicedOpenings) ? data.practicedOpenings : []
+        known.repertoire = Array.isArray(data.repertoire) ? data.repertoire : []
         known.completedEndgames = Array.isArray(data.completedEndgames) ? data.completedEndgames : []
         known.activityDates = Array.isArray(data.activityDates) ? data.activityDates : []
         known.hallOfFame = Array.isArray(data.hallOfFame) ? data.hallOfFame : []
@@ -751,6 +811,7 @@ export const useProfile = create<ProfileData & ProfileActions>()(
           pieceSets: Array.isArray(s.pieceSets) && s.pieceSets.length ? s.pieceSets : current.pieceSets,
           pieceSet: s.pieceSet ?? current.pieceSet,
           practicedOpenings: Array.isArray(s.practicedOpenings) ? s.practicedOpenings : [],
+          repertoire: Array.isArray(s.repertoire) ? s.repertoire : [],
           completedEndgames: Array.isArray(s.completedEndgames) ? s.completedEndgames : [],
           activityDates: Array.isArray(s.activityDates) ? s.activityDates : [],
           hallOfFame: Array.isArray(s.hallOfFame) ? s.hallOfFame : [],

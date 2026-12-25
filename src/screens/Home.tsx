@@ -8,10 +8,14 @@ import { Pedestal, Stairs } from '../components/Stairs.tsx'
 import { ConfirmLink, Fold, Piece, Points, Tabs } from '../components/ui.tsx'
 import { MIN_ELO, PERSONALITIES } from '../lib/bot.ts'
 import { eloPresets, modeMaxElo, recommendedElo, type RecommendMode } from '../lib/calibration.ts'
+import { chess960Fen, SAVE_SCENARIOS, type SaveScenario } from '../lib/chess960.ts'
 import { randomRivalName, rivalTierForElo } from '../lib/rivals.ts'
 import { BASE_LIVES, BOSS_RULES, MODS, relicById, TIME_CONTROLS, type Rival } from '../lib/rogue.ts'
-import { activeSynergies, CURSES, dailyDateKey, SYNERGIES } from '../lib/roguelike.ts'
-import { go } from '../lib/router.ts'
+import {
+  activeSynergies, CURSES, dailyDateKey, normalizeSeedCode, ROGUE_CLASS_LIST, ROGUE_CLASSES, SYNERGIES,
+  type RogueClassId,
+} from '../lib/roguelike.ts'
+import { decodeParam, go } from '../lib/router.ts'
 import { buildConfig, useGame, type GameConfig } from '../store/game.ts'
 import { useProfile } from '../store/profile.ts'
 
@@ -273,10 +277,10 @@ function CampfireOffer({ sprite, name, text, cost, bought, disabled, onClick }: 
   )
 }
 
-function Roguelike({ clock, setClock }: ClockProps) {
+function Roguelike({ clock, setClock, initialSeed }: ClockProps & { initialSeed?: string }) {
   const {
     roguelikeRun, ratings, stats, startRoguelikeRun, enterRoguelikeRound,
-    campfireHeal, campfireBuyReroll, campfireBuyItem, campfirePickBoss, leaveCampfire,
+    campfireHeal, campfireBuyReroll, campfireBuyItem, campfirePickBoss, campfireTakeEvent, leaveCampfire,
   } = useProfile(
     useShallow((p) => ({
       roguelikeRun: p.roguelikeRun,
@@ -288,30 +292,75 @@ function Roguelike({ clock, setClock }: ClockProps) {
       campfireBuyReroll: p.campfireBuyReroll,
       campfireBuyItem: p.campfireBuyItem,
       campfirePickBoss: p.campfirePickBoss,
+      campfireTakeEvent: p.campfireTakeEvent,
       leaveCampfire: p.leaveCampfire,
     })),
   )
   const rating = ratings[TIME_CONTROLS[clock].id]
   const inGame = useGame((s) => s.config?.mode === 'roguelike' && s.status !== 'idle')
   const [base, setBase] = useBaseElo('roguelike', rating)
+  const [classId, setClassId] = useState<RogueClassId>('classic')
+  const [seedInput, setSeedInput] = useState(initialSeed ? normalizeSeedCode(initialSeed) : '')
+  const [copiedSeed, setCopiedSeed] = useState(false)
+
+  useEffect(() => {
+    if (initialSeed) setSeedInput(normalizeSeedCode(initialSeed))
+  }, [initialSeed])
+
+  const copySeedLink = (seed?: string) => {
+    if (!seed) return
+    const url = `${location.origin}${location.pathname}#/jugar/semilla:${encodeURIComponent(seed)}`
+    void navigator.clipboard?.writeText(url).then(() => {
+      setCopiedSeed(true)
+      setTimeout(() => setCopiedSeed(false), 1800)
+    })
+  }
 
   if (!roguelikeRun || roguelikeRun.stage === 'lost') {
     const dailyDone = stats.dailyBest?.date === dailyDateKey() ? stats.dailyBest.round : null
+    const cleanSeed = normalizeSeedCode(seedInput)
     return (
       <>
         <h1 className="huge">{roguelikeRun ? `${roguelikeRun.roundsWon} ${roguelikeRun.roundsWon === 1 ? 'ronda superada' : 'rondas superadas'}` : 'Roguelike'}</h1>
         <p>
           {!roguelikeRun && 'Rondas sin fin, con objetos y maldiciones. No afecta a tu ELO ni a tus fichas. '}
           {roguelikeRun?.isDaily && 'Reto diario. '}
+          {roguelikeRun?.seed && !roguelikeRun.isDaily && <>Semilla <code>{roguelikeRun.seed}</code>. </>}
           {stats.bestRogueRound > 0 && <>Tu récord: {stats.bestRogueRound}.</>}
         </p>
-        <button className="btn primary big" onClick={() => startRoguelikeRun(base)}>{roguelikeRun ? 'Otra vez' : 'Empezar'}</button>
-        <button className="btn" onClick={() => startRoguelikeRun(base, { isDaily: true })}>
+        <div className="tiles described" role="group" aria-label="Estilo inicial">
+          {ROGUE_CLASS_LIST.map((id) => {
+            const c = ROGUE_CLASSES[id]
+            return (
+              <button key={id} aria-pressed={classId === id} title={c.text} onClick={() => setClassId(id)}>
+                <strong>{c.name}</strong>{c.short}
+              </button>
+            )
+          })}
+        </div>
+        <button className="btn primary big" onClick={() => startRoguelikeRun(base, { classId, seed: cleanSeed || undefined })}>
+          {cleanSeed ? `Empezar (${cleanSeed})` : roguelikeRun ? 'Otra vez' : 'Empezar'}
+        </button>
+        <button className="btn" onClick={() => startRoguelikeRun(base, { isDaily: true, classId })}>
           Reto diario{dailyDone !== null ? ` (hoy: ${dailyDone})` : ''}
         </button>
-        <Fold title="Nivel inicial" now={`${base} ELO`}>
+        {roguelikeRun?.seed && !roguelikeRun.isDaily && (
+          <button className="link" onClick={() => copySeedLink(roguelikeRun.seed)}>
+            {copiedSeed ? 'Enlace de semilla copiado' : `Compartir semilla ${roguelikeRun.seed}`}
+          </button>
+        )}
+        <Fold title="Nivel y semilla" now={cleanSeed ? `${base} · ${cleanSeed}` : `${base} ELO`}>
           <LevelPresets mode="roguelike" rating={rating} value={base} onChange={setBase} />
           <LevelSlider mode="roguelike" value={base} onChange={setBase} />
+          <label className="field">
+            <span>Semilla compartida (opcional)</span>
+            <input
+              type="text"
+              placeholder="Ej. RUN-7K4M"
+              value={seedInput}
+              onChange={(e) => setSeedInput(e.target.value)}
+            />
+          </label>
         </Fold>
       </>
     )
@@ -332,6 +381,8 @@ function Roguelike({ clock, setClock }: ClockProps) {
         </>
       )
     }
+    const ev = shop.event
+    const eventDisabled = !ev || !!ev.done || (!!ev.costGold && gold < ev.costGold) || (!!ev.costLife && lives <= 1)
     return (
       <>
         <div className="title-row">
@@ -347,6 +398,15 @@ function Roguelike({ clock, setClock }: ClockProps) {
             <ItemChoice key={entry.id} id={entry.id} note={entry.bought ? 'Comprado' : `${entry.cost} oro`}
               disabled={!!entry.bought || gold < entry.cost} onClick={() => campfireBuyItem(entry.id)} />
           ))}
+          {ev && (
+            <button className="choice with-icon" disabled={eventDisabled} onClick={campfireTakeEvent}>
+              <span className="token sprite-token">
+                <ItemSprite sprite={ev.kind === 'blacksmith' ? 'anvil' : ev.kind === 'altar' ? 'skull' : 'crown'} size={48} />
+              </span>
+              <span>{ev.title}<small>{ev.text}</small></span>
+              <span className="choice-note">{ev.done ? 'Hecho' : ev.actionLabel}</span>
+            </button>
+          )}
         </div>
         <button className="btn primary big" onClick={leaveCampfire}>Siguiente ronda</button>
         <StartOver mode="roguelike" />
@@ -358,7 +418,8 @@ function Roguelike({ clock, setClock }: ClockProps) {
   const { rival, runItems, rerolls } = roguelikeRun
   const curse = roguelikeRun.curse ? CURSES[roguelikeRun.curse] : null
   const synergies = activeSynergies(runItems)
-  const forcedClock = roguelikeRun.curse === 'blitz3'
+  const activeClass = ROGUE_CLASSES[roguelikeRun.classId ?? 'classic']
+  const forcedClock = roguelikeRun.curse === 'blitz3' || roguelikeRun.classId === 'clockmaker'
 
   const playRound = () => {
     if (playing && inGame) return go('partida')
@@ -402,6 +463,17 @@ function Roguelike({ clock, setClock }: ClockProps) {
         now={[`${gold} oro`, runItems.length > 0 && `${runItems.length} ${runItems.length === 1 ? 'objeto' : 'objetos'}`].filter(Boolean).join(', ')}
       >
         {!playing && !forcedClock && <ClockPicker clock={clock} setClock={setClock} />}
+        {roguelikeRun.classId && roguelikeRun.classId !== 'classic' && (
+          <p><strong>Estilo {activeClass.name}.</strong> {activeClass.text}</p>
+        )}
+        {roguelikeRun.seed && (
+          <p>
+            Semilla <code>{roguelikeRun.seed}</code>{' '}
+            <button className="link" onClick={() => copySeedLink(roguelikeRun.seed)}>
+              {copiedSeed ? 'Copiado' : 'Copiar enlace'}
+            </button>
+          </p>
+        )}
         {rerolls > 0 && <p>{rerolls} {rerolls === 1 ? 'cambio' : 'cambios'} de objetos por usar.</p>}
         {runItems.length > 0 ? <ItemList items={runItems} /> : <p>Aún no llevas objetos.</p>}
         {synergies.length > 0 && (
@@ -420,6 +492,7 @@ function Free({ rating, elo, setElo, clock, setClock }: ClockProps & { rating: n
   const [color, setColor] = useState<(typeof COLORS)[number][0]>('random')
   const [pure, setPure] = useState(false)
   const [localPvp, setLocalPvp] = useState(false)
+  const [chess960, setChess960] = useState(false)
   const tier = rivalTierForElo(elo)
   const [rivalName, setRivalName] = useState(() => randomRivalName(elo))
   useEffect(() => {
@@ -427,6 +500,7 @@ function Free({ rating, elo, setElo, clock, setClock }: ClockProps & { rating: n
   }, [tier.upTo])
   const start = () => {
     const { id, minutes, increment } = TIME_CONTROLS[clock]
+    const f960 = chess960 ? chess960Fen() : null
     useGame.getState().start(buildConfig({
       mode: 'free',
       rival: { name: localPvp ? '2 jugadores' : rivalName, piece: localPvp ? 'k' : tier.piece, elo, mods: [] },
@@ -436,16 +510,28 @@ function Free({ rating, elo, setElo, clock, setClock }: ClockProps & { rating: n
       timeControl: id,
       pure: localPvp ? true : pure,
       localPvp,
+      customFen: f960?.fen,
+      chess960,
+    }))
+    go('partida')
+  }
+  const startScenario = (sc: SaveScenario) => {
+    useGame.getState().start(buildConfig({
+      mode: 'free',
+      rival: { name: sc.name, piece: 'r', elo: sc.elo, mods: [] },
+      color: sc.color,
+      customFen: sc.fen,
+      pure: true,
     }))
     go('partida')
   }
   return (
     <>
-      <h1 className="huge">{localPvp ? 'Dos jugadores' : rivalName}</h1>
-      <p>{localPvp ? 'Por turnos, en este mismo dispositivo.' : `Rival de ${elo} ELO.`}</p>
+      <h1 className="huge">{localPvp ? 'Dos jugadores' : chess960 ? 'Chess960' : rivalName}</h1>
+      <p>{localPvp ? 'Por turnos, en este mismo dispositivo.' : chess960 ? `Posición aleatoria contra ${elo} ELO.` : `Rival de ${elo} ELO.`}</p>
       {!localPvp && <LevelPresets mode="free" rating={rating} value={elo} onChange={setElo} />}
       <button className="btn primary big" onClick={start}>Jugar</button>
-      <Fold title="Opciones" now={TIME_CONTROLS[clock].label}>
+      <Fold title="Opciones" now={chess960 ? `960 · ${TIME_CONTROLS[clock].label}` : TIME_CONTROLS[clock].label}>
         <ClockPicker clock={clock} setClock={setClock} />
         {!localPvp && (
           <>
@@ -459,7 +545,18 @@ function Free({ rating, elo, setElo, clock, setClock }: ClockProps & { rating: n
             <label className="check"><input type="checkbox" checked={pure} onChange={(e) => setPure(e.target.checked)} />Sin ayudas (+30 % fichas)</label>
           </>
         )}
+        <label className="check"><input type="checkbox" checked={chess960} onChange={(e) => setChess960(e.target.checked)} />Ajedrez 960 (piezas aleatorias)</label>
         <label className="check"><input type="checkbox" checked={localPvp} onChange={(e) => setLocalPvp(e.target.checked)} />Dos jugadores en este dispositivo</label>
+      </Fold>
+      <Fold title="Salva la posición" now={`${SAVE_SCENARIOS.length} retos`}>
+        <div className="choices">
+          {SAVE_SCENARIOS.map((sc) => (
+            <button key={sc.id} className="choice" onClick={() => startScenario(sc)}>
+              {sc.name}
+              <small>{sc.text} ({sc.elo} ELO)</small>
+            </button>
+          ))}
+        </div>
       </Fold>
     </>
   )
@@ -473,11 +570,16 @@ export function HomeScreen({ tab }: { tab?: string }) {
   const { run, roguelikeRun, ratings } = useProfile(
     useShallow((p) => ({ run: p.run, roguelikeRun: p.roguelikeRun, ratings: p.ratings })),
   )
+  const decodedTab = decodeParam(tab)
+  const initialSeed = decodedTab?.startsWith('semilla:') ? decodedTab.slice('semilla:'.length) : undefined
   const game = useGame((s) => (s.status === 'playing' || s.status === 'mated' ? s.config : null))
-  const [mode, setMode] = useState<HomeMode>(isHomeMode(tab) ? tab : isHomeMode(game?.mode) ? game.mode : 'run')
+  const [mode, setMode] = useState<HomeMode>(
+    initialSeed ? 'roguelike' : isHomeMode(decodedTab) ? decodedTab : isHomeMode(game?.mode) ? game.mode : 'run',
+  )
   useEffect(() => {
-    if (isHomeMode(tab)) setMode(tab)
-  }, [tab])
+    if (initialSeed) setMode('roguelike')
+    else if (isHomeMode(decodedTab)) setMode(decodedTab)
+  }, [decodedTab, initialSeed])
   const [clock, setClock] = useState(2) // Rápida 10 por defecto
   const rating = ratings[TIME_CONTROLS[clock].id]
   const recFree = recommendedElo('free', rating)
@@ -503,7 +605,7 @@ export function HomeScreen({ tab }: { tab?: string }) {
         ) : mode === 'run' ? (
           <Climb clock={clock} setClock={setClock} />
         ) : mode === 'roguelike' ? (
-          <Roguelike clock={clock} setClock={setClock} />
+          <Roguelike clock={clock} setClock={setClock} initialSeed={initialSeed} />
         ) : (
           <Free rating={rating} elo={elo} setElo={setElo} clock={clock} setClock={setClock} />
         )}

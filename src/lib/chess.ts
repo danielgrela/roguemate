@@ -1,4 +1,4 @@
-import { Chess, type Move, type PieceSymbol } from 'chess.js'
+import { Chess, DEFAULT_POSITION, type Move, type PieceSymbol } from 'chess.js'
 import type { Key } from '@lichess-org/chessground/types'
 import { passTurn } from './see.ts'
 import type { Score } from './uci.ts'
@@ -91,11 +91,10 @@ export function formatScore({ cp, mate }: Score): string {
   return `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}`
 }
 
-const START_COUNTS: Record<string, number> = { p: 8, n: 2, b: 2, r: 2, q: 1 }
 const PIECE_VALUES: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9 }
 const MATERIAL_PIECES: PieceSymbol[] = ['p', 'n', 'b', 'r', 'q']
 
-export function materialDiff(fen: string): { taken: Record<'w' | 'b', PieceSymbol[]>; diff: number } {
+function countPieces(fen: string) {
   const wCount: Record<string, number> = { p: 0, n: 0, b: 0, r: 0, q: 0 }
   const bCount: Record<string, number> = { p: 0, n: 0, b: 0, r: 0, q: 0 }
   const space = fen.indexOf(' ')
@@ -108,6 +107,13 @@ export function materialDiff(fen: string): { taken: Record<'w' | 'b', PieceSymbo
       if (lower !== ch && lower in wCount) wCount[lower]++
     }
   }
+  return { wCount, bCount }
+}
+
+/** `startFen` evita dar por comidas las piezas que un final o un escenario no tenía desde el principio. */
+export function materialDiff(fen: string, startFen = DEFAULT_POSITION): { taken: Record<'w' | 'b', PieceSymbol[]>; diff: number } {
+  const { wCount, bCount } = countPieces(fen)
+  const start = countPieces(startFen)
   const taken: Record<'w' | 'b', PieceSymbol[]> = { w: [], b: [] }
   let diff = 0
   for (const p of MATERIAL_PIECES) {
@@ -115,8 +121,8 @@ export function materialDiff(fen: string): { taken: Record<'w' | 'b', PieceSymbo
     const black = bCount[p]
     diff += (white - black) * PIECE_VALUES[p]
     // `taken.w` son las piezas negras que han capturado las blancas.
-    for (let i = black; i < START_COUNTS[p]; i++) taken.w.push(p)
-    for (let i = white; i < START_COUNTS[p]; i++) taken.b.push(p)
+    for (let i = black; i < start.bCount[p]; i++) taken.w.push(p)
+    for (let i = white; i < start.wCount[p]; i++) taken.b.push(p)
   }
   return { taken, diff }
 }

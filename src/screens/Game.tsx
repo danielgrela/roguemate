@@ -1,6 +1,6 @@
 import type { DrawShape } from '@lichess-org/chessground/draw'
 import type { Key } from '@lichess-org/chessground/types'
-import type { Color, PieceSymbol } from 'chess.js'
+import type { Color, PieceSymbol, Square } from 'chess.js'
 import { Chess } from 'chess.js'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
@@ -9,7 +9,7 @@ import { MoveList } from '../components/MoveList.tsx'
 import { Icon } from '../components/Icon.tsx'
 import { ItemChoice, ItemList } from '../components/RogueItem.tsx'
 import { EvalBar, Fold, Piece, Points, Sheet } from '../components/ui.tsx'
-import { BOARD_POWER_INFO } from '../lib/boardPowers.ts'
+import { BOARD_POWER_INFO, boardPowerTargets, type BoardPowerKind } from '../lib/boardPowers.ts'
 import { PERSONALITIES } from '../lib/bot.ts'
 import { CALIBRATION_MIN_MOVES } from '../lib/calibration.ts'
 import { formatScore, isSpecialMove, materialDiff, uciParts } from '../lib/chess.ts'
@@ -62,7 +62,7 @@ const Clock = memo(function Clock({ color }: { color: 'w' | 'b' }) {
   return <span className={`clock${running ? ' running' : ''}${ms < 30_000 ? ' low' : ''}`}>{clockText(ms)}</span>
 })
 
-const Powers = memo(function Powers() {
+const Powers = memo(function Powers({ onBoardPower }: { onBoardPower: (index: number) => void }) {
   const s = useGame(
     useShallow((st) => ({
       configCharges: st.config!.charges,
@@ -82,7 +82,6 @@ const Powers = memo(function Powers() {
       toggleWarn: st.toggleWarn,
       use: st.use,
       useSkipTurn: st.useSkipTurn,
-      useBoardPower: st.useBoardPower,
     })),
   )
   const busy = s.thinking || !!s.tentative || !!s.pendingDraft
@@ -140,7 +139,7 @@ const Powers = memo(function Powers() {
             className="power"
             disabled={s.status !== 'playing' || busy}
             title={`${meta.name}: ${meta.text}`}
-            onClick={() => s.useBoardPower(idx)}
+            onClick={() => onBoardPower(idx)}
           >
             <span className="power-disc"><Icon name="star" size={26} /><b>1</b></span>
             {meta.short}
@@ -319,10 +318,20 @@ export function GameScreen() {
       calibrationFromOnboarding: st.calibrationFromOnboarding,
     })),
   )
-  const { onboarded, upgrades, equipped, run, roguelikeRun } = useProfile(
-    useShallow((p) => ({ onboarded: p.onboarded, upgrades: p.upgrades, equipped: p.equipped, run: p.run, roguelikeRun: p.roguelikeRun })),
+  const { onboarded, upgrades, equipped, run, roguelikeRun, confirmMove } = useProfile(
+    useShallow((p) => ({
+      onboarded: p.onboarded,
+      upgrades: p.upgrades,
+      equipped: p.equipped,
+      run: p.run,
+      roguelikeRun: p.roguelikeRun,
+      confirmMove: !!p.settings.confirmMove,
+    })),
   )
   const [menu, setMenu] = useState(false)
+  const [pendingConfirm, setPendingConfirm] = useState<string | null>(null)
+  const [targetingPower, setTargetingPower] = useState<{ index: number; kind: BoardPowerKind; squares: Square[]; prompt: string } | null>(null)
+  const [boardFx, setBoardFx] = useState<'brilliant' | 'power' | null>(null)
   const menuArea = useRef<HTMLElement>(null)
   useEffect(() => {
     if (!menu) return
@@ -348,12 +357,17 @@ export function GameScreen() {
       ? !!s.matchFlags.xray
       : upgrades.xray > 0 && equipped.includes('xray') && !!config && !silenced
 
+  const previewMove = s.tentative ?? pendingConfirm
   const shownFen = useMemo(() => {
-    if (!s.tentative) return fen
+    if (!previewMove) return fen
     const chess = new Chess(fen)
-    chess.move(uciParts(s.tentative))
-    return chess.fen()
-  }, [fen, s.tentative])
+    try {
+      chess.move(uciParts(previewMove))
+      return chess.fen()
+    } catch {
+      return fen
+    }
+  }, [fen, previewMove])
 
   const fogActive = isRoguelike && config?.curse === 'fog'
   const visSet = useMemo(() => (fogActive && config ? visibleSquares(shownFen, config.color) : undefined), [fogActive, shownFen, config])
@@ -363,7 +377,7 @@ export function GameScreen() {
     () => (xray && !fogActive ? [...hangingPieces(shownFen, 'w').map((h) => ({ ...h, color: 'w' })), ...hangingPieces(shownFen, 'b').map((h) => ({ ...h, color: 'b' }))] : []),
     [shownFen, xray, fogActive],
   )
-  const { taken, diff } = useMemo(() => materialDiff(fen), [fen])
+  const { taken, diff } = useMemo(() => materialDiff(fen, config?.startFen), [fen, config?.startFen])
   const shapes = useMemo<DrawShape[]>(() => {
     if (!config) return []
     const out: DrawShape[] = hanging.map((h) => ({ orig: h.square as Key, brush: h.color === config.color ? 'red' : 'green' }))
@@ -379,8 +393,70 @@ export function GameScreen() {
   }, [hanging, config, s.hint, s.intent])
 
   const handleMove = useCallback((uci: string) => {
+    if (confirmMove) {
+      setPendingConfirm(uci)
+      return
+    }
     void useGame.getState().playerMove(uci)
+  }, [confirmMove])
+
+  const triggerFx = useCallback((kind: 'brilliant' | 'power') => {
+    setBoardFx(kind)
+    setTimeout(() => setBoardFx((cur) => (cur === kind ? null : cur)), 700)
   }, [])
+
+  const handleBoardPower = useCallback((index: number) => {
+    const st = useGame.getState()
+    const cfg = st.config
+    if (!cfg) return
+    const kind = st.boardPowers[index]
+    if (!kind) return
+    const res = boardPowerTargets(currentFen(st), cfg.color, kind)
+    if ('error' in res) {
+      useGame.setState({ notice: res.error })
+      return
+    }
+    if (res.squares.length === 1) {
+      st.useBoardPower(index, res.squares[0])
+      triggerFx('power')
+      return
+    }
+    setPendingConfirm(null)
+    setTargetingPower({ index, kind, squares: res.squares, prompt: res.prompt })
+  }, [triggerFx])
+
+  const handleSelectTarget = useCallback((sq: Square) => {
+    if (!targetingPower) return
+    useGame.getState().useBoardPower(targetingPower.index, sq)
+    setTargetingPower(null)
+    triggerFx('power')
+  }, [targetingPower, triggerFx])
+
+  // Si cambia la posición, limpiamos selección de objetivo o confirmación pendiente.
+  useEffect(() => {
+    setTargetingPower(null)
+    setPendingConfirm(null)
+  }, [fen])
+
+  const lastMine = s.moves.findLast((m) => config && !isSpecialMove(m.uci) && m.before.split(' ')[1] === config.color)
+  useEffect(() => {
+    if (lastMine?.cls === 'brillante') triggerFx('brilliant')
+  }, [lastMine?.uci, lastMine?.cls, triggerFx])
+
+  // Mantener pantalla encendida (Wake Lock) durante partidas con reloj activo.
+  useEffect(() => {
+    if (!config?.clock || s.status !== 'playing' || !('wakeLock' in navigator)) return
+    let lock: WakeLockSentinel | null = null
+    let active = true
+    void navigator.wakeLock.request('screen').then((l) => {
+      if (active) lock = l
+      else void l.release()
+    }).catch(() => {})
+    return () => {
+      active = false
+      void lock?.release().catch(() => {})
+    }
+  }, [config?.clock, s.status])
 
   if (!config) {
     return (
@@ -393,8 +469,8 @@ export function GameScreen() {
 
   const turn = fen.split(' ')[1] as 'w' | 'b'
   const myTurn = config.localPvp ? true : turn === config.color
-  const canMove = s.status === 'playing' && myTurn && !s.thinking && !s.tentative && !s.pendingDraft
-  const premoveColor = !config.localPvp && !isCalibration && s.status === 'playing' && !s.pendingDraft && !s.tentative
+  const canMove = s.status === 'playing' && myTurn && !s.thinking && !s.tentative && !s.pendingDraft && !pendingConfirm && !targetingPower
+  const premoveColor = !config.localPvp && !isCalibration && !confirmMove && !targetingPower && s.status === 'playing' && !s.pendingDraft && !s.tentative
     ? config.color
     : undefined
 
@@ -421,7 +497,7 @@ export function GameScreen() {
   const lead = config.color === 'w' ? diff : -diff
   const rivalColor = config.color === 'w' ? 'b' : 'w'
   const badge = praised ? { square: uciParts(praised.uci).to, cls: praised.cls! } : undefined
-  const lastNormalMove = s.tentative ?? [...s.moves].reverse().find((m) => !isSpecialMove(m.uci))?.uci
+  const lastNormalMove = previewMove ?? [...s.moves].reverse().find((m) => !isSpecialMove(m.uci))?.uci
   const liveElo = effectiveElo(config.rival.elo, s.eloDelta, s.tempEloDebuff)
   const runItems = isRoguelike ? (roguelikeRun?.runItems ?? []) : []
   const items = isRoguelike ? [...runItems, ...s.matchItems.filter((id) => rogueItemById(id).scope !== 'run')] : []
@@ -500,6 +576,9 @@ export function GameScreen() {
           premoveColor={premoveColor}
           shapes={shapes}
           badge={badge}
+          selectableSquares={targetingPower?.squares}
+          onSelectSquare={targetingPower ? handleSelectTarget : undefined}
+          fx={boardFx}
         />
       </div>
 
@@ -510,6 +589,27 @@ export function GameScreen() {
             <p><strong>{s.warning.loss >= 20 ? 'Eso es un error grave.' : 'Eso es un error.'}</strong> ¿Seguro?</p>
             <button className="btn primary" autoFocus onClick={() => useGame.getState().confirmWarning(false)}>Cambiar</button>
             <button className="btn" onClick={() => useGame.getState().confirmWarning(true)}>Jugarla</button>
+          </div>
+        ) : targetingPower ? (
+          <div className="ask" role="status">
+            <p><strong>{BOARD_POWER_INFO[targetingPower.kind].name}.</strong> {targetingPower.prompt}.</p>
+            <button className="btn" onClick={() => setTargetingPower(null)}>Cancelar</button>
+          </div>
+        ) : pendingConfirm ? (
+          <div className="ask" role="status">
+            <p><strong>¿Confirmar jugada?</strong></p>
+            <button
+              className="btn primary"
+              autoFocus
+              onClick={() => {
+                const uci = pendingConfirm
+                setPendingConfirm(null)
+                void useGame.getState().playerMove(uci)
+              }}
+            >
+              Confirmar
+            </button>
+            <button className="btn" onClick={() => setPendingConfirm(null)}>Cambiar</button>
           </div>
         ) : s.status === 'mated' ? (
           <div className="ask" role="alert">
@@ -548,7 +648,7 @@ export function GameScreen() {
                   {onboarded ? 'Cancelar' : `Saltar (${config.rival.elo} ELO)`}
                 </button>
               </div>
-            ) : <Powers />}
+            ) : <Powers onBoardPower={handleBoardPower} />}
           </>
         )}
       </footer>

@@ -1,4 +1,4 @@
-import { Chess } from 'chess.js'
+import { Chess, type Square } from 'chess.js'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { applyBoardPower, type BoardPowerKind } from '../lib/boardPowers.ts'
@@ -42,6 +42,8 @@ export interface GameConfig {
   initialBlunder?: number
   localPvp?: boolean
   endgameId?: string
+  captureTimeBonusMs?: number
+  chess960?: boolean
 }
 export interface MoveRecord {
   uci: string
@@ -109,7 +111,7 @@ interface GameState {
   confirmWarning(accept: boolean): void
   use(charge: Exclude<ChargeId, 'warn'>): Promise<unknown>
   useSkipTurn(): void
-  useBoardPower(index: number): void
+  useBoardPower(index: number, targetSquare?: Square): void
   pickRogueOffer(id: RogueItemId): void
   rerollDraft(): void
   toggleWarn(): void
@@ -162,6 +164,8 @@ export function buildConfig(input: {
   customFen?: string
   localPvp?: boolean
   endgameId?: string
+  captureTimeBonusMs?: number
+  chess960?: boolean
 }): GameConfig {
   const { rival } = input
   const mods: ModId[] = input.pure ? [...rival.mods, 'silence'] : rival.mods
@@ -175,6 +179,8 @@ export function buildConfig(input: {
   let initialFlags: { xray?: boolean; evalbar?: boolean } | undefined
   let initialSkipCharges = 0
   let initialBlunder = 0
+  let captureTimeBonusMs = 0
+  let forcedClockMinutes = 0
   let fen = input.mode === 'calibration' ? START_FEN : (input.customFen ?? startFen(input.ambush ? [...mods, 'maimed'] : mods, color))
   if (rival.bossRule === 'no_castle' && fen.includes('KQkq')) {
     fen = fen.replace('KQkq', '-')
@@ -184,12 +190,19 @@ export function buildConfig(input: {
     charges = { ...ZERO_CHARGES }
   } else if (input.mode === 'roguelike') {
     const runItems = profile.roguelikeRun?.runItems ?? []
+    const classId = profile.roguelikeRun?.classId ?? 'classic'
     const syns = activeSynergies(runItems)
     charges = { ...ZERO_CHARGES }
-    let xray = syns.includes('vision')
+    let xray = syns.includes('vision') || classId === 'scholar'
     let evalbar = false
-    let riskSelfPawn = false
+    let riskSelfPawn = classId === 'gambit'
     let riskNoWarn = false
+    if (classId === 'scholar') charges.intent += 1
+    if (classId === 'clockmaker') {
+      initialSkipCharges += 1
+      captureTimeBonusMs = 12_000
+      forcedClockMinutes = 5
+    }
     for (const id of runItems) {
       const fx = rogueItemById(id).effect
       if (fx.runStartCharges?.rewind) charges.rewind += fx.runStartCharges.rewind
@@ -221,16 +234,18 @@ export function buildConfig(input: {
 
   const clock = curse === 'blitz3'
     ? { player: 3 * 60_000, rival: 0, inc: 0 }
-    : blitz
-      ? { player: 5 * 60_000, rival: 0, inc: 0 }
-      : minutes
-        ? { player: minutes * 60_000, rival: minutes * 60_000, inc: (input.increment ?? 0) * 1000 }
-        : null
+    : forcedClockMinutes
+      ? { player: forcedClockMinutes * 60_000, rival: 0, inc: 0 }
+      : blitz
+        ? { player: 5 * 60_000, rival: 0, inc: 0 }
+        : minutes
+          ? { player: minutes * 60_000, rival: minutes * 60_000, inc: (input.increment ?? 0) * 1000 }
+          : null
 
   const timeControl: TimeControlId = input.timeControl
     ?? (curse === 'blitz3'
       ? 'blitz3'
-      : blitz
+      : forcedClockMinutes || blitz
         ? 'blitz5'
         : timeControlForClock(minutes, input.increment ?? 0))
 
@@ -252,6 +267,8 @@ export function buildConfig(input: {
     initialBlunder,
     localPvp: !!input.localPvp,
     endgameId: input.endgameId,
+    captureTimeBonusMs: captureTimeBonusMs || undefined,
+    chess960: !!input.chess960,
   }
 }
 
@@ -420,6 +437,11 @@ export const useGame = create<GameState>()(
         const relics = s.config!.mode === 'run' ? (profile.run?.relics ?? []) : []
         const runItems = s.config!.mode === 'roguelike' ? (profile.roguelikeRun?.runItems ?? []) : []
 
+        if (mine && move.captured && clocks && s.config!.captureTimeBonusMs) {
+          clocks = { ...clocks, [s.config!.color]: clocks[s.config!.color] + s.config!.captureTimeBonusMs }
+          useClock.setState({ clocks })
+          notice = `+${Math.round(s.config!.captureTimeBonusMs / 1000)} s por captura.`
+        }
         if (mine && move.captured === 'q' && relics.includes('fang') && !silenced(s.config!)) charges.rewind++
         if (!mine && chess.inCheck() && runItems.some((id) => rogueItemById(id).effect.runOnCheckIntent)) charges.intent++
 
@@ -533,7 +555,7 @@ export const useGame = create<GameState>()(
           lastDraftMove,
           notice,
         })
-        play(skipped ? 'brilliant' : chess.inCheck() ? 'check' : move.captured ? 'capture' : 'move')
+        play(skipped ? 'power' : move.promotion ? 'promote' : chess.inCheck() ? 'check' : move.captured ? 'capture' : 'move')
         classify(s.moves.length).catch(fail)
         refreshEval()
 
@@ -907,13 +929,13 @@ export const useGame = create<GameState>()(
           })
         },
 
-        useBoardPower: (index) => {
+        useBoardPower: (index, targetSquare) => {
           const s = get()
           if (!s.config || s.status !== 'playing' || s.thinking || s.tentative || s.pendingDraft || !isPlayerTurn()) return
           const kind = s.boardPowers[index]
           if (!kind) return
           const fen = currentFen(s)
-          const res = applyBoardPower(fen, s.config.color, kind)
+          const res = applyBoardPower(fen, s.config.color, kind, targetSquare)
           if ('error' in res) {
             set({ notice: res.error })
             return
@@ -935,7 +957,7 @@ export const useGame = create<GameState>()(
             intent: null,
             notice: res.message,
           })
-          play('brilliant')
+          play('power')
           refreshEval()
         },
 

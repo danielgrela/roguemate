@@ -22,7 +22,7 @@ const ALL_LINES = GROUPS.flatMap((g) => g.lines.map((l) => ({ ...l, groupTitle: 
 
 const TABS = [['road', 'Camino'], ['library', 'Biblioteca']] as const
 type BookTab = (typeof TABS)[number][0]
-type LibraryFilter = 'all' | 'done' | 'todo' | 'unlock'
+type LibraryFilter = 'all' | 'repertoire' | 'done' | 'todo' | 'unlock'
 
 function findOpening(target?: string): string {
   if (!target) return GROUPS[0].lines[1].name
@@ -99,17 +99,20 @@ function RoadTab({ practiced, onLibrary }: { practiced: ReadonlySet<string>; onL
 }
 
 function BookTabs({ opening }: { opening?: string }) {
-  const { games, unlockedRogueItems, practicedOpenings, completedEndgames, markOpeningPracticed } = useProfile(
+  const { games, unlockedRogueItems, practicedOpenings, repertoire, completedEndgames, markOpeningPracticed, toggleRepertoire } = useProfile(
     useShallow((p) => ({
       games: p.games,
       unlockedRogueItems: p.unlockedRogueItems,
       practicedOpenings: p.practicedOpenings,
+      repertoire: p.repertoire,
       completedEndgames: p.completedEndgames,
       markOpeningPracticed: p.markOpeningPracticed,
+      toggleRepertoire: p.toggleRepertoire,
     })),
   )
   const played = useMemo(() => new Set(games.map((g) => g.opening)), [games])
   const practiced = useMemo(() => new Set(practicedOpenings), [practicedOpenings])
+  const repSet = useMemo(() => new Set(repertoire), [repertoire])
   const doneEndgames = useMemo(() => new Set(completedEndgames), [completedEndgames])
 
   const [tab, setTab] = useState<BookTab>(opening ? 'library' : 'road')
@@ -232,12 +235,13 @@ function BookTabs({ opening }: { opening?: string }) {
     const q = query.trim().toLowerCase()
     return ALL_LINES.filter((l) => {
       if (q && !l.name.toLowerCase().includes(q) && !l.groupTitle.toLowerCase().includes(q)) return false
+      if (filter === 'repertoire') return repSet.has(l.name)
       if (filter === 'done') return played.has(l.name) || practiced.has(l.name)
       if (filter === 'todo') return !played.has(l.name) && !practiced.has(l.name)
       if (filter === 'unlock') return !!missionForOpening(l.name, unlockedRogueItems)
       return true
     })
-  }, [query, filter, played, practiced, unlockedRogueItems])
+  }, [query, filter, played, practiced, repSet, unlockedRogueItems])
 
   // «Final» encuentra todos, igual que el nombre de una familia encuentra sus aperturas.
   const filteredEndgames = useMemo(() => {
@@ -325,6 +329,13 @@ function BookTabs({ opening }: { opening?: string }) {
             <div className="row">
               <button className="btn primary" onClick={() => startPractice('w')}>Practicar con blancas</button>
               <button className="btn" onClick={() => startPractice('b')}>Con negras</button>
+              <button
+                className="btn"
+                aria-pressed={repSet.has(line.name)}
+                onClick={() => toggleRepertoire(line.name)}
+              >
+                {repSet.has(line.name) ? '★ En repertorio' : '☆ Mi repertorio'}
+              </button>
             </div>
             {activeMission && (
               <div className="reward">
@@ -346,6 +357,7 @@ function BookTabs({ opening }: { opening?: string }) {
         />
         <select aria-label="Mostrar" value={filter} onChange={(e) => setFilter(e.target.value as LibraryFilter)}>
           <option value="all">Todo</option>
+          <option value="repertoire">Mi repertorio ({repertoire.length})</option>
           <option value="done">Hecho</option>
           <option value="todo">Pendiente</option>
           <option value="unlock">Con objeto de premio</option>

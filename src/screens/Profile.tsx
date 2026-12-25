@@ -4,6 +4,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { Icon } from '../components/Icon.tsx'
 import { ItemSprite } from '../components/ItemSprite.tsx'
 import { ConfirmLink, Fold, Piece, Points } from '../components/ui.tsx'
+import { buildCoachReport } from '../lib/coach.ts'
 import { openingName } from '../lib/openings.ts'
 import { atPace, DEFAULT_TIME_CONTROL, TIME_CONTROLS, timeControlById, type TimeControlId } from '../lib/rogue.ts'
 import { dailyDateKey, ROGUE_ITEMS, rogueItemById } from '../lib/roguelike.ts'
@@ -77,6 +78,8 @@ function Settings() {
   return (
     <Fold title="Ajustes">
       <label className="check"><input type="checkbox" checked={settings.sound} onChange={(e) => setSettings({ sound: e.target.checked })} />Sonido</label>
+      <label className="check"><input type="checkbox" checked={settings.haptics !== false} onChange={(e) => setSettings({ haptics: e.target.checked })} />Vibración háptica</label>
+      <label className="check"><input type="checkbox" checked={!!settings.confirmMove} onChange={(e) => setSettings({ confirmMove: e.target.checked })} />Confirmar jugada antes de mover</label>
       <label className="check"><input type="checkbox" checked={!!settings.darkMode} onChange={(e) => setSettings({ darkMode: e.target.checked })} />Modo oscuro</label>
       <label className="field">
         <span>Análisis de partidas</span>
@@ -141,6 +144,56 @@ function Activity({ dates }: { dates: readonly string[] }) {
         {keys.map((k) => <i key={k} className={active.has(k) ? 'on' : undefined} title={k} />)}
       </div>
     </div>
+  )
+}
+
+function CoachInsight() {
+  const { games, repertoire } = useProfile(
+    useShallow((p) => ({ games: p.games, repertoire: p.repertoire })),
+  )
+  const report = buildCoachReport(games, repertoire)
+  return (
+    <Fold title="Informe del entrenador" now={report.weakestPhase?.replace(/^./, (c) => c.toUpperCase())}>
+      <p>{report.tip}</p>
+      {report.totalGames >= 3 && (
+        <dl className="tally">
+          <div><dt>Derrotas en apertura (≤12)</dt><dd>{report.lossesByPhase.opening}</dd></div>
+          <div><dt>Derrotas en mediojuego</dt><dd>{report.lossesByPhase.middlegame}</dd></div>
+          <div><dt>Derrotas en final (29+)</dt><dd>{report.lossesByPhase.endgame}</dd></div>
+          {report.timeLosses > 0 && <div><dt>Derrotas por tiempo</dt><dd>{report.timeLosses}</dd></div>}
+          {report.bestOpening && (
+            <div>
+              <dt>Mejor apertura<small>{report.bestOpening.name}</small></dt>
+              <dd>{report.bestOpening.rate} %</dd>
+            </div>
+          )}
+          {report.worstOpening && (
+            <div>
+              <dt>Apertura a reforzar<small>{report.worstOpening.name}</small></dt>
+              <dd>{report.worstOpening.rate} %</dd>
+            </div>
+          )}
+        </dl>
+      )}
+      {report.repertoireStats.length > 0 && (
+        <div>
+          <h3>Mi repertorio</h3>
+          <dl className="tally">
+            {report.repertoireStats.map((o) => (
+              <div key={o.name}>
+                <dt>{o.name}<small>{o.games} {o.games === 1 ? 'partida' : 'partidas'}</small></dt>
+                <dd>{o.rate} %</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
+      {report.action && (
+        <button className="btn primary" onClick={() => go(report.action!.route, report.action!.param)}>
+          {report.action.label}
+        </button>
+      )}
+    </Fold>
   )
 }
 
@@ -294,6 +347,7 @@ export function ProfileScreen() {
       </section>
 
       <div className="folds">
+        <CoachInsight />
         <Progress />
         <Achievements />
         <Import />

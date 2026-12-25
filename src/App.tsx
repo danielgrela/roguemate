@@ -4,7 +4,7 @@ import { ItemToken } from './components/RogueItem.tsx'
 import { Piece, Points } from './components/ui.tsx'
 import { LAST_RANK, THEMES } from './lib/rogue.ts'
 import { rogueItemById } from './lib/roguelike.ts'
-import { useRoute, type Route } from './lib/router.ts'
+import { decodeParam, useRoute, type Route } from './lib/router.ts'
 import { HomeScreen, Onboarding } from './screens/Home.tsx'
 import { useGame } from './store/game.ts'
 import { useProfile, useUnlocks } from './store/profile.ts'
@@ -15,6 +15,7 @@ const ProfileScreen = lazy(() => import('./screens/Profile.tsx').then((m) => ({ 
 const ReviewScreen = lazy(() => import('./screens/Review.tsx').then((m) => ({ default: m.ReviewScreen })))
 const ShopScreen = lazy(() => import('./screens/Shop.tsx').then((m) => ({ default: m.ShopScreen })))
 const TrainScreen = lazy(() => import('./screens/Train.tsx').then((m) => ({ default: m.TrainScreen })))
+const ChallengeScreen = lazy(() => import('./screens/Challenge.tsx').then((m) => ({ default: m.ChallengeScreen })))
 
 const NAV = [
   { route: 'jugar', label: 'Jugar', piece: 'p' },
@@ -53,12 +54,13 @@ function UnlockToast() {
 
 function renderScreen(route: Route, param?: string) {
   switch (route) {
-    case 'jugadas': return <BookScreen opening={param ? decodeURIComponent(param) : undefined} />
+    case 'jugadas': return <BookScreen opening={decodeParam(param)} />
     case 'mejoras': return <ShopScreen />
     case 'perfil': return <ProfileScreen />
     case 'partida': return <GameScreen />
     case 'analisis': return <ReviewScreen id={param} />
     case 'repaso': return <TrainScreen rush={param === 'racha'} />
+    case 'reto': return <ChallengeScreen key={param} payload={param} />
     default: return <HomeScreen tab={param} />
   }
 }
