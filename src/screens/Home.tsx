@@ -472,6 +472,7 @@ function Roguelike({ clock, setClock, initialSeed }: ClockProps & { initialSeed?
 
   const playing = roguelikeRun.stage === 'playing'
   const { rival, runItems, rerolls } = roguelikeRun
+  const nextItems = roguelikeRun.nextItems ?? []
   const curse = roguelikeRun.curse ? CURSES[roguelikeRun.curse] : null
   const synergies = activeSynergies(runItems)
   const activeClass = ROGUE_CLASSES[roguelikeRun.classId ?? 'classic']
@@ -532,6 +533,12 @@ function Roguelike({ clock, setClock, initialSeed }: ClockProps & { initialSeed?
         )}
         {rerolls > 0 && <p>{rerolls} {rerolls === 1 ? 'cambio' : 'cambios'} de objetos por usar.</p>}
         {runItems.length > 0 ? <ItemList items={runItems} /> : <p>Aún no llevas objetos.</p>}
+        {nextItems.length > 0 && (
+          <>
+            <p>Para esta ronda:</p>
+            <ItemList items={nextItems} />
+          </>
+        )}
         {synergies.length > 0 && (
           <ul className="rules">
             {synergies.map((k) => <Rule key={k} icon="star" name={SYNERGIES[k].name}>{SYNERGIES[k].text}</Rule>)}

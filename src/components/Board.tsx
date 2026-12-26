@@ -49,7 +49,7 @@ function shapesKey(shapes: DrawShape[], badge?: Props['badge']): string {
   let key = badge ? `${badge.square}:${badge.cls}` : ''
   for (let i = 0; i < shapes.length; i++) {
     const s = shapes[i]
-    key += `|${s.orig ?? ''}-${s.dest ?? ''}-${s.brush ?? ''}`
+    key += `|${s.orig ?? ''}-${s.dest ?? ''}-${s.brush ?? ''}-${s.customSvg?.html ?? ''}`
   }
   return key
 }

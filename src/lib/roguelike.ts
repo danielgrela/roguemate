@@ -1,7 +1,7 @@
 import { Chess, type Color, type Move, type PieceSymbol } from 'chess.js'
 import { MAX_ELO, MIN_ELO, PERSONALITY_LIST } from './bot.ts'
 import { randomRivalName } from './rivals.ts'
-import { BOSS_RULE_LIST, START_FEN, type Rival, type Upgrades } from './rogue.ts'
+import { BOSS_RULE_LIST, START_FEN, ZERO_CHARGES, type ChargeId, type Charges, type Rival, type Upgrades } from './rogue.ts'
 import {
   ROGUE_ITEMS,
   type MissionCheck,
@@ -13,6 +13,8 @@ import {
   type RogueScope,
   type RogueTag,
 } from './rogueCatalog.ts'
+import type { BoardPowerKind, PieceStatus } from './boardPowers.ts'
+import { applyMods, freezePieces, type BoardMod } from './rogueEffects.ts'
 
 export { ROGUE_ITEMS }
 export type { MissionCheck, RogueEffect, RogueItem, RogueItemId, RogueMission, RogueQuality, RogueScope, RogueTag }
@@ -330,7 +332,7 @@ export function seededRng(seed: string): () => number {
 
 // ---------- Sinergias ----------
 
-export type SynergyId = 'vision' | 'tiempo' | 'control' | 'fortuna' | 'caos'
+export type SynergyId = 'vision' | 'tiempo' | 'control' | 'fortuna' | 'caos' | 'hielo' | 'ejercito'
 
 export const SYNERGIES: Record<SynergyId, { name: string; text: string; min: number }> = {
   vision: { name: 'Ojo de Halcón', text: 'Rayos X activo.', min: 2 },
@@ -338,12 +340,14 @@ export const SYNERGIES: Record<SynergyId, { name: string; text: string; min: num
   control: { name: 'Mente Maestra', text: '+1 Rebobinar al empezar.', min: 2 },
   fortuna: { name: 'Racha de Oro', text: '+50 % de oro.', min: 2 },
   caos: { name: 'Caos Total', text: 'Rival falla su 1.ª jugada.', min: 2 },
+  hielo: { name: 'Invierno Eterno', text: 'Tus parálisis duran 1 turno más.', min: 2 },
+  ejercito: { name: 'Leva Forzosa', text: 'Puedes poner un peón nuevo cada ronda.', min: 2 },
 }
 
 export function activeSynergies(items: readonly RogueItemId[]): SynergyId[] {
-  const counts: Record<SynergyId, number> = { vision: 0, tiempo: 0, control: 0, fortuna: 0, caos: 0 }
+  const counts: Record<SynergyId, number> = { vision: 0, tiempo: 0, control: 0, fortuna: 0, caos: 0, hielo: 0, ejercito: 0 }
   for (const id of items) {
-    const tags = rogueItemById(id).tags ?? []
+    const tags = rogueItemById(id).tags
     for (const t of tags) {
       if (t in counts) counts[t as SynergyId]++
     }
@@ -387,11 +391,11 @@ function shuffledBackRank(rng: Rng): string {
   return slots.join('')
 }
 
-/** Construye una FEN inicial 100 % legal aplicando maldición y riesgos de run. */
+/** Construye una FEN inicial 100 % legal aplicando la maldición y los cambios de tablero de los objetos. */
 export function roguelikeStartFen(
   curse: CurseId | null,
   player: Color,
-  riskSelfPawn: boolean,
+  mods: readonly BoardMod[],
   rng: Rng = Math.random,
 ): string {
   let fen = START_FEN
@@ -414,11 +418,75 @@ export function roguelikeStartFen(
       }
     }
   }
-  if (riskSelfPawn) {
-    const sq = (player === 'w' ? 'f2' : 'f7') as Parameters<Chess['get']>[0]
-    if (chess.get(sq)?.type === 'p') chess.remove(sq)
+  return applyMods(chess.fen(), player, mods, rng)
+}
+
+/** Los objetos permanentes repiten su efecto cada ronda; los comprados en la hoguera, solo en la siguiente. */
+export interface RoundStart {
+  charges: Charges
+  skipTurns: number
+  blunders: number
+  xray: boolean
+  evalbar: boolean
+  powers: BoardPowerKind[]
+  mods: BoardMod[]
+}
+
+export function roundStart(runItems: readonly RogueItemId[], nextItems: readonly RogueItemId[], classId: RogueClassId): RoundStart {
+  const syns = activeSynergies(runItems)
+  const out: RoundStart = {
+    charges: { ...ZERO_CHARGES },
+    skipTurns: 0,
+    blunders: 0,
+    xray: syns.includes('vision') || classId === 'scholar',
+    evalbar: false,
+    powers: syns.includes('ejercito') ? ['drop_pawn'] : [],
+    mods: classId === 'gambit' ? [{ op: 'remove', side: 'own', piece: 'p' }] : [],
   }
-  return chess.fen()
+  if (classId === 'scholar') out.charges.intent++
+  if (classId === 'clockmaker') out.skipTurns++
+  if (syns.includes('tiempo')) out.skipTurns++
+  if (syns.includes('control')) out.charges.rewind++
+  if (syns.includes('caos')) out.blunders++
+  const effects = [...runItems, ...nextItems].map((id) => rogueItemById(id).effect)
+  for (const fx of effects) {
+    out.charges = addCharges(out.charges, fx.charges)
+    out.skipTurns += fx.skipTurn ?? 0
+    out.blunders += fx.blunder ?? 0
+    out.xray ||= !!fx.xray
+    out.evalbar ||= !!fx.evalbar
+    out.powers.push(...(fx.powers ?? []))
+    out.mods.push(...(fx.mods ?? []))
+  }
+  if (effects.some((fx) => fx.noWarn)) out.charges.warn = 0
+  return out
+}
+
+/** Parálisis con las que empieza el rival. Va aparte porque necesita la posición inicial ya montada. */
+export function startStatuses(fen: string, player: Color, runItems: readonly RogueItemId[], nextItems: readonly RogueItemId[]): PieceStatus[] {
+  const specs = [...runItems, ...nextItems].flatMap((id) => rogueItemById(id).effect.freeze ?? [])
+  return freezePieces(fen, player, [], specs, freezeBonus(runItems))
+}
+
+export const freezeBonus = (runItems: readonly RogueItemId[]) => (activeSynergies(runItems).includes('hielo') ? 1 : 0)
+
+export function addCharges(base: Charges, extra: Partial<Charges> = {}): Charges {
+  const out = { ...base }
+  for (const [id, n] of Object.entries(extra)) out[id as ChargeId] += n
+  return out
+}
+
+/** Un cambio de tablero o una parálisis sin objetivo en esta posición sería un objeto perdido. */
+export function hasEffectNow(id: RogueItemId, fen: string, player: Color): boolean {
+  const { scope, effect } = rogueItemById(id)
+  if (scope === 'run') return true
+  if (effect.mods && applyMods(fen, player, effect.mods) === new Chess(fen).fen()) return false
+  if (effect.freeze && !freezePieces(fen, player, [], effect.freeze).length) return false
+  if (effect.on?.every((t) => t.when === 'castle')) {
+    const rights = new Chess(fen).getCastlingRights(player)
+    return rights.k || rights.q
+  }
+  return true
 }
 
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
@@ -553,6 +621,7 @@ export interface CampfireEvent {
 // ---------- Run Roguelike ----------
 
 export const ROGUELIKE_BASE_LIVES = 2
+export const MAX_LIVES = 4
 export const MAX_DRAFTS_PER_MATCH = 3
 export const CAPTURE_COOLDOWN_MOVES = 6
 export const MOVE_DRAFT_INTERVAL = 8
@@ -584,6 +653,8 @@ export interface RoguelikeRun {
   gold: number
   rerolls: number
   runItems: RogueItemId[]
+  /** Objetos de un solo uso o de partida comprados en la hoguera, que se estrenan en la próxima ronda. */
+  nextItems?: RogueItemId[]
   pickedItems: RogueItemId[]
   shop: CampfireShop | null
   secondChanceUsed: boolean
@@ -603,8 +674,9 @@ export function roguelikeRival(
   rng: Rng = Math.random,
   extraElo = 0,
 ): Rival {
-  const rawDelta = runItems.reduce((sum, id) => sum + (rogueItemById(id).effect.runEloDelta ?? 0), 0)
-  const riskBoost = runItems.reduce((sum, id) => sum + (rogueItemById(id).effect.riskEloBoost ?? 0), 0)
+  const deltas = runItems.map((id) => rogueItemById(id).effect.eloDelta ?? 0)
+  const rawDelta = deltas.reduce((sum, d) => sum + Math.min(0, d), 0)
+  const riskBoost = deltas.reduce((sum, d) => sum + Math.max(0, d), 0)
   const boss = isBossRound(round)
   // Tope de bajada para que cada ronda siempre suponga un avance real de ELO.
   const maxReduction = Math.min(100, 35 + (round - 1) * 20)
@@ -736,8 +808,8 @@ export function advanceRoguelikeRun(
     return { ...run, lives, stage: 'ready', rival: roguelikeRival(run.baseElo, run.round, run.runItems, r, run.nextEloBoost ?? 0) }
   }
   const syns = activeSynergies(run.runItems)
-  const goldMult = run.runItems.reduce((acc, id) => acc * (rogueItemById(id).effect.runGoldMult ?? rogueItemById(id).effect.runPointsMult ?? 1), 1)
-    * (syns.includes('fortuna') ? 1.5 : 1)
+  // El oro extra de los objetos ya viene contado en `earnedGold`.
+  const goldMult = (syns.includes('fortuna') ? 1.5 : 1)
     * (run.curse === 'headless' ? 1.5 : 1)
     * (run.isBoss ? 1.5 : 1)
     * (run.classId === 'gambit' ? 1.4 : 1)
@@ -767,6 +839,22 @@ export function nextRoguelikeRound(run: RoguelikeRun, rng: Rng = Math.random): R
     curse: rollCurse(r, isBoss),
     rival: roguelikeRival(run.baseElo, round, run.runItems, r, run.nextEloBoost ?? 0),
     shop: null,
+  }
+}
+
+/** Suma un objeto conseguido fuera de la partida: lo inmediato se cobra ya y el resto espera a la próxima ronda. */
+export function acquireItem(run: RoguelikeRun, id: RogueItemId): RoguelikeRun {
+  const { scope, effect: fx } = rogueItemById(id)
+  const add = (list: readonly RogueItemId[]) => (list.includes(id) ? [...list] : [...list, id])
+  const lives = Math.max(1, Math.min(MAX_LIVES, run.lives + (fx.healLife ?? 0)) - (fx.loseLife ?? 0))
+  return {
+    ...run,
+    lives,
+    gold: run.gold + (fx.gold ?? 0),
+    rerolls: run.rerolls + (fx.rerolls ?? 0),
+    pickedItems: add(run.pickedItems),
+    runItems: scope === 'run' ? add(run.runItems) : run.runItems,
+    nextItems: scope === 'run' ? run.nextItems : add(run.nextItems ?? []),
   }
 }
 

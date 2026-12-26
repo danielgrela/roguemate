@@ -19,6 +19,8 @@ export interface SearchOptions {
   multipv?: number
   /** Si se indica, Stockfish limita su propia fuerza a este ELO (1320–3190). */
   uciElo?: number
+  /** Únicas jugadas que se consideran en la raíz; el resto, como si no existieran. */
+  searchmoves?: string[]
 }
 
 /** Transporte mínimo: un Worker en el navegador, el paquete npm en Node. */
@@ -74,7 +76,7 @@ export class Engine {
     if (signal?.aborted) {
       return Promise.reject(signal.reason ?? new DOMException('Aborted', 'AbortError'))
     }
-    const key = `${fen}|${opts.depth}|${opts.movetime}|${opts.multipv}`
+    const key = `${fen}|${opts.depth}|${opts.movetime}|${opts.multipv}|${opts.searchmoves?.join(' ') ?? ''}`
     // Con fuerza limitada el motor elige al azar: cachear lo volvería repetitivo.
     const cacheable = opts.uciElo === undefined
     if (cacheable) {
@@ -114,6 +116,9 @@ export class Engine {
     const go = ['go']
     if (opts.depth) go.push('depth', String(opts.depth))
     if (opts.movetime) go.push('movetime', String(opts.movetime))
+
+    // Va al final: UCI toma como jugada todo lo que siga a `searchmoves`.
+    if (opts.searchmoves?.length) go.push('searchmoves', ...opts.searchmoves)
 
     const lines: Line[] = []
     let depth = 0

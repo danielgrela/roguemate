@@ -1,7 +1,7 @@
 import { Chess } from 'chess.js'
 import { describe, expect, it } from 'vitest'
-import { applyBoardPower, boardPowerTargets } from '../src/lib/boardPowers.ts'
-import { botPlan, pickMove } from '../src/lib/bot.ts'
+import { applyBoardPower, BOARD_POWER_KINDS, boardPowerTargets, isPlayable } from '../src/lib/boardPowers.ts'
+import { botPlan, pickBlunder, pickMove } from '../src/lib/bot.ts'
 import {
   CALIBRATION_MAX_ELO, CALIBRATION_MAX_GAIN, calibrationMoveDelta, eloPresets, finalizeCalibrationElo, nextCalibrationElo, recommendedElo,
 } from '../src/lib/calibration.ts'
@@ -26,11 +26,12 @@ import { boardSvg } from '../src/lib/shareCard.ts'
 import { BUILTIN_TACTICS } from '../src/lib/tactics.ts'
 import { currentStreak, isPuzzleDue } from '../src/store/profile.ts'
 import {
-  activeSynergies, advanceRoguelikeRun, buildCampfireEvent, checkRogueTrigger, DEFAULT_UNLOCKED_ROGUE_ITEMS, evaluateMoveMissions,
+  acquireItem, activeSynergies, advanceRoguelikeRun, buildCampfireEvent, checkRogueTrigger, DEFAULT_UNLOCKED_ROGUE_ITEMS, evaluateMoveMissions,
   evaluateProfileMissions, foggedFen, generateSeedCode, isBossRound, matchOpeningMissions, missionForOpening, newRoguelikeRun,
-  nextRoguelikeRound, normalizeSeedCode, ROGUE_ITEMS, rogueItemById, roguelikeRoundMultiplier, roguelikeStartFen, rollRogueOffers,
+  nextRoguelikeRound, normalizeSeedCode, ROGUE_ITEMS, rogueItemById, roguelikeRoundMultiplier, roguelikeStartFen, rollRogueOffers, roundStart,
   sanitizeUnlockedRogueItems, seededRng, visibleSquares,
 } from '../src/lib/roguelike.ts'
+import { addStatus, applyMods, freezePieces, restrictedMoves, statusesAfter, triggerFires } from '../src/lib/rogueEffects.ts'
 import { pageFor } from '../src/lib/pages.ts'
 import { decodeParam, isArrival, type Route } from '../src/lib/router.ts'
 import { exchangeGain, hangingPieces } from '../src/lib/see.ts'
@@ -307,10 +308,10 @@ describe('modo roguelike', () => {
   })
   it('genera FEN legales para maldiciones (Caos 960, Niebla, Sin enroque, Sin caballo) y sinergias', () => {
     const rng = seededRng('daily-2026-12-24')
-    const shuffled = roguelikeStartFen('shuffled', 'w', false, rng)
+    const shuffled = roguelikeStartFen('shuffled', 'w', [], rng)
     expect(() => new Chess(shuffled)).not.toThrow()
     expect(shuffled.split(' ')[2]).toBe('-')
-    const headless = roguelikeStartFen('headless', 'w', true, rng)
+    const headless = roguelikeStartFen('headless', 'w', [{ op: 'remove', side: 'own', piece: 'p' }], rng)
     expect(new Chess(headless).get('b1')).toBeUndefined()
     expect(new Chess(headless).get('f2')).toBeUndefined()
     const vis = visibleSquares(START_FEN, 'w')
@@ -337,7 +338,7 @@ describe('modo roguelike', () => {
     expect(ROGUE_ITEMS.length).toBe(308)
     expect(DEFAULT_UNLOCKED_ROGUE_ITEMS.length).toBe(33)
     expect(rogueItemById('d6').quality).toBe(4)
-    expect(rogueItemById('d6').effect.runD6).toBe(true)
+    expect(rogueItemById('d6').effect.freeReroll).toBe(true)
     expect(rogueItemById('dado_astillado').effect.rerolls).toBe(1)
     expect(rogueItemById('dado_hueso').effect.rerolls).toBe(2)
     expect(rogueItemById('dado_casino').effect.rerolls).toBe(3)
@@ -348,8 +349,8 @@ describe('modo roguelike', () => {
       if (!item.unlockedByDefault) expect(item.mission).toBeDefined()
     })
     // Los poderes de resurrección completa y conversión de pieza rival son Q4.
-    const resurrects = ROGUE_ITEMS.filter((i) => i.effect.boardPower === 'resurrect_any')
-    const converts = ROGUE_ITEMS.filter((i) => i.effect.boardPower === 'convert_any' || i.effect.boardPower === 'convert_minor')
+    const resurrects = ROGUE_ITEMS.filter((i) => i.effect.powers?.includes('resurrect_any'))
+    const converts = ROGUE_ITEMS.filter((i) => i.effect.powers?.some((k) => k === 'convert_any' || k === 'convert_minor'))
     expect(resurrects.length).toBeGreaterThan(0)
     expect(converts.length).toBeGreaterThan(0)
     for (const i of [...resurrects, ...converts]) expect(i.quality).toBe(4)
@@ -401,13 +402,139 @@ describe('modo roguelike', () => {
     }
 
     // Convertir un peón o pieza menor rival en propia manteniendo legalidad.
-    const fenConvert = '4k3/8/8/3n4/8/8/8/4K3 w - - 0 1'
+    const fenConvert = '4k3/8/8/3n4/8/8/P7/4K3 w - - 0 1'
     const conv = applyBoardPower(fenConvert, 'w', 'convert_minor')
     expect('fen' in conv).toBe(true)
     if ('fen' in conv) {
       const board = new Chess(conv.fen)
       expect(board.get('d5')).toEqual({ type: 'n', color: 'w' })
     }
+  })
+})
+
+describe('efectos de los objetos', () => {
+  const pieces = (fen: string, letter: string) => fen.split(' ')[0].split(letter).length - 1
+
+  it('los cambios de tablero quitan, transforman y roban piezas', () => {
+    expect(pieces(applyMods(START_FEN, 'w', [{ op: 'remove', side: 'rival', piece: 'n' }]), 'n')).toBe(1)
+    const crowned = applyMods(START_FEN, 'w', [{ op: 'remove', side: 'own', piece: 'r' }, { op: 'turn', side: 'own', piece: 'p', into: 'q' }])
+    expect(pieces(crowned, 'Q')).toBe(2)
+    // Sin torre en a1 no se puede conservar el enroque largo.
+    expect(crowned.split(' ')[2]).toBe('Kkq')
+    // El motor no admite una segunda dama con los ocho peones: el cambio se descarta entero.
+    expect(applyMods(START_FEN, 'w', [{ op: 'turn', side: 'own', piece: 'r', into: 'q' }])).toBe(START_FEN)
+    expect(applyMods(START_FEN, 'w', [{ op: 'no_castle' }]).split(' ')[2]).toBe('KQ')
+    const noQueens = applyMods(START_FEN, 'w', [{ op: 'trade', own: 'q', rival: 'q' }])
+    expect(pieces(noQueens, 'q') + pieces(noQueens, 'Q')).toBe(0)
+    expect(applyMods(noQueens, 'w', [{ op: 'trade', own: 'q', rival: 'q' }])).toBe(noQueens)
+  })
+
+  it('una pieza paralizada no mueve, y el efecto se rompe si no queda otra jugada', () => {
+    const fen = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1'
+    const frozen = freezePieces(fen, 'w', [], [{ piece: 'n', turns: 2 }])
+    expect(frozen).toEqual([{ square: 'b8', kind: 'frozen', turns: 2 }])
+    const allowed = restrictedMoves(fen, 'w', frozen)!
+    expect(allowed).toHaveLength(18)
+    expect(allowed.some((m) => m.startsWith('b8'))).toBe(false)
+    // Solo la torre puede tapar el jaque: paralizada, debe poder mover igualmente.
+    const forced = '4r1k1/5ppp/8/8/8/8/8/R3K3 b - - 0 1'
+    expect(restrictedMoves(forced, 'w', [{ square: 'e8', kind: 'frozen', turns: 1 }])).not.toBeNull()
+    const onlyRook = '6k1/4rppp/8/8/8/8/8/R4K2 w - - 0 1'
+    const check = new Chess(onlyRook)
+    check.move('Ra8+')
+    expect(restrictedMoves(check.fen(), 'w', [{ square: 'e7', kind: 'frozen', turns: 1 }])).toBeNull()
+  })
+
+  it('el escudo impide la captura, sigue a la pieza y se gasta con las jugadas del rival', () => {
+    const chess = new Chess('4k3/8/8/3p4/8/8/8/2N1K3 w - - 0 1')
+    const move = chess.move('Nd3')
+    let list = statusesAfter([{ square: 'c1', kind: 'shielded', turns: 2 }], move, 'w', chess.fen())
+    expect(list).toEqual([{ square: 'd3', kind: 'shielded', turns: 2 }])
+    const reply = chess.move('d4')
+    list = statusesAfter(list, reply, 'w', chess.fen())
+    expect(list[0].turns).toBe(1)
+    chess.load('4k3/8/8/8/4p3/3N4/8/4K3 b - - 0 1')
+    expect(restrictedMoves(chess.fen(), 'w', list)).not.toContain('e4d3')
+    expect(addStatus(list, { square: 'd3', kind: 'shielded', turns: 3 })).toEqual([{ square: 'd3', kind: 'shielded', turns: 4 }])
+  })
+
+  it('el escudo sigue a la torre al enrocar', () => {
+    const chess = new Chess('4k3/8/8/8/8/8/8/4K2R w K - 0 1')
+    const move = chess.move('O-O')
+    expect(statusesAfter([{ square: 'h1', kind: 'shielded', turns: 2 }], move, 'w', chess.fen())[0].square).toBe('f1')
+  })
+
+  it('los disparadores distinguen quién mueve y qué se captura', () => {
+    const chess = new Chess('4k3/8/8/3n4/4P3/8/8/4K3 w - - 0 1')
+    const move = chess.move('exd5')
+    const event = { move, mine: true, inCheck: false, playerMoves: 6 }
+    expect(triggerFires({ when: 'capture', piece: 'n', gain: {} }, event)).toBe(true)
+    expect(triggerFires({ when: 'capture', piece: 'q', gain: {} }, event)).toBe(false)
+    expect(triggerFires({ when: 'capture_with', piece: 'p', gain: {} }, event)).toBe(true)
+    expect(triggerFires({ when: 'every', moves: 3, gain: {} }, event)).toBe(true)
+    expect(triggerFires({ when: 'lost', gain: {} }, { ...event, mine: false })).toBe(true)
+  })
+
+  it('cualquier combinación de poderes y objetos deja una posición que el motor acepta', () => {
+    const rng = seededRng('efectos')
+    const mods = ROGUE_ITEMS.flatMap((i) => i.effect.mods ?? [])
+    const used = new Set<string>()
+    for (let game = 0; game < 40; game++) {
+      const me = game % 2 ? 'b' : 'w'
+      const chess = new Chess(applyMods(START_FEN, me, [mods[game % mods.length]], rng))
+      for (let ply = 0; ply < 50 && !chess.isGameOver(); ply++) {
+        if (chess.turn() === me && rng() < 0.4) {
+          const kind = BOARD_POWER_KINDS[Math.floor(rng() * BOARD_POWER_KINDS.length)]
+          const targets = boardPowerTargets(chess.fen(), me, kind)
+          if ('squares' in targets) {
+            const res = applyBoardPower(chess.fen(), me, kind, targets.squares[Math.floor(rng() * targets.squares.length)], START_FEN, rng)
+            expect('fen' in res, kind).toBe(true)
+            if ('fen' in res) {
+              expect(isPlayable(res.fen), `${kind}: ${res.fen}`).toBe(true)
+              chess.load(res.fen)
+              used.add(kind)
+            }
+          }
+        }
+        const moves = chess.moves()
+        chess.move(moves[Math.floor(rng() * moves.length)])
+      }
+    }
+    expect([...used].sort()).toEqual([...BOARD_POWER_KINDS].sort())
+  }, 60_000)
+
+  it('todos los objetos hacen algo y lo cuentan', () => {
+    for (const item of ROGUE_ITEMS) {
+      // Los cambios que se repiten cada ronda tienen que caber en la posición inicial.
+      if (item.effect.mods && item.scope === 'run') {
+        for (const color of ['w', 'b'] as const) {
+          item.effect.mods.reduce((fen, mod) => {
+            const next = applyMods(fen, color, [mod])
+            expect(next, `${item.name}, ${color}`).not.toBe(fen)
+            return next
+          }, START_FEN)
+        }
+      }
+      expect(item.text, item.id).toBeTruthy()
+      expect(item.text, item.id).not.toMatch(/undefined|NaN|: *$/)
+      expect(item.tags.length, item.id).toBeGreaterThan(0)
+    }
+  })
+
+  it('lo comprado en la hoguera se estrena en la siguiente ronda', () => {
+    const run = acquireItem(acquireItem(newRoguelikeRun(900, NO_UPGRADES), 'susurro'), 'muro_frances')
+    expect(run.nextItems).toEqual(['susurro'])
+    expect(run.runItems).toEqual(['muro_frances'])
+    const begin = roundStart(run.runItems, run.nextItems!, 'classic')
+    expect(begin.charges.hint).toBe(2)
+    expect(begin.powers).toEqual(['shield'])
+    expect(acquireItem({ ...run, lives: 4 }, 'fortaleza_real').lives).toBe(4)
+  })
+
+  it('un despiste pierde material de verdad', () => {
+    const lines: Line[] = [{ cp: 50, pv: ['a'] }, { cp: 20, pv: ['b'] }, { cp: -200, pv: ['c'] }]
+    expect(pickBlunder(lines)).toBe('c')
+    expect(pickBlunder(lines.slice(0, 2))).toBe('b')
   })
 })
 

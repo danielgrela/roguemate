@@ -1,8 +1,8 @@
 import { Chess, type Square } from 'chess.js'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
-import { applyBoardPower, type BoardPowerKind } from '../lib/boardPowers.ts'
-import { botPlan, MAX_ELO, MIN_ELO, personalityBookMove, pickMove } from '../lib/bot.ts'
+import { applyBoardPower, type BoardPowerKind, type PieceStatus } from '../lib/boardPowers.ts'
+import { botPlan, MAX_ELO, MIN_ELO, personalityBookMove, pickBlunder, pickMove } from '../lib/bot.ts'
 import { CALIBRATION_MIN_MOVES, finalizeCalibrationElo, nextCalibrationElo } from '../lib/calibration.ts'
 import { endReason, FEN_MOVE_PREFIX, isSpecialMove, PASS_MOVE, replay, toWhite, uciParts } from '../lib/chess.ts'
 import { BAD_CLASSES, classifyMove, isSacrifice, winPercent, type MoveClass } from '../lib/classify.ts'
@@ -15,8 +15,11 @@ import {
   type ChargeId, type Charges, type ModId, type Rival, type TimeControlId, type Upgrades,
 } from '../lib/rogue.ts'
 import {
-  activeSynergies, checkRogueTrigger, evaluateMatchEndMissions, evaluateMoveMissions, rogueItemById,
-  roguelikeRoundMultiplier, roguelikeStartFen, rollRogueOffers, seededRng,
+  addStatus, applyMods, freezePieces, freezeStrongest, pruneStatuses, restrictedMoves, statusesAfter, triggerFires, type BoardMod,
+} from '../lib/rogueEffects.ts'
+import {
+  addCharges, checkRogueTrigger, evaluateMatchEndMissions, evaluateMoveMissions, freezeBonus, hasEffectNow, rogueItemById,
+  roguelikeRoundMultiplier, roguelikeStartFen, rollRogueOffers, roundStart, seededRng, startStatuses,
   type CurseId, type RogueItemId, type RogueQuality,
 } from '../lib/roguelike.ts'
 import { passTurn } from '../lib/see.ts'
@@ -54,6 +57,12 @@ export interface GameConfig {
   initialFlags?: { xray?: boolean; evalbar?: boolean }
   initialSkipCharges?: number
   initialBlunder?: number
+  initialPowers?: BoardPowerKind[]
+  initialStatuses?: PieceStatus[]
+  initialEloDelta?: number
+  initialTempElo?: { amount: number; movesLeft: number }
+  /** Objetos comprados en la hoguera que se estrenan en esta partida. */
+  startItems?: RogueItemId[]
   localPvp?: boolean
   endgameId?: string
   captureTimeBonusMs?: number
@@ -69,6 +78,12 @@ export interface MoveRecord {
   best?: string
   points: number
   assisted?: boolean
+  /** Parálisis y escudos que había antes de la jugada, para poder rebobinar. */
+  statuses?: PieceStatus[]
+  /** Respuestas que le quedaban al rival si algún efecto le prohibía otras. */
+  replies?: string[]
+  /** Cambios de tablero de un objeto: al rebobinar se vuelven a aplicar para no perderlo. */
+  mods?: BoardMod[]
 }
 type Status = 'idle' | 'playing' | 'mated' | 'over'
 
@@ -113,6 +128,9 @@ interface GameState {
   skipRivalNext: boolean
   forceBlunderLeft: number
   boardPowers: BoardPowerKind[]
+  statuses: PieceStatus[]
+  /** Veces que ha saltado cada efecto automático en esta partida. */
+  procs: Record<string, number>
   matchFlags: { xray?: boolean; evalbar?: boolean }
   matchItems: RogueItemId[]
   pendingDraft: PendingDraft | null
@@ -143,7 +161,8 @@ let evalAbort: AbortController | null = null
 /** Reloj en vivo sin persistencia: evita serializar toda la partida a localStorage 10 veces por segundo. */
 export const useClock = create<{ clocks: { w: number; b: number } | null }>(() => ({ clocks: null }))
 
-const evaluate = (fen: string, signal?: AbortSignal) => analyst().analyze(fen, LIVE_SEARCH, signal)
+const evaluate = (fen: string, signal?: AbortSignal, searchmoves?: string[] | null) =>
+  analyst().analyze(fen, searchmoves ? { ...LIVE_SEARCH, searchmoves } : LIVE_SEARCH, signal)
 const cancelEval = () => {
   evalAbort?.abort()
   evalAbort = null
@@ -153,6 +172,21 @@ const other = (c: 'w' | 'b') => (c === 'w' ? 'b' : 'w')
 
 export const currentFen = (s: Pick<GameState, 'moves' | 'config'>) => s.moves.at(-1)?.after ?? s.config?.startFen ?? START_FEN
 const turnOf = (fen: string) => fen.split(' ')[1] as 'w' | 'b'
+
+const boardRecord = (before: string, after: string, mods?: BoardMod[]): MoveRecord => ({
+  uci: `${FEN_MOVE_PREFIX}${after}`, san: '★', before, after, points: 0, ...(mods ? { mods } : {}),
+})
+
+/** La partida justo antes de la jugada `index`, conservando los cambios de tablero de los objetos ya elegidos. */
+function rewound(s: Pick<GameState, 'moves' | 'config'>, index: number): Pick<GameState, 'moves' | 'statuses'> {
+  const { before, statuses = [] } = s.moves[index]
+  const moves = s.moves.slice(0, index)
+  const mods = s.moves.slice(index).flatMap((m) => m.mods ?? [])
+  const color = s.config!.color
+  const after = mods.length ? applyMods(before, color, mods) : before
+  if (after !== before) moves.push(boardRecord(before, after, mods))
+  return { moves, statuses: pruneStatuses(after, color, statuses) }
+}
 
 const silenced = (c: GameConfig) => c.pureBonus || c.rival.mods.includes('silence')
 
@@ -172,6 +206,9 @@ export function effectiveElo(
   const raw = baseElo + eloDelta - (tempEloDebuff?.amount ?? 0)
   return Math.min(MAX_ELO, Math.max(MIN_ELO, Math.round(raw / 10) * 10))
 }
+
+/** Sin reloj, el tiempo extra se cobra en ayudas. */
+const CLOCKLESS_BONUS: Partial<Charges> = { hint: 1, warn: 1 }
 
 export function buildConfig(input: {
   mode: 'free' | 'run' | 'roguelike' | 'calibration'
@@ -203,6 +240,9 @@ export function buildConfig(input: {
   let initialFlags: { xray?: boolean; evalbar?: boolean } | undefined
   let initialSkipCharges = 0
   let initialBlunder = 0
+  let initialPowers: BoardPowerKind[] = []
+  let initialStatuses: PieceStatus[] = []
+  let startItems: RogueItemId[] = []
   let captureTimeBonusMs = 0
   let forcedClockMinutes = 0
   let fen = input.mode === 'calibration' ? START_FEN : (input.customFen ?? startFen(input.ambush ? [...mods, 'maimed'] : mods, color))
@@ -214,43 +254,24 @@ export function buildConfig(input: {
     charges = { ...ZERO_CHARGES }
   } else if (input.mode === 'roguelike') {
     const runItems = profile.roguelikeRun?.runItems ?? []
+    startItems = profile.roguelikeRun?.nextItems ?? []
     const classId = profile.roguelikeRun?.classId ?? 'classic'
-    const syns = activeSynergies(runItems)
-    charges = { ...ZERO_CHARGES }
-    let xray = syns.includes('vision') || classId === 'scholar'
-    let evalbar = false
-    let riskSelfPawn = classId === 'gambit'
-    let riskNoWarn = false
-    if (classId === 'scholar') charges.intent += 1
+    const begin = roundStart(runItems, startItems, classId)
+    charges = begin.charges
+    initialSkipCharges = begin.skipTurns
+    initialBlunder = begin.blunders
+    initialPowers = begin.powers
     if (classId === 'clockmaker') {
-      initialSkipCharges += 1
       captureTimeBonusMs = 12_000
       forcedClockMinutes = 5
     }
-    for (const id of runItems) {
-      const fx = rogueItemById(id).effect
-      if (fx.runStartCharges?.rewind) charges.rewind += fx.runStartCharges.rewind
-      if (fx.runStartCharges?.warn) charges.warn += fx.runStartCharges.warn
-      if (fx.runStartCharges?.hint) charges.hint += fx.runStartCharges.hint
-      if (fx.runStartCharges?.intent) charges.intent += fx.runStartCharges.intent
-      if (fx.runStartSkip) initialSkipCharges += fx.runStartSkip
-      if (fx.xray) xray = true
-      if (fx.evalbar) evalbar = true
-      if (fx.riskSelfPawn) riskSelfPawn = true
-      if (fx.riskNoWarn) riskNoWarn = true
-    }
-    if (syns.includes('tiempo')) initialSkipCharges += 1
-    if (syns.includes('control')) charges.rewind += 1
-    if (syns.includes('caos')) initialBlunder += 1
-    if (riskNoWarn) charges.warn = 0
-    if (curse === 'blind_eval') {
-      xray = false
-      evalbar = false
-    }
-    initialFlags = { xray, evalbar }
+    const sighted = curse !== 'blind_eval'
+    initialFlags = { xray: sighted && begin.xray, evalbar: sighted && begin.evalbar }
     const seed = profile.roguelikeRun?.seed
     const rng = seed ? seededRng(`${seed}-fen-${input.round ?? 1}`) : Math.random
-    fen = roguelikeStartFen(curse, color, riskSelfPawn, rng)
+    fen = roguelikeStartFen(curse, color, begin.mods, rng)
+    if (rival.bossRule === 'no_castle') fen = fen.replace(/ [KQkq]+ /, ' - ')
+    initialStatuses = startStatuses(fen, color, runItems, startItems)
   } else {
     const relics = input.mode === 'run' ? (profile.run?.relics ?? []) : []
     charges = gameCharges(profile.upgrades, relics, mods, profile.equipped)
@@ -265,6 +286,14 @@ export function buildConfig(input: {
         : minutes
           ? { player: minutes * 60_000, rival: minutes * 60_000, inc: (input.increment ?? 0) * 1000 }
           : null
+
+  const startEffects = startItems.map((id) => rogueItemById(id).effect)
+  for (const { clockSelfSec } of startEffects) {
+    if (!clockSelfSec) continue
+    if (clock) clock.player += clockSelfSec * 1000
+    else charges = addCharges(charges, CLOCKLESS_BONUS)
+  }
+  const tempElos = startEffects.flatMap((fx) => fx.tempElo ?? [])
 
   const timeControl: TimeControlId = input.timeControl
     ?? (curse === 'blitz3'
@@ -289,6 +318,13 @@ export function buildConfig(input: {
     initialFlags,
     initialSkipCharges,
     initialBlunder,
+    initialPowers,
+    initialStatuses,
+    initialEloDelta: startEffects.reduce((sum, fx) => sum + (fx.eloDelta ?? 0), 0),
+    initialTempElo: tempElos.length
+      ? { amount: tempElos.reduce((sum, t) => sum + t.amount, 0), movesLeft: Math.max(...tempElos.map((t) => t.moves)) }
+      : undefined,
+    startItems,
     localPvp: !!input.localPvp,
     endgameId: input.endgameId,
     captureTimeBonusMs: captureTimeBonusMs || undefined,
@@ -340,7 +376,8 @@ export const useGame = create<GameState>()(
         set({ brilliantMove: null })
         const ctrl = new AbortController()
         evalAbort = ctrl
-        evaluate(fen, ctrl.signal).then((a) => {
+        const { config, statuses } = get()
+        evaluate(fen, ctrl.signal, config && restrictedMoves(fen, config.color, statuses)).then((a) => {
           const s = get()
           if (mine !== epoch || currentFen(s) !== fen) return
           const score = toWhite(a.lines[0], fen)
@@ -361,7 +398,7 @@ export const useGame = create<GameState>()(
         const record = get().moves[index]
         if (!record || record.cls || isSpecialMove(record.uci)) return
         const { config } = get()
-        const [before, after] = [await evaluate(record.before), await evaluate(record.after)]
+        const [before, after] = [await evaluate(record.before), await evaluate(record.after, undefined, record.replies)]
         const prev = get().moves[index - 1]
         const verdict = classifyMove({
           uci: record.uci,
@@ -370,6 +407,8 @@ export const useGame = create<GameState>()(
           previousLoss: prev && !isSpecialMove(prev.uci) ? prev.loss : undefined,
           isBook: isBookPosition(record.after),
         })
+        // Dejar una pieza al alcance de otra paralizada no es un sacrificio, ni tiene mérito encontrarlo.
+        if (record.replies && (verdict.cls === 'brillante' || verdict.cls === 'genial')) verdict.cls = 'excelente'
         const s = get()
         if (s.moves[index]?.uci !== record.uci || s.moves[index].before !== record.before || s.config !== config) return
         const mine = turnOf(record.before) === s.config!.color
@@ -413,13 +452,14 @@ export const useGame = create<GameState>()(
           ...s.matchItems,
           ...extraExclude,
         ])
+        const fen = currentFen(s)
         return profile.unlockedRogueItems.filter((id) => {
           // Ningún objeto (pasivo ni activo) vuelve a salir una vez elegido en esta run.
           if (picked.has(id)) return false
-          const item = rogueItemById(id)
-          if (item.effect.xray && !item.effect.evalbar && !item.effect.charges && !item.effect.eloDelta && s.matchFlags.xray) return false
-          if (item.effect.evalbar && !item.effect.xray && !item.effect.charges && !item.effect.eloDelta && s.matchFlags.evalbar) return false
-          return true
+          const { xray, evalbar, ...rest } = rogueItemById(id).effect
+          const redundant = (!xray || s.matchFlags.xray) && (!evalbar || s.matchFlags.evalbar)
+          if (redundant && !Object.keys(rest).length) return false
+          return hasEffectNow(id, fen, s.config!.color)
         })
       }
 
@@ -433,6 +473,7 @@ export const useGame = create<GameState>()(
         const record: MoveRecord = {
           uci: move.lan, san: move.san, before, after: chess.fen(), points: 0,
           assisted: mine && s.hint?.uci === move.lan,
+          ...(s.statuses.length ? { statuses: s.statuses } : {}),
         }
         const liveClocks = useClock.getState().clocks ?? s.clocks
         let clocks = liveClocks && { ...liveClocks, [move.color]: liveClocks[move.color] + s.config!.clock!.inc }
@@ -448,7 +489,7 @@ export const useGame = create<GameState>()(
         }
         useClock.setState({ clocks })
 
-        const charges = { ...s.charges }
+        let charges = { ...s.charges }
         const profile = useProfile.getState()
         const relics = s.config!.mode === 'run' ? (profile.run?.relics ?? []) : []
         const runItems = s.config!.mode === 'roguelike' ? (profile.roguelikeRun?.runItems ?? []) : []
@@ -459,13 +500,12 @@ export const useGame = create<GameState>()(
           notice = `+${Math.round(s.config!.captureTimeBonusMs / 1000)} s por captura.`
         }
         if (mine && move.captured === 'q' && relics.includes('fang') && !silenced(s.config!)) charges.rewind++
-        if (!mine && chess.inCheck() && runItems.some((id) => rogueItemById(id).effect.runOnCheckIntent)) charges.intent++
 
         // Segunda oportunidad (Roguelike Q4): intercepta un jaque mate del rival una vez por run.
         if (
           !mine &&
           chess.isCheckmate() &&
-          runItems.some((id) => rogueItemById(id).effect.runSecondChance) &&
+          runItems.some((id) => rogueItemById(id).effect.secondChance) &&
           !profile.roguelikeRun?.secondChanceUsed
         ) {
           const mineIndex = s.moves.findLastIndex((m) => !isSpecialMove(m.uci) && turnOf(m.before) === s.config!.color)
@@ -474,7 +514,7 @@ export const useGame = create<GameState>()(
             cancelEval()
             profile.markSecondChanceUsed()
             set({
-              moves: s.moves.slice(0, mineIndex),
+              ...rewound(s, mineIndex),
               status: 'playing',
               reason: '',
               tentative: null,
@@ -495,6 +535,11 @@ export const useGame = create<GameState>()(
         let skipRivalNext = s.skipRivalNext
         let skipTurnCharges = s.skipTurnCharges
         let skipped = false
+        let fen = chess.fen()
+        let statuses = statusesAfter(s.statuses, move, s.config!.color, fen)
+        let forceBlunderLeft = s.forceBlunderLeft
+        const boardPowers = [...s.boardPowers]
+        const procs = { ...s.procs }
 
         const reason = endReason(chess)
 
@@ -516,12 +561,50 @@ export const useGame = create<GameState>()(
         )
         if (unlockedNow.length) profile.unlockRogueItems(unlockedNow)
 
+        // Efectos automáticos de los objetos: al capturar, al dar jaque, cada varias jugadas…
+        const fired: string[] = []
+        if (!reason && s.config!.mode === 'roguelike') {
+          const { color } = s.config!
+          const event = { move, mine, inCheck: chess.inCheck(), playerMoves: myMoves.length }
+          const mods: BoardMod[] = []
+          let gold = 0
+          for (const id of new Set([...runItems, ...s.matchItems])) {
+            const item = rogueItemById(id)
+            item.effect.on?.forEach((trigger, i) => {
+              const key = `${id}:${i}`
+              const used = procs[key] ?? 0
+              if ((trigger.limit && used >= trigger.limit) || !triggerFires(trigger, event)) return
+              const { gain } = trigger
+              procs[key] = used + 1
+              fired.push(item.name)
+              charges = addCharges(charges, gain.charges)
+              skipTurnCharges += gain.skipTurn ?? 0
+              forceBlunderLeft += gain.blunder ?? 0
+              gold += gain.gold ?? 0
+              boardPowers.push(...(gain.powers ?? []))
+              mods.push(...(gain.mods ?? []))
+              if (gain.freeze) statuses = freezeStrongest(fen, color, statuses, gain.freeze + freezeBonus(runItems))
+              if (gain.shield) statuses = addStatus(statuses, { square: move.to, kind: 'shielded', turns: gain.shield })
+            })
+          }
+          const replies = restrictedMoves(fen, color, statuses)
+          if (replies) record.replies = replies
+          const changed = applyMods(fen, color, mods)
+          if (changed !== fen) {
+            nextMoves.push(boardRecord(fen, changed, mods))
+            fen = changed
+            statuses = pruneStatuses(fen, color, statuses)
+          }
+          if (gold) profile.addRoguelikeGold(gold)
+          if (fired.length) notice = `¡${[...new Set(fired)].join(', ')}!${gold ? ` +${gold} oro.` : ''}`
+        }
+
         // Si el jugador tenía armado Doble turno y la partida sigue, intentamos saltar el turno del rival.
         if (mine && !reason && skipRivalNext) {
-          const flipped = passTurn(chess.fen())
+          const flipped = passTurn(fen)
           skipRivalNext = false
           if (flipped) {
-            nextMoves.push({ uci: PASS_MOVE, san: '—', before: chess.fen(), after: flipped, points: 0 })
+            nextMoves.push({ uci: PASS_MOVE, san: '—', before: fen, after: flipped, points: 0 })
             skipped = true
             notice = 'Doble turno.'
           } else {
@@ -566,12 +649,16 @@ export const useGame = create<GameState>()(
           charges,
           skipRivalNext,
           skipTurnCharges,
+          forceBlunderLeft,
+          boardPowers,
+          statuses,
+          procs,
           pendingDraft,
           draftsCount,
           lastDraftMove,
           notice,
         })
-        play(skipped ? 'power' : move.promotion ? 'promote' : chess.inCheck() ? 'check' : move.captured ? 'capture' : 'move')
+        play(skipped || fired.length ? 'power' : move.promotion ? 'promote' : chess.inCheck() ? 'check' : move.captured ? 'capture' : 'move')
         classify(s.moves.length).catch(fail)
         refreshEval()
 
@@ -592,9 +679,11 @@ export const useGame = create<GameState>()(
         const fen = currentFen(s)
         set({ thinking: true })
         try {
-          const bookMove = s.forceBlunderLeft === 0 && s.moves.length < 10
+          const allowed = restrictedMoves(fen, config.color, s.statuses)
+          const known = s.forceBlunderLeft === 0 && s.moves.length < 10
             ? personalityBookMove(fen, config.rival.personality)
             : null
+          const bookMove = known && (!allowed || allowed.includes(known)) ? known : null
           let chosen: string
           if (bookMove) {
             await wait(350 + Math.random() * 350)
@@ -603,19 +692,16 @@ export const useGame = create<GameState>()(
           } else {
             const elo = effectiveElo(config.rival.elo, s.eloDelta, s.tempEloDebuff)
             const plan = botPlan(elo)
-            const legal = new Chess(fen).moves({ verbose: true }).map((m) => m.lan)
-            const searchOpts = s.forceBlunderLeft > 0
-              ? { ...plan.search, multipv: Math.max(plan.search.multipv ?? 1, 5) }
-              : plan.search
+            const legal = allowed ?? new Chess(fen).moves({ verbose: true }).map((m) => m.lan)
+            // Con fuerza limitada el motor solo da una jugada: para fallar hace falta ver varias.
+            const searchOpts = {
+              ...(s.forceBlunderLeft > 0 ? { depth: 8, multipv: 16 } : plan.search),
+              ...(allowed ? { searchmoves: allowed } : {}),
+            }
             const [result] = await Promise.all([botPlayer().analyze(fen, searchOpts), wait(450 + Math.random() * 500)])
             if (mine !== epoch) return
 
-            if (s.forceBlunderLeft > 0 && result.lines.length >= 3) {
-              const badIdx = Math.min(result.lines.length - 1, 2 + Math.floor(Math.random() * Math.min(3, result.lines.length - 2)))
-              chosen = result.lines[badIdx]?.pv[0] ?? pickMove(result.lines, legal, plan)
-            } else {
-              chosen = pickMove(result.lines, legal, plan)
-            }
+            chosen = s.forceBlunderLeft > 0 ? pickBlunder(result.lines) : pickMove(result.lines, legal, plan)
           }
 
           const debuff = get().tempEloDebuff
@@ -708,10 +794,10 @@ export const useGame = create<GameState>()(
         const purses = config.mode === 'run' ? (profile.run?.relics.filter((r) => r === 'purse').length ?? 0) : 0
         const roundMult = config.mode === 'roguelike' ? roguelikeRoundMultiplier(config.roundNumber ?? 1) : 1
         const matchBonus = config.mode === 'roguelike'
-          ? matchItems.reduce((acc, id) => acc * (rogueItemById(id).effect.pointsMult ?? 1), 1)
+          ? matchItems.map(rogueItemById).filter((i) => i.scope !== 'run').reduce((acc, i) => acc * (i.effect.pointsMult ?? 1), 1)
           : 1
         const runBonus = config.mode === 'roguelike'
-          ? (profile.roguelikeRun?.runItems ?? []).reduce((acc, id) => acc * (rogueItemById(id).effect.runPointsMult ?? 1), 1)
+          ? (profile.roguelikeRun?.runItems ?? []).reduce((acc, id) => acc * (rogueItemById(id).effect.pointsMult ?? 1), 1)
           : 1
 
         const strongMoves = mineMoves.filter((m) => m.cls && ['brillante', 'genial', 'mejor', 'excelente'].includes(m.cls)).length
@@ -782,7 +868,7 @@ export const useGame = create<GameState>()(
         tentative: null, warning: null, warnOn: true, hint: null, intent: null, brilliantMove: null,
         whiteWin: 50, whiteScore: { cp: 0 }, clocks: null, reward: null, ratingChange: 0, calibratedElo: null, calibrationFromOnboarding: false, error: null, notice: null,
         eloDelta: 0, tempEloDebuff: null, skipTurnCharges: 0, skipRivalNext: false, forceBlunderLeft: 0,
-        boardPowers: [], matchFlags: {}, matchItems: [], pendingDraft: null, draftsCount: 0, lastDraftMove: 0,
+        boardPowers: [], statuses: [], procs: {}, matchFlags: {}, matchItems: [], pendingDraft: null, draftsCount: 0, lastDraftMove: 0,
 
         start: (config) => {
           epoch++
@@ -796,8 +882,9 @@ export const useGame = create<GameState>()(
             thinking: false, tentative: null, warning: null, hint: null, intent: null, brilliantMove: null, whiteWin: 50, whiteScore: { cp: 0 },
             clocks: c && { [config.color]: c.player, [other(config.color)]: c.rival } as { w: number; b: number },
             reward: null, ratingChange: 0, calibratedElo: null, calibrationFromOnboarding: fromOnboarding, error: null, notice: startNotice,
-            eloDelta: 0, tempEloDebuff: null, skipTurnCharges: config.initialSkipCharges ?? 0, skipRivalNext: false, forceBlunderLeft: config.initialBlunder ?? 0,
-            boardPowers: [], matchFlags: config.initialFlags ?? {}, matchItems: [], pendingDraft: null, draftsCount: 0, lastDraftMove: 0,
+            eloDelta: config.initialEloDelta ?? 0, tempEloDebuff: config.initialTempElo ?? null, skipTurnCharges: config.initialSkipCharges ?? 0, skipRivalNext: false, forceBlunderLeft: config.initialBlunder ?? 0,
+            boardPowers: config.initialPowers ?? [], statuses: config.initialStatuses ?? [], procs: {},
+            matchFlags: config.initialFlags ?? {}, matchItems: config.startItems ?? [], pendingDraft: null, draftsCount: 0, lastDraftMove: 0,
           })
           startClock()
           refreshEval()
@@ -834,8 +921,10 @@ export const useGame = create<GameState>()(
             try {
               const chess = new Chess(currentFen(s))
               const before = await evaluate(chess.fen())
-              chess.move(uciParts(uci))
-              const after = await evaluate(chess.fen())
+              const move = chess.move(uciParts(uci))
+              const { color } = s.config!
+              const statuses = statusesAfter(s.statuses, move, color, chess.fen())
+              const after = await evaluate(chess.fen(), undefined, restrictedMoves(chess.fen(), color, statuses))
               if (mine !== epoch) return
               const { loss } = classifyMove({ uci, before, after })
               if (loss >= 10) {
@@ -870,7 +959,7 @@ export const useGame = create<GameState>()(
             cancelEval()
             spend()
             set({
-              moves: s.moves.slice(0, mineIndex), status: 'playing', reason: '',
+              ...rewound(s, mineIndex), status: 'playing', reason: '',
               hint: null, intent: null, error: null, notice: null, skipRivalNext: false,
             })
             play('rewind')
@@ -920,7 +1009,7 @@ export const useGame = create<GameState>()(
               const flipped = passTurn(fen)
               if (!flipped) return set({ error: 'Estás en jaque.' })
               cancelEval()
-              const best = (await evaluate(flipped)).lines[0].pv[0]
+              const best = (await evaluate(flipped, undefined, restrictedMoves(flipped, s.config.color, s.statuses))).lines[0].pv[0]
               if (!best || mine !== epoch || currentFen(get()) !== fen || get().intent) return
               spend()
               set({ intent: best })
@@ -951,24 +1040,23 @@ export const useGame = create<GameState>()(
           const kind = s.boardPowers[index]
           if (!kind) return
           const fen = currentFen(s)
-          const res = applyBoardPower(fen, s.config.color, kind, targetSquare)
+          const { color } = s.config
+          const res = applyBoardPower(fen, color, kind, targetSquare, s.config.startFen)
           if ('error' in res) {
             set({ notice: res.error })
             return
           }
-          const nextPowers = s.boardPowers.filter((_, i) => i !== index)
-          const record: MoveRecord = {
-            uci: `${FEN_MOVE_PREFIX}${res.fen}`,
-            san: '★',
-            before: fen,
-            after: res.fen,
-            points: 0,
+          let { statuses } = s
+          if (res.status) {
+            const bonus = res.status.kind === 'frozen' ? freezeBonus(useProfile.getState().roguelikeRun?.runItems ?? []) : 0
+            statuses = addStatus(statuses, { ...res.status, turns: res.status.turns + bonus })
           }
           epoch++
           cancelEval()
           set({
-            moves: [...s.moves, record],
-            boardPowers: nextPowers,
+            moves: res.fen === fen ? s.moves : [...s.moves, boardRecord(fen, res.fen)],
+            boardPowers: s.boardPowers.filter((_, i) => i !== index),
+            statuses: pruneStatuses(res.fen, color, statuses),
             hint: null,
             intent: null,
             notice: res.message,
@@ -984,75 +1072,53 @@ export const useGame = create<GameState>()(
           const item = rogueItemById(id)
           const fx = item.effect
 
-          const charges = { ...s.charges }
-          if (fx.charges?.rewind) charges.rewind += fx.charges.rewind
-          if (fx.charges?.warn) charges.warn += fx.charges.warn
-          if (fx.charges?.hint) charges.hint += fx.charges.hint
-          if (fx.charges?.intent) charges.intent += fx.charges.intent
+          const { color } = s.config
 
-          const matchFlags = { ...s.matchFlags }
-          if (fx.xray) matchFlags.xray = true
-          if (fx.evalbar) matchFlags.evalbar = true
-
-          let eloDelta = s.eloDelta + (fx.eloDelta ?? 0)
-          let tempEloDebuff = s.tempEloDebuff
-          if (fx.tempElo) {
-            tempEloDebuff = {
-              amount: (tempEloDebuff?.amount ?? 0) + fx.tempElo.amount,
-              movesLeft: Math.max(tempEloDebuff?.movesLeft ?? 0, fx.tempElo.moves),
-            }
-          }
-          const skipTurnCharges = s.skipTurnCharges + (fx.skipTurn ?? 0)
-          const forceBlunderLeft = s.forceBlunderLeft + (fx.blunder ?? 0)
-          const boardPowers = fx.boardPower ? [...s.boardPowers, fx.boardPower] : s.boardPowers
-
+          let charges = addCharges(s.charges, fx.charges)
           let clocks = useClock.getState().clocks ?? s.clocks
           if (fx.clockSelfSec) {
             if (clocks) {
-              clocks = { ...clocks, [s.config.color]: clocks[s.config.color] + fx.clockSelfSec * 1000 }
+              clocks = { ...clocks, [color]: clocks[color] + fx.clockSelfSec * 1000 }
               useClock.setState({ clocks })
             } else {
-              charges.hint += 1
-              charges.warn += 1
+              charges = addCharges(charges, CLOCKLESS_BONUS)
             }
           }
-          if (fx.clockRivalSec) {
-            const rivalColor = other(s.config.color)
-            if (clocks && clocks[rivalColor] > 0) {
-              clocks = { ...clocks, [rivalColor]: Math.max(15_000, clocks[rivalColor] - fx.clockRivalSec * 1000) }
-              useClock.setState({ clocks })
-            } else {
-              eloDelta -= 40
-            }
-          }
+          if (fx.noWarn) charges.warn = 0
 
-          profile.markRogueItemPicked(id)
-          if (fx.rerolls) profile.addRoguelikeRerolls(fx.rerolls)
-          if (fx.riskLoseLife) profile.loseRoguelikeLife()
-          if (fx.riskNoWarn) charges.warn = 0
-          if (s.config.curse === 'blind_eval') {
-            matchFlags.xray = false
-            matchFlags.evalbar = false
+          const sighted = s.config.curse !== 'blind_eval'
+          const matchFlags = {
+            xray: sighted && (s.matchFlags.xray || fx.xray),
+            evalbar: sighted && (s.matchFlags.evalbar || fx.evalbar),
           }
+          const tempEloDebuff = fx.tempElo
+            ? {
+                amount: (s.tempEloDebuff?.amount ?? 0) + fx.tempElo.amount,
+                movesLeft: Math.max(s.tempEloDebuff?.movesLeft ?? 0, fx.tempElo.moves),
+              }
+            : s.tempEloDebuff
 
-          if (item.scope === 'run') {
-            if (fx.runHealLife) profile.healRoguelikeLife()
-            profile.addRoguelikeRunItem(id)
-          }
+          profile.gainRogueItem(id)
+          const bonus = freezeBonus(useProfile.getState().roguelikeRun?.runItems ?? [])
+          const fen = currentFen(s)
+          const after = fx.mods ? applyMods(fen, color, fx.mods) : fen
 
           set({
+            moves: after === fen ? s.moves : [...s.moves, boardRecord(fen, after, fx.mods)],
+            statuses: freezePieces(after, color, pruneStatuses(after, color, s.statuses), fx.freeze ?? [], bonus),
             charges,
             matchFlags,
-            eloDelta,
+            eloDelta: s.eloDelta + (fx.eloDelta ?? 0),
             tempEloDebuff,
-            skipTurnCharges,
-            forceBlunderLeft,
-            boardPowers,
+            skipTurnCharges: s.skipTurnCharges + (fx.skipTurn ?? 0),
+            forceBlunderLeft: s.forceBlunderLeft + (fx.blunder ?? 0),
+            boardPowers: [...s.boardPowers, ...(fx.powers ?? [])],
             clocks,
             matchItems: [...s.matchItems, id],
             pendingDraft: null,
             notice: `${item.name}.`,
           })
+          if (after !== fen) refreshEval()
           play('move')
           lastTick = Date.now()
           if (get().status === 'playing' && !isPlayerTurn()) void rivalTurn()
@@ -1108,7 +1174,7 @@ export const useGame = create<GameState>()(
             config: null, moves: [], status: 'idle', reward: null, ratingChange: 0, calibratedElo: null, calibrationFromOnboarding: false, clocks: null,
             thinking: false, tentative: null, warning: null, hint: null, intent: null, brilliantMove: null, error: null, notice: null,
             eloDelta: 0, tempEloDebuff: null, skipTurnCharges: 0, skipRivalNext: false, forceBlunderLeft: 0,
-            boardPowers: [], matchFlags: {}, matchItems: [], pendingDraft: null, draftsCount: 0, lastDraftMove: 0,
+            boardPowers: [], statuses: [], procs: {}, matchFlags: {}, matchItems: [], pendingDraft: null, draftsCount: 0, lastDraftMove: 0,
           })
         },
       }
@@ -1120,11 +1186,11 @@ export const useGame = create<GameState>()(
       migrate: (persisted) => (persisted && typeof persisted === 'object' ? persisted : {}),
       partialize: ({
         config, moves, status, outcome, reason, charges, usedAid, warnOn, clocks, reward, ratingChange, calibratedElo, calibrationFromOnboarding, hint,
-        eloDelta, tempEloDebuff, skipTurnCharges, skipRivalNext, forceBlunderLeft, boardPowers, matchFlags, matchItems,
+        eloDelta, tempEloDebuff, skipTurnCharges, skipRivalNext, forceBlunderLeft, boardPowers, statuses, procs, matchFlags, matchItems,
         pendingDraft, draftsCount, lastDraftMove,
       }) => ({
         config, moves, status, outcome, reason, charges, usedAid, warnOn, clocks, reward, ratingChange, calibratedElo, calibrationFromOnboarding, hint,
-        eloDelta, tempEloDebuff, skipTurnCharges, skipRivalNext, forceBlunderLeft, boardPowers, matchFlags, matchItems,
+        eloDelta, tempEloDebuff, skipTurnCharges, skipRivalNext, forceBlunderLeft, boardPowers, statuses, procs, matchFlags, matchItems,
         pendingDraft, draftsCount, lastDraftMove,
       }),
     },

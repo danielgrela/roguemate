@@ -7,9 +7,10 @@ import { useShallow } from 'zustand/react/shallow'
 import { Board } from '../components/Board.tsx'
 import { MoveList } from '../components/MoveList.tsx'
 import { Icon } from '../components/Icon.tsx'
+import { ItemSprite } from '../components/ItemSprite.tsx'
 import { ItemChoice, ItemList } from '../components/RogueItem.tsx'
 import { EvalBar, Fold, Piece, Points, Sheet } from '../components/ui.tsx'
-import { BOARD_POWER_INFO, boardPowerTargets, type BoardPowerKind } from '../lib/boardPowers.ts'
+import { BOARD_POWER_INFO, boardPowerTargets, type BoardPowerKind, type PieceStatus } from '../lib/boardPowers.ts'
 import { PERSONALITIES } from '../lib/bot.ts'
 import { CALIBRATION_MIN_MOVES } from '../lib/calibration.ts'
 import { formatScore, isSpecialMove, materialDiff, uciParts } from '../lib/chess.ts'
@@ -25,6 +26,23 @@ import { copyLink, seedUrl, SITE_URL } from '../lib/shareLink.ts'
 import { useI18n } from '../lib/useI18n.ts'
 import { currentFen, effectiveElo, showsVerdict, useClock, useGame } from '../store/game.ts'
 import { useProfile } from '../store/profile.ts'
+
+const STATUS_LOOK = {
+  frozen: { tint: '#7fc4f0', badge: '#2a6fa8' },
+  shielded: { tint: '#ffc857', badge: '#8a5a00' },
+} as const
+
+/** Casilla teñida y turnos que le quedan, en la esquina que no usa la valoración de la jugada. */
+function statusShape({ square, kind, turns }: PieceStatus): DrawShape {
+  const { tint, badge } = STATUS_LOOK[kind]
+  return {
+    orig: square as Key,
+    customSvg: {
+      center: 'orig',
+      html: `<g><rect x="3" y="3" width="94" height="94" rx="12" fill="${tint}" fill-opacity="0.38" stroke="${badge}" stroke-width="6"/><circle cx="17" cy="17" r="17" fill="${badge}"/><text x="17" y="26" text-anchor="middle" font-size="26" font-weight="800" fill="#fff" font-family="Gabarito Variable, sans-serif">${turns}</text></g>`,
+    },
+  }
+}
 
 const POWERS: ChargeId[] = ['rewind', 'warn', 'hint', 'intent', 'oracle', 'hourglass', 'blunder', 'brilliant']
 
@@ -133,17 +151,20 @@ const Powers = memo(function Powers({ onBoardPower }: { onBoardPower: (index: nu
           {s.skipRivalNext ? t('game.ready') : t('game.doubleTurn')}
         </button>
       )}
-      {s.boardPowers.map((kind, idx) => {
+      {[...new Set(s.boardPowers)].map((kind) => {
         const meta = BOARD_POWER_INFO[kind]
         return (
           <button
-            key={`${kind}-${idx}`}
+            key={kind}
             className="power"
             disabled={s.status !== 'playing' || busy}
             title={`${meta.name}: ${meta.text}`}
-            onClick={() => onBoardPower(idx)}
+            onClick={() => onBoardPower(s.boardPowers.indexOf(kind))}
           >
-            <span className="power-disc"><Icon name="star" size={26} /><b>1</b></span>
+            <span className="power-disc">
+              <ItemSprite sprite={meta.sprite} size={48} />
+              <b>{s.boardPowers.filter((k) => k === kind).length}</b>
+            </span>
             {meta.short}
           </button>
         )
@@ -325,6 +346,7 @@ export function GameScreen() {
       tempEloDebuff: st.tempEloDebuff,
       forceBlunderLeft: st.forceBlunderLeft,
       matchFlags: st.matchFlags,
+      statuses: st.statuses,
       matchItems: st.matchItems,
       pendingDraft: st.pendingDraft,
       calibrationFromOnboarding: st.calibrationFromOnboarding,
@@ -426,8 +448,12 @@ export function GameScreen() {
       const { from, to } = uciParts(s.intent)
       out.push({ orig: from, dest: to, brush: 'yellow' })
     }
+    for (const st of s.statuses) {
+      // Con Niebla, la marca delataría dónde está una pieza que no se ve.
+      if (!visSet || visSet.has(st.square)) out.push(statusShape(st))
+    }
     return out
-  }, [hanging, config, s.hint, s.intent])
+  }, [hanging, config, s.hint, s.intent, s.statuses, visSet])
 
   const handleMove = useCallback((uci: string) => {
     if (confirmMove) {
@@ -448,7 +474,7 @@ export function GameScreen() {
     if (!cfg) return
     const kind = st.boardPowers[index]
     if (!kind) return
-    const res = boardPowerTargets(currentFen(st), cfg.color, kind)
+    const res = boardPowerTargets(currentFen(st), cfg.color, kind, cfg.startFen)
     if ('error' in res) {
       useGame.setState({ notice: res.error })
       return

@@ -16,8 +16,8 @@ import {
   type RelicId, type Run, type TimeControlId, type UpgradeId, type Upgrades,
 } from '../lib/rogue.ts'
 import {
-  advanceRoguelikeRun, dailyDateKey, DEFAULT_UNLOCKED_ROGUE_ITEMS, evaluateProfileMissions, newRoguelikeRun,
-  nextRoguelikeRound, rogueItemById, sanitizeUnlockedRogueItems,
+  acquireItem, advanceRoguelikeRun, dailyDateKey, DEFAULT_UNLOCKED_ROGUE_ITEMS, evaluateProfileMissions, newRoguelikeRun,
+  nextRoguelikeRound, sanitizeUnlockedRogueItems,
   type RogueClassId, type RogueItemId, type RoguelikeRun,
 } from '../lib/roguelike.ts'
 
@@ -271,12 +271,9 @@ interface ProfileActions {
   abandonRun(): void
   startRoguelikeRun(baseElo: number, opts?: { isDaily?: boolean; seed?: string; classId?: RogueClassId }): void
   enterRoguelikeRound(): void
-  addRoguelikeRunItem(id: RogueItemId): void
-  markRogueItemPicked(id: RogueItemId): void
-  addRoguelikeRerolls(n: number): void
+  gainRogueItem(id: RogueItemId): void
+  addRoguelikeGold(n: number): void
   spendRoguelikeReroll(): void
-  healRoguelikeLife(): void
-  loseRoguelikeLife(): void
   markSecondChanceUsed(): void
   campfireHeal(): void
   campfireBuyReroll(): void
@@ -562,38 +559,23 @@ export const useProfile = create<ProfileData & ProfileActions>()(
       enterRoguelikeRound: () => {
         const { roguelikeRun } = get()
         if (!roguelikeRun || roguelikeRun.stage !== 'ready') return
-        set({ roguelikeRun: { ...roguelikeRun, stage: 'playing' } })
+        set({ roguelikeRun: { ...roguelikeRun, stage: 'playing', nextItems: [] } })
       },
-      addRoguelikeRunItem: (id) => {
+      gainRogueItem: (id) => {
         const { roguelikeRun } = get()
         if (!roguelikeRun) return
-        if (roguelikeRun.runItems.includes(id)) return
-        set({ roguelikeRun: { ...roguelikeRun, runItems: [...roguelikeRun.runItems, id] } })
+        // Elegido en plena partida, el objeto se estrena en esta: no se guarda para la siguiente.
+        set({ roguelikeRun: { ...acquireItem(roguelikeRun, id), nextItems: roguelikeRun.nextItems } })
       },
-      markRogueItemPicked: (id) => {
-        const { roguelikeRun } = get()
-        if (!roguelikeRun || roguelikeRun.pickedItems.includes(id)) return
-        set({ roguelikeRun: { ...roguelikeRun, pickedItems: [...roguelikeRun.pickedItems, id] } })
-      },
-      addRoguelikeRerolls: (n) => {
+      addRoguelikeGold: (n) => {
         const { roguelikeRun } = get()
         if (!roguelikeRun || n <= 0) return
-        set({ roguelikeRun: { ...roguelikeRun, rerolls: roguelikeRun.rerolls + n } })
+        set({ roguelikeRun: { ...roguelikeRun, gold: roguelikeRun.gold + n } })
       },
       spendRoguelikeReroll: () => {
         const { roguelikeRun } = get()
         if (!roguelikeRun || roguelikeRun.rerolls <= 0) return
         set({ roguelikeRun: { ...roguelikeRun, rerolls: roguelikeRun.rerolls - 1 } })
-      },
-      healRoguelikeLife: () => {
-        const { roguelikeRun } = get()
-        if (!roguelikeRun) return
-        set({ roguelikeRun: { ...roguelikeRun, lives: Math.min(4, roguelikeRun.lives + 1) } })
-      },
-      loseRoguelikeLife: () => {
-        const { roguelikeRun } = get()
-        if (!roguelikeRun) return
-        set({ roguelikeRun: { ...roguelikeRun, lives: Math.max(1, roguelikeRun.lives - 1) } })
       },
       markSecondChanceUsed: () => {
         const { roguelikeRun } = get()
@@ -631,52 +613,18 @@ export const useProfile = create<ProfileData & ProfileActions>()(
         if (!roguelikeRun?.shop || roguelikeRun.stage !== 'shop') return
         const entry = roguelikeRun.shop.items.find((x) => x.id === id && !x.bought)
         if (!entry || roguelikeRun.gold < entry.cost) return
-        const item = rogueItemById(id)
-        const fx = item.effect
-        const nextPicked = roguelikeRun.pickedItems.includes(id) ? roguelikeRun.pickedItems : [...roguelikeRun.pickedItems, id]
-        const nextRunItems = (item.scope === 'run' && !roguelikeRun.runItems.includes(id))
-          ? [...roguelikeRun.runItems, id]
-          : roguelikeRun.runItems
-        let lives = roguelikeRun.lives
-        if (fx.runHealLife) lives = Math.min(4, lives + fx.runHealLife)
-        if (fx.riskLoseLife) lives = Math.max(1, lives - fx.riskLoseLife)
+        const items = roguelikeRun.shop.items.map((x) => (x.id === id ? { ...x, bought: true } : x))
         set({
-          roguelikeRun: {
-            ...roguelikeRun,
-            gold: roguelikeRun.gold - entry.cost,
-            lives,
-            rerolls: roguelikeRun.rerolls + (fx.rerolls ?? 0),
-            pickedItems: nextPicked,
-            runItems: nextRunItems,
-            shop: {
-              ...roguelikeRun.shop,
-              items: roguelikeRun.shop.items.map((x) => (x.id === id ? { ...x, bought: true } : x)),
-            },
-          },
+          roguelikeRun: acquireItem(
+            { ...roguelikeRun, gold: roguelikeRun.gold - entry.cost, shop: { ...roguelikeRun.shop, items } },
+            id,
+          ),
         })
       },
       campfirePickBoss: (id) => {
         const { roguelikeRun } = get()
         if (!roguelikeRun?.shop?.bossOffers?.includes(id)) return
-        const item = rogueItemById(id)
-        const fx = item.effect
-        const nextPicked = roguelikeRun.pickedItems.includes(id) ? roguelikeRun.pickedItems : [...roguelikeRun.pickedItems, id]
-        const nextRunItems = (item.scope === 'run' && !roguelikeRun.runItems.includes(id))
-          ? [...roguelikeRun.runItems, id]
-          : roguelikeRun.runItems
-        let lives = roguelikeRun.lives
-        if (fx.runHealLife) lives = Math.min(4, lives + fx.runHealLife)
-        if (fx.riskLoseLife) lives = Math.max(1, lives - fx.riskLoseLife)
-        set({
-          roguelikeRun: {
-            ...roguelikeRun,
-            lives,
-            rerolls: roguelikeRun.rerolls + (fx.rerolls ?? 0),
-            pickedItems: nextPicked,
-            runItems: nextRunItems,
-            shop: { ...roguelikeRun.shop, bossOffers: undefined },
-          },
-        })
+        set({ roguelikeRun: acquireItem({ ...roguelikeRun, shop: { ...roguelikeRun.shop, bossOffers: undefined } }, id) })
       },
       campfireTakeEvent: () => {
         const { roguelikeRun } = get()
@@ -685,40 +633,17 @@ export const useProfile = create<ProfileData & ProfileActions>()(
         if (ev.costGold && roguelikeRun.gold < ev.costGold) return
         if (ev.costLife && roguelikeRun.lives <= 1) return
 
-        let gold = roguelikeRun.gold - (ev.costGold ?? 0)
-        let lives = ev.costLife ? roguelikeRun.lives - 1 : roguelikeRun.lives
-        let rerolls = roguelikeRun.rerolls
-        let nextEloBoost = roguelikeRun.nextEloBoost ?? 0
-        let pickedItems = roguelikeRun.pickedItems
-        let runItems = roguelikeRun.runItems
-
-        if (ev.kind === 'pact') {
-          gold += 50
-          rerolls += 1
-          nextEloBoost += 80
-        } else if (ev.rewardItem) {
-          const id = ev.rewardItem
-          const item = rogueItemById(id)
-          const fx = item.effect
-          if (!pickedItems.includes(id)) pickedItems = [...pickedItems, id]
-          if (item.scope === 'run' && !runItems.includes(id)) runItems = [...runItems, id]
-          if (fx.runHealLife) lives = Math.min(4, lives + fx.runHealLife)
-          if (fx.riskLoseLife) lives = Math.max(1, lives - fx.riskLoseLife)
-          rerolls += fx.rerolls ?? 0
+        const paid: RoguelikeRun = {
+          ...roguelikeRun,
+          gold: roguelikeRun.gold - (ev.costGold ?? 0),
+          lives: roguelikeRun.lives - (ev.costLife ? 1 : 0),
+          shop: { ...roguelikeRun.shop, event: { ...ev, done: true } },
         }
-
-        set({
-          roguelikeRun: {
-            ...roguelikeRun,
-            gold,
-            lives,
-            rerolls,
-            nextEloBoost,
-            pickedItems,
-            runItems,
-            shop: { ...roguelikeRun.shop, event: { ...ev, done: true } },
-          },
-        })
+        if (ev.kind === 'pact') {
+          set({ roguelikeRun: { ...paid, gold: paid.gold + 50, rerolls: paid.rerolls + 1, nextEloBoost: (paid.nextEloBoost ?? 0) + 80 } })
+        } else {
+          set({ roguelikeRun: ev.rewardItem ? acquireItem(paid, ev.rewardItem) : paid })
+        }
       },
       leaveCampfire: () => {
         const { roguelikeRun } = get()

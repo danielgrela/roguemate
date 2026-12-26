@@ -106,3 +106,10 @@ export function pickMove(lines: Line[], legal: string[], plan: BotPlan, rng: () 
   }
   return lines[0].pv[0]
 }
+
+/** Fallo de verdad: pierde al menos peón y medio respecto a la mejor o, si ninguna es tan mala, la peor que haya visto. */
+export function pickBlunder(lines: Line[], rng: () => number = Math.random): string {
+  const best = toCp(lines[0])
+  const bad = lines.filter((l) => best - toCp(l) >= 150).slice(0, 4)
+  return (bad[Math.floor(rng() * bad.length)] ?? lines[lines.length - 1]).pv[0]
+}
