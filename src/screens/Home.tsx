@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { Icon, type IconName } from '../components/Icon.tsx'
+import { BackupReminder, RestoreButton } from '../components/Backup.tsx'
 import { ItemSprite } from '../components/ItemSprite.tsx'
 import type { SpriteName } from '../lib/itemSprites.ts'
 import { ItemChoice, ItemList } from '../components/RogueItem.tsx'
@@ -46,6 +47,7 @@ export function Onboarding() {
     [t('welcome.l4'), 1600],
   ]
   const [level, setLevel] = useState<number | null>(null)
+  const [badFile, setBadFile] = useState(false)
   const startCalibration = (rating: number) => {
     const config = buildConfig({
       mode: 'calibration',
@@ -94,6 +96,8 @@ export function Onboarding() {
             {t('profile.emergencyRecover')} ({emergency.rating} ELO)
           </button>
         )}
+        <RestoreButton className="link" label={t('backup.have')} onResult={(ok) => setBadFile(!ok)} />
+        {badFile && <p role="alert">{t('profile.restoreError')}</p>}
       </section>
       <Stairs position={0} />
     </main>
@@ -665,6 +669,7 @@ export function HomeScreen({ panes, onTab, seed }: SectionProps<HomeTab> & { see
           ) : (
             <Free rating={rating} elo={elo} setElo={setElo} clock={clock} setClock={setClock} />
           )}
+          <BackupReminder />
         </section>
         {mode === 'run' ? (
           <Stairs position={run?.path.length ?? 0} rival={active ? run!.options[0].piece : undefined} fallen={run?.stage === 'lost'} />

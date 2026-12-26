@@ -1,6 +1,7 @@
 import { Chess, validateFen } from 'chess.js'
 import { useEffect, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
+import { RestoreButton } from '../components/Backup.tsx'
 import { EloChart } from '../components/EloChart.tsx'
 import { Icon } from '../components/Icon.tsx'
 import { ItemSprite } from '../components/ItemSprite.tsx'
@@ -13,9 +14,10 @@ import { atPace, DEFAULT_TIME_CONTROL, TIME_CONTROLS, timeControlById, type Time
 import { dailyDateKey, ROGUE_ITEMS, rogueItemById } from '../lib/roguelike.ts'
 import { go } from '../lib/router.ts'
 import { useI18n } from '../lib/useI18n.ts'
+import { saveBackup } from '../store/backup.ts'
 import { buildConfig, useGame } from '../store/game.ts'
 import {
-  currentStreak, exportProfile, getProfileEmergencySnapshot, getProfileEmergencySnapshotAsync, isPuzzleDue,
+  currentStreak, getProfileEmergencySnapshot, getProfileEmergencySnapshotAsync, isPuzzleDue,
   recoverProfileEmergencySnapshot, useProfile, type ProfileEmergencySnapshot, type SavedGame,
 } from '../store/profile.ts'
 
@@ -63,8 +65,8 @@ function Import() {
 
 function Settings() {
   const { lang, t } = useI18n()
-  const { settings, setSettings, restore, reset } = useProfile(
-    useShallow((p) => ({ settings: p.settings, setSettings: p.setSettings, restore: p.restore, reset: p.reset })),
+  const { settings, setSettings, reset } = useProfile(
+    useShallow((p) => ({ settings: p.settings, setSettings: p.setSettings, reset: p.reset })),
   )
   const [message, setMessage] = useState('')
   const [emergency, setEmergency] = useState<ProfileEmergencySnapshot | null>(() => getProfileEmergencySnapshot())
@@ -77,25 +79,9 @@ function Settings() {
     return () => { active = false }
   }, [])
 
-  const download = () => {
-    const url = URL.createObjectURL(new Blob([exportProfile()], { type: 'application/json' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `chessrun-${new Date().toISOString().slice(0, 10)}.json`
-    a.click()
-    URL.revokeObjectURL(url)
-  }
-  const load = async (file?: File) => {
-    if (!file) return
-    try {
-      const parsed = JSON.parse(await file.text())
-      useGame.getState().close()
-      restore(parsed)
-      setEmergency(getProfileEmergencySnapshot())
-      setMessage(t('profile.restored'))
-    } catch {
-      setMessage(t('profile.restoreError'))
-    }
+  const restored = (ok: boolean) => {
+    if (ok) setEmergency(getProfileEmergencySnapshot())
+    setMessage(t(ok ? 'profile.restored' : 'profile.restoreError'))
   }
   const recoverEmergency = () => {
     useGame.getState().close()
@@ -136,10 +122,8 @@ function Settings() {
       <button className="btn" onClick={openShortcutsHelp}>{t('profile.shortcuts')} (?)</button>
       <p>{t('profile.localNote')}</p>
       <div className="row">
-        <button className="btn" onClick={download}>{t('profile.export')}</button>
-        <label className="btn">{t('profile.restore')}
-          <input type="file" accept="application/json,.json" className="sr-only" onChange={(e) => void load(e.target.files?.[0])} />
-        </label>
+        <button className="btn" onClick={() => void saveBackup()}>{t('profile.export')}</button>
+        <RestoreButton className="btn" label={t('profile.restore')} onResult={restored} />
       </div>
       {emergency && (
         <div>

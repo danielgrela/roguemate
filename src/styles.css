@@ -167,6 +167,9 @@ textarea { padding: 0.9rem 1.1rem; resize: vertical; }
 .field { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .field input[type='text'] { flex: 0 1 11rem; min-width: 0; min-height: 48px; padding: 0 1rem; border: 0; border-radius: 14px; background: var(--paper); font-weight: 600; }
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem 1rem; }
+.backup-reminder { display: grid; gap: 0.8rem; padding-top: 1.2rem; border-top: 2px solid var(--edge); }
+label.link { display: inline-flex; align-items: center; cursor: pointer; }
+.link:focus-within:has(input) { outline: 3px solid var(--ink); }
 .slider { display: grid; grid-template-columns: 1fr auto; }
 .slider strong { font-weight: 650; font-variant-numeric: tabular-nums; }
 input[type='range'] { grid-column: 1 / -1; width: 100%; height: 40px; margin: 0; accent-color: var(--coral); }

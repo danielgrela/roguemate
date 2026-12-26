@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import {
   computeChecksum, createResilientStorage, readEmergencySnapshot, runIntentionalReset, saveEmergencySnapshot,
 } from '../src/lib/storage.ts'
+import { restoreBackup } from '../src/store/backup.ts'
 import {
   exportProfile, getProfileEmergencySnapshot, PROFILE_STORAGE_KEY, recoverProfileEmergencySnapshot, useProfile,
 } from '../src/store/profile.ts'
@@ -190,5 +191,22 @@ describe('protección del perfil ante acciones destructivas', () => {
 
     // Limpieza para no dejar basura en memoria entre tests.
     runIntentionalReset(PROFILE_STORAGE_KEY, () => useProfile.getState().reset())
+  })
+})
+
+describe('copia en archivo', () => {
+  it('lleva el progreso a un dispositivo vacío y rechaza otros archivos sin tocar nada', async () => {
+    const profile = useProfile.getState()
+    profile.reset()
+    profile.onboard(1400)
+    profile.rename('Ana')
+    const file = new File([exportProfile()], 'chessrun.json')
+    profile.reset()
+    await restoreBackup(file)
+    expect(useProfile.getState()).toMatchObject({ name: 'Ana', rating: 1400, onboarded: true })
+
+    await expect(restoreBackup(new File(['{"a":1}'], 'otro.json'))).rejects.toThrow()
+    await expect(restoreBackup(new File(['no es json'], 'foto.png'))).rejects.toThrow()
+    expect(useProfile.getState().name).toBe('Ana')
   })
 })
