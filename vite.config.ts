@@ -1,28 +1,21 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { problemBank } from './scripts/bank.ts'
 
 export default defineConfig({
   // Rutas relativas: el mismo build sirve en la raíz, en /repo/ de GitHub Pages y dentro de Capacitor.
   base: './',
   build: {
     target: 'es2022',
-    rolldownOptions: {
-      output: {
-        // Divide el banco de puzzles en chunks por banda de ELO para mantener cada archivo muy por debajo del límite PWA de 8 MB.
-        manualChunks(id) {
-          const match = id.replace(/\\/g, '/').match(/\/src\/problems\/lichess-(\d{4}-(?:\d{4}|plus))(?:-[a-z])?\.csv/)
-          if (match) return `problems-${match[1]}`
-        },
-      },
-    },
   },
   plugins: [
     react(),
+    problemBank(),
     VitePWA({
       registerType: 'autoUpdate',
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2,wasm}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2,wasm,bin}'],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
       },
       manifest: {

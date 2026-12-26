@@ -1,4 +1,5 @@
 import { Chess, type Color, type Move } from 'chess.js'
+import { uciParts } from './chess.ts'
 import { hangingPieces, PIECE_VALUE } from './see.ts'
 
 /** Una línea del banco, sin resolver: comprobar las jugadas de todo el banco al arrancar sería lento. */
@@ -48,6 +49,7 @@ const LICHESS_THEMES: Record<string, string> = {
 const LICHESS_LINE = /^\w+,([^,]+ [wb] [^,]+),([a-h1-8qrbn ]+),(\d+),(\d+),/
 /** Una columna de más al final; la dirección de la partida también lleva «#», pero nunca justo tras una coma. */
 const LICHESS_NUMBER = /,#(\d+)$/
+const UCI = /^[a-h][1-8][a-h][1-8][qrbn]?$/
 /** La de una dificultad puesta a ojo o con `estimateRating`. */
 const ESTIMATED = 150
 const problemId = (fen: string) => fen.split(' ').slice(0, 2).join(' ')
@@ -104,7 +106,8 @@ export function resolveProblem(entry: ProblemEntry): Problem {
   // Admite «1. Qxh7+ Kxh7 2. Rh3#», «1.Qxh7+» y «1... Qh2#»: los números de jugada sobran.
   const tokens = entry.solution.replace(/\d+\.+/g, ' ').split(/\s+/).filter(Boolean)
   const color: Color = (chess.turn() === 'w') === entry.rivalFirst ? 'b' : 'w'
-  const moves = tokens.map((t) => chess.move(t).lan)
+  // Dadas por casillas, chess.js no tiene que comparar cada texto con la notación de todas las jugadas posibles.
+  const moves = tokens.map((t) => chess.move(UCI.test(t) ? uciParts(t) : t).lan)
   if (!moves.length || chess.turn() === color) throw new Error('la solución tiene que acabar con una jugada de quien resuelve')
   const mateIn = chess.isCheckmate() ? ownMoves(moves, entry.rivalFirst) : 0
   return { ...entry, moves, color, mateIn, theme: entry.theme ?? guessTheme(entry.fen, moves, entry.rivalFirst) }
@@ -148,56 +151,4 @@ export function estimateRating(p: Problem): number {
   if (isOffer(first)) rating += 250
   if (chess.isCheckmate()) rating -= 100
   return Math.round(rating / 10) * 10
-}
-
-/** Desvíos sobre el nivel del jugador: alterna retos y respiros sin dejar de medirlo. */
-const SPREAD = [0, -120, 80, -40, 160, -80, 40]
-
-/** Cuánto puede alejarse un problema nuevo de la dificultad buscada antes de preferir repetir uno cercano. */
-const REACH = 150
-/** Los últimos vistos no se repiten ni puntúan: la solución aún se recuerda. */
-export const RECENT_PROBLEMS = 10
-
-/**
- * El problema sin ver más cercano al nivel del jugador. Si los de su nivel se han acabado, repite el que lleva
- * más tiempo sin salir en vez de saltar a otra dificultad. No usa el azar a propósito: salir y volver a entrar
- * enseña el mismo, así que no se puede esquivar uno difícil. `turn` cuenta los problemas jugados, repetidos incluidos.
- */
-export function pickProblem(bank: readonly ProblemEntry[], rating: number, seen: readonly string[], turn = seen.length): { entry: ProblemEntry; repeated: boolean } | undefined {
-  const done = new Set(seen)
-  const target = rating + SPREAD[turn % SPREAD.length]
-  const gap = (e: ProblemEntry) => Math.abs(e.rating - target)
-  let best: ProblemEntry | undefined
-  let nearest = Infinity
-  for (const e of bank) {
-    nearest = Math.min(nearest, gap(e))
-    if (!done.has(e.id) && (!best || gap(e) < gap(best))) best = e
-  }
-  // Fuera de los extremos del banco siempre hay algo cerca; en ellos, lo cercano es lo que haya.
-  const limit = nearest + REACH
-  if (best && gap(best) <= limit) return { entry: best, repeated: false }
-  const byId = new Map(bank.map((e) => [e.id, e]))
-  const again = seen.slice(0, -RECENT_PROBLEMS).find((id) => byId.has(id) && gap(byId.get(id)!) <= limit)
-  if (again) return { entry: byId.get(again)!, repeated: true }
-  if (best) return { entry: best, repeated: false }
-  const oldest = seen.find((id) => byId.has(id))
-  return oldest ? { entry: byId.get(oldest)!, repeated: true } : undefined
-}
-
-/** Hash determinista (FNV-1a 32 bits) para elegir siempre el mismo problema en una fecha dada. */
-function hashDate(key: string): number {
-  let h = 0x811c9dc5
-  for (let i = 0; i < key.length; i++) {
-    h ^= key.charCodeAt(i)
-    h = Math.imul(h, 0x01000193)
-  }
-  return h >>> 0
-}
-
-/** Puzle del día: determinista por fecha (YYYY-MM-DD), elegido en una banda equilibrada de dificultad. */
-export function pickDailyProblem(bank: readonly ProblemEntry[], date: string): ProblemEntry | undefined {
-  if (!bank.length) return undefined
-  const pool = bank.filter((e) => e.rating >= 900 && e.rating <= 1750)
-  const list = pool.length ? pool : bank
-  return list[hashDate(`DAILY-PUZZLE-${date}`) % list.length]
 }

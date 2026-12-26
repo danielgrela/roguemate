@@ -14,6 +14,8 @@ export const START_DEVIATION = 120
 /** Por debajo, el nivel casi dejaría de moverse y no seguiría a quien mejora. */
 const MIN_DEVIATION = 52
 const MIN_RATING = 100
+/** Los últimos vistos no se repiten ni puntúan: la solución aún se recuerda. */
+export const RECENT_PROBLEMS = 10
 const DAY = 24 * 60 * 60 * 1000
 /** Medio año sin jugar devuelve la duda del principio. */
 const DOUBT_PER_DAY = (START_DEVIATION ** 2 - MIN_DEVIATION ** 2) / 180

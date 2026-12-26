@@ -1,20 +1,57 @@
 import { describe, expect, it } from 'vitest'
+import { packBank, readBank, type PackedBank } from '../scripts/bank.ts'
 import { problemThemeLabel, translate } from '../src/lib/i18n.ts'
-import { parseBank, pickDailyProblem, pickProblem, RECENT_PROBLEMS, resolveProblem, type ProblemEntry } from '../src/lib/problems.ts'
-import { rateProblem, START_DEVIATION, type Skill } from '../src/lib/problemRating.ts'
+import { ProblemBank } from '../src/lib/problemBank.ts'
+import { decodeShard } from '../src/lib/problemCodec.ts'
+import { rateProblem, RECENT_PROBLEMS, START_DEVIATION, type Skill } from '../src/lib/problemRating.ts'
+import { parseBank, resolveProblem, type ProblemEntry } from '../src/lib/problems.ts'
 import { seededRng } from '../src/lib/roguelike.ts'
-import { PROBLEMS } from '../src/problems/index.ts'
 import { currentStreak, problemElo, useProfile } from '../src/store/profile.ts'
+import { dailyReference, pickReference } from './bankReference.ts'
 
-const files = import.meta.glob<string>('../src/problems/*.{txt,csv}', { query: '?raw', import: 'default', eager: true })
+const { entries: PROBLEMS, warnings: WARNINGS } = readBank()
+const PACKED = packBank(PROBLEMS)
 const LADDER = '6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1'
 const only = (line: string) => resolveProblem(parseBank(line).entries[0])
 
+/** Un banco que se descarga de la memoria y apunta qué trozos se han pedido. */
+function open({ index, parts }: PackedBank, fetchPart = async (part: number) => parts[part]) {
+  const fetched: number[] = []
+  const bank = new ProblemBank(index, (part) => {
+    fetched.push(part)
+    return fetchPart(part)
+  })
+  return { bank, fetched }
+}
+/** Posiciones de verdad con las dificultades que se pidan. */
+const rated = (ratings: number[]) => ratings.map((rating, i): ProblemEntry => ({ ...PROBLEMS[i * 7], rating }))
+
 describe('banco de problemas', () => {
-  it.each(Object.entries(files))('%s está bien escrito', (_, text) => {
-    const { entries, errors } = parseBank(text)
-    expect(errors).toEqual([])
-    for (const e of entries) expect(() => resolveProblem(e), e.fen).not.toThrow()
+  // Todas las jugadas de todos los problemas se revisan con «npm run test:bank».
+  it('todas las líneas están bien escritas y una muestra se resuelve', () => {
+    expect(WARNINGS).toEqual([])
+    expect(PACKED.warnings).toEqual([])
+    for (let i = 0; i < PROBLEMS.length; i += 97) expect(() => resolveProblem(PROBLEMS[i]), PROBLEMS[i].fen).not.toThrow()
+  })
+  it('el banco compilado conserva todos los problemas', () => {
+    const { index, parts } = PACKED
+    const packed = index.sizes.flatMap((size, i) => decodeShard(parts[i], size, index.themes))
+    expect(packed).toHaveLength(PROBLEMS.length)
+    // Los contadores de jugadas del final de la posición son lo único que no se guarda.
+    const fen = (e: ProblemEntry) => e.fen.split(' ').slice(0, 4).join(' ')
+    const text = (e: ProblemEntry) => [e.id, fen(e), e.number, e.rating, e.deviation, e.theme, e.rivalFirst].join('|')
+    const wrong = packed.filter((e) => {
+      const source = PROBLEMS[e.order]
+      const solution = source.rivalFirst ? source.solution : resolveProblem(source).moves.join(' ')
+      return text(e) !== text(source) || e.solution !== solution
+    })
+    expect(wrong).toEqual([])
+  })
+  it('un problema que no se puede compilar se avisa sin perder los demás', () => {
+    const [a, b, c] = PROBLEMS.slice(1000)
+    const { index, warnings } = packBank([a, { ...b, solution: 'a1a1' }, c])
+    expect(index.sizes).toEqual([2])
+    expect(warnings).toHaveLength(1)
   })
 
   it('basta con la posición y la solución: dificultad y tema se deducen', () => {
@@ -44,7 +81,7 @@ describe('banco de problemas', () => {
     expect(parseBank(`${LADDER} | Rd8# | 640 | Pasillo | #7`).entries[0]).toMatchObject({ number: 7, rating: 640, theme: 'Pasillo' })
   })
   it('una vez numerado el banco, todos tienen su número y ninguno se repite', () => {
-    const numbers = PROBLEMS.map((p) => p.number).filter((n) => n !== undefined)
+    const numbers = PROBLEMS.map((p) => p.number).filter((n): n is number => n !== undefined)
     if (!numbers.length) return
     expect(numbers).toHaveLength(PROBLEMS.length)
     expect(new Set(numbers).size).toBe(numbers.length)
@@ -62,23 +99,27 @@ describe('banco de problemas', () => {
 })
 
 describe('elección y ELO de los problemas', () => {
-  const bank = [400, 900, 1000, 1600].map((rating) => ({ id: `p${rating}`, rating }) as ProblemEntry)
-
-  it('elige el más cercano sin ver y, con todos vistos, repite el más antiguo', () => {
-    expect(pickProblem(bank, 990, [])).toMatchObject({ entry: { id: 'p1000' }, repeated: false })
-    expect(pickProblem(bank, 990, ['p1000'])).toMatchObject({ entry: { id: 'p900' }, repeated: false })
-    expect(pickProblem(bank, 990, ['p900', 'p1600', 'p400', 'p1000'])).toMatchObject({ entry: { id: 'p900' }, repeated: true })
-    expect(pickProblem([], 990, [])).toBeUndefined()
+  it('elige el más cercano sin ver y, con todos vistos, repite el más antiguo', async () => {
+    const entries = rated([400, 900, 1000, 1600])
+    const [p400, p900, p1000, p1600] = entries.map((e) => e.id)
+    const { bank } = open(packBank(entries))
+    const pick = (seen: string[]) => bank.find(() => bank.pick(990, seen))
+    expect(await pick([])).toMatchObject({ entry: { id: p1000 }, repeated: false })
+    expect(await pick([p1000])).toMatchObject({ entry: { id: p900 }, repeated: false })
+    expect(await pick([p900, p1600, p400, p1000])).toMatchObject({ entry: { id: p900 }, repeated: true })
+    const empty = open(packBank([])).bank
+    expect(await empty.find(() => empty.pick(990, []))).toBeUndefined()
   })
-  it('cuando se acaban los de su nivel repite los más antiguos, sin saltos de dificultad', () => {
+  it('cuando se acaban los de su nivel repite los más antiguos, sin saltos de dificultad', async () => {
     // Una muestra pequeña, para agotarla pronto sea cual sea el tamaño del banco.
-    const bank = Array.from({ length: 1000 }, (_, i) => ({ id: `p${i}`, rating: 400 + ((i * 37) % 2000) }) as ProblemEntry)
+    const size = 1000
+    const { bank } = open(packBank(rated(Array.from({ length: size }, (_, i) => 400 + ((i * 37) % 2000)))))
     for (const level of [500, 1000, 1500, 2000]) {
       const seen: string[] = []
       let repeats = 0
       // Sin mejorar nunca, ve más problemas de los que tiene el banco.
-      for (let turn = 0; turn < bank.length * 2; turn++) {
-        const { entry, repeated } = pickProblem(bank, level, seen, turn)!
+      for (let turn = 0; turn < size * 2; turn++) {
+        const { entry, repeated } = (await bank.find(() => bank.pick(level, seen, turn)))!
         expect(Math.abs(entry.rating - level), `nivel ${level}, turno ${turn}`).toBeLessThanOrEqual(400)
         expect(seen.slice(-RECENT_PROBLEMS)).not.toContain(entry.id)
         const at = seen.indexOf(entry.id)
@@ -91,6 +132,71 @@ describe('elección y ELO de los problemas', () => {
       }
       expect(repeats).toBeGreaterThan(0)
     }
+  })
+  it('por trozos elige lo mismo que mirando todo el banco', async () => {
+    const rng = seededRng('trozos')
+    const int = (from: number, to: number) => from + Math.floor(rng() * (to - from))
+    const levels = [-500, 100, 400, 2990, 3400]
+    const check = async (entries: ProblemEntry[], bank: ProblemBank, seen: string[], label: string) => {
+      const level = rng() < 0.2 ? levels[int(0, levels.length)] : int(100, 3300)
+      const turn = seen.length + int(0, 9)
+      const expected = pickReference(entries, level, seen, turn)
+      const picked = await bank.find(() => bank.pick(level, seen, turn))
+      expect([picked?.entry.id, picked?.repeated], `${label}, nivel ${level}, turno ${turn}`).toEqual([expected?.entry.id, expected?.repeated])
+    }
+    // Bancos con huecos y empates, casi agotados o agotados del todo.
+    for (let n = 0; n < 40; n++) {
+      const step = [1, 25, 100][int(0, 3)]
+      const entries = rated(Array.from({ length: int(1, 2500) }, () => 400 + step * int(0, 2600 / step)))
+      const packed = packBank(entries)
+      for (let k = 0; k < 6; k++) {
+        const share = [0, 0.5, 0.95, 0.995, 1][int(0, 5)]
+        const [from, to] = rng() < 0.5 ? [0, 9999] : [int(300, 1500), int(1500, 3000)]
+        const seen = entries.filter((e) => e.rating >= from && e.rating <= to && rng() < share).map((e) => e.id)
+        for (let i = seen.length - 1; i > 0; i--) {
+          const j = int(0, i + 1)
+          ;[seen[i], seen[j]] = [seen[j], seen[i]]
+        }
+        if (rng() < 0.3) seen.unshift('retirado del banco w')
+        await check(entries, open(packed).bank, seen, `banco ${n}`)
+      }
+    }
+    // El banco de verdad, sin ver nada y con tramos enteros ya vistos.
+    const { bank } = open(PACKED)
+    for (let n = 0; n < 30; n++) {
+      const from = int(300, 2900)
+      const to = from + int(0, 700)
+      await check(PROBLEMS, bank, n % 3 ? PROBLEMS.filter((e) => e.rating >= from && e.rating <= to).map((e) => e.id) : [], 'completo')
+    }
+  }, 60_000)
+  it('solo descarga lo que hace falta', async () => {
+    const { bank, fetched } = open(PACKED)
+    expect(bank.now(() => bank.pick(1210, []))).toBeUndefined()
+    await bank.find(() => bank.pick(1210, []))
+    expect(fetched.length).toBeLessThanOrEqual(2)
+    expect(bank.now(() => bank.pick(1210, []))).toBeDefined()
+    // El enlace a un problema: el orden del banco y su trozo.
+    const before = fetched.length
+    expect(await bank.find(() => bank.byNumber(PROBLEMS.at(-1)!.number!))).toMatchObject({ id: PROBLEMS.at(-1)!.id })
+    expect(fetched.length - before).toBeLessThanOrEqual(2)
+    expect(await bank.find(() => bank.byNumber(99_999_999))).toBeUndefined()
+  })
+  it('encuentra los de la historia y sabe cuáles ya no están', async () => {
+    const { bank } = open(PACKED)
+    for (const e of [PROBLEMS[0], PROBLEMS[50_000], PROBLEMS.at(-1)!]) {
+      expect(await bank.find(() => bank.byId(e.id, 1200))).toMatchObject({ number: e.number, rating: e.rating })
+    }
+    expect(await bank.find(() => bank.byId('8/8/8/8/8/8/8/8 w', 1200))).toBeUndefined()
+  })
+  it('si falla la descarga lo dice y se puede volver a intentar', async () => {
+    let online = false
+    const { bank } = open(PACKED, async (part) => {
+      if (!online) throw new Error('sin red')
+      return PACKED.parts[part]
+    })
+    await expect(bank.find(() => bank.pick(1200, []))).rejects.toThrow('sin red')
+    online = true
+    expect(await bank.find(() => bank.pick(1200, []))).toBeDefined()
   })
   it('un repetido mueve el ELO menos que uno nuevo y no da fichas ni cuenta como acierto', () => {
     const profile = useProfile.getState
@@ -126,14 +232,22 @@ describe('elección y ELO de los problemas', () => {
     profile().reset()
   })
 
-  it('elige el puzle diario de forma determinista y registra racha sin tocar el ELO', () => {
-    const a = pickDailyProblem(PROBLEMS, '2026-12-25')
-    const b = pickDailyProblem(PROBLEMS, '2026-12-25')
-    const c = pickDailyProblem(PROBLEMS, '2026-12-26')
-    expect(a).toBeDefined()
-    expect(a?.id).toBe(b?.id)
-    expect(a?.id).not.toBe(c?.id)
+  it('el puzle diario es el que toca por fecha en el banco entero', async () => {
+    const { bank } = open(PACKED)
+    const ids = new Set<string>()
+    for (let day = 0; day < 400; day++) {
+      const date = new Date(Date.UTC(2026, 0, 1 + day)).toISOString().slice(0, 10)
+      const entry = await bank.find(() => bank.daily(date))
+      expect(entry?.id, date).toBe(dailyReference(PROBLEMS, date)!.id)
+      ids.add(entry!.id)
+    }
+    expect(ids.size).toBeGreaterThan(300)
+    // Si el que toca no se puede usar, hay otro.
+    const first = bank.daily('2026-12-25')!
+    expect(await bank.find(() => bank.daily('2026-12-25', new Set([first.id])))).not.toMatchObject({ id: first.id })
+  }, 30_000)
 
+  it('el puzle diario registra racha sin tocar el ELO', () => {
     const profile = useProfile.getState
     profile().reset()
     const eloBefore = problemElo(profile())

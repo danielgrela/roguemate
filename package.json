@@ -18,6 +18,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:bank": "node scripts/check-bank.ts",
     "calibrate": "node scripts/calibrate.ts",
     "problems": "node scripts/problems.ts",
     "number": "node scripts/number.ts"

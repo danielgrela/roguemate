@@ -1,9 +1,10 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { Panes, useSwipe, type Pane, type SectionProps } from './components/Pager.tsx'
 import { ItemToken } from './components/RogueItem.tsx'
 import { ShortcutsSheet } from './components/ShortcutsSheet.tsx'
 import { Piece, Points } from './components/ui.tsx'
+import { deferred } from './lib/deferred.tsx'
 import { LESSON, pageFor, pageIndex, SEED, type BookTab, type HomeTab, type Page, type ProblemTab, type ShopTab } from './lib/pages.ts'
 import { LAST_RANK, THEMES } from './lib/rogue.ts'
 import { rogueItemById } from './lib/roguelike.ts'
@@ -13,19 +14,20 @@ import { HomeScreen, Onboarding } from './screens/Home.tsx'
 import { initGameProtection, useGame } from './store/game.ts'
 import { initProfileProtection, useProfile, useUnlocks } from './store/profile.ts'
 
-const BookScreen = lazy(() => import('./screens/Book.tsx').then((m) => ({ default: m.BookScreen })))
-const GameScreen = lazy(() => import('./screens/Game.tsx').then((m) => ({ default: m.GameScreen })))
-const ProblemsScreen = lazy(() => import('./screens/Problems.tsx').then((m) => ({ default: m.ProblemsScreen })))
-const ProfileScreen = lazy(() => import('./screens/Profile.tsx').then((m) => ({ default: m.ProfileScreen })))
-const ReviewScreen = lazy(() => import('./screens/Review.tsx').then((m) => ({ default: m.ReviewScreen })))
-const ShopScreen = lazy(() => import('./screens/Shop.tsx').then((m) => ({ default: m.ShopScreen })))
-const TrainScreen = lazy(() => import('./screens/Train.tsx').then((m) => ({ default: m.TrainScreen })))
-const ChallengeScreen = lazy(() => import('./screens/Challenge.tsx').then((m) => ({ default: m.ChallengeScreen })))
+const BookScreen = deferred(() => import('./screens/Book.tsx').then((m) => m.BookScreen))
+const GameScreen = deferred(() => import('./screens/Game.tsx').then((m) => m.GameScreen))
+const ProblemsScreen = deferred(() => import('./screens/Problems.tsx').then((m) => m.ProblemsScreen))
+const ProfileScreen = deferred(() => import('./screens/Profile.tsx').then((m) => m.ProfileScreen))
+const ReviewScreen = deferred(() => import('./screens/Review.tsx').then((m) => m.ReviewScreen))
+const ShopScreen = deferred(() => import('./screens/Shop.tsx').then((m) => m.ShopScreen))
+const TrainScreen = deferred(() => import('./screens/Train.tsx').then((m) => m.TrainScreen))
+const ChallengeScreen = deferred(() => import('./screens/Challenge.tsx').then((m) => m.ChallengeScreen))
 
 /** Trae por adelantado las secciones a las que se llega deslizando: si no, asomarían vacías la primera vez. */
 const preload = () => Promise.all([
-  import('./screens/Problems.tsx'), import('./screens/Book.tsx'), import('./screens/Shop.tsx'), import('./screens/Profile.tsx'),
-]).catch(() => {}) // Sin conexión y sin caché, `lazy` volverá a intentarlo al abrirlas.
+  ProblemsScreen.load(), BookScreen.load(), ShopScreen.load(), ProfileScreen.load(),
+  import('./screens/Problems.tsx').then((m) => m.prepareProblems()),
+]).catch(() => {}) // Sin conexión y sin caché, se volverá a intentar al abrirlas.
 
 const NAV = [
   { route: 'jugar', key: 'nav.play', piece: 'p' },
@@ -192,14 +194,14 @@ export function App() {
     if (calibrating) {
       return (
         <main className="focus">
-          <Suspense fallback={null}><GameScreen /></Suspense>
+          <GameScreen />
         </main>
       )
     }
     return <Onboarding />
   }
 
-  const screen = <Suspense fallback={null}>{renderScreen(route, param)}</Suspense>
+  const screen = renderScreen(route, param)
 
   // Con un tablero delante no hay menús: cada una de estas pantallas tiene su propia salida.
   if (route === 'partida' || route === 'analisis' || route === 'repaso') {
@@ -236,9 +238,9 @@ export function App() {
       </header>
       <main ref={main} onPointerDown={onPointerDown}>
         {sections.map(({ section, panes }) => (
-          <Suspense key={section} fallback={null}>
+          <Fragment key={section}>
             {renderSection(section, { panes, onTab: (tab) => setPage({ section, tab } as Page) }, section === page?.section ? param : undefined)}
-          </Suspense>
+          </Fragment>
         ))}
         {!page && <div className="pane">{screen}</div>}
       </main>

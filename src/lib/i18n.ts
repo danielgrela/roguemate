@@ -51,6 +51,7 @@ const ES = {
   'common.random': 'Azar',
   'common.all': 'Todas',
   'common.loading': 'Cargando…',
+  'common.reload': 'Recargar',
   'common.elo': 'ELO',
   'common.level': 'Nivel',
   'common.exactLevel': 'Nivel exacto',
@@ -126,6 +127,8 @@ const ES = {
 
   // Problemas y Puzle diario
   'problems.empty': 'Todavía no hay problemas.',
+  'problems.unavailable': 'No se han podido cargar los problemas. Comprueba la conexión y prueba otra vez.',
+  'problems.outdated': 'Hay una versión nueva de ChessRun. Recarga la página para seguir.',
   'problems.solved': 'Resuelto',
   'problems.wrong': 'Esa no es',
   'problems.solution': 'La solución',
@@ -338,6 +341,7 @@ const EN: Record<I18nKey, string> = {
   'common.random': 'Random',
   'common.all': 'All',
   'common.loading': 'Loading…',
+  'common.reload': 'Reload',
   'common.elo': 'ELO',
   'common.level': 'Level',
   'common.exactLevel': 'Exact level',
@@ -413,6 +417,8 @@ const EN: Record<I18nKey, string> = {
 
   // Puzzles & Daily
   'problems.empty': 'No puzzles available yet.',
+  'problems.unavailable': 'The puzzles could not be loaded. Check your connection and try again.',
+  'problems.outdated': 'There is a new version of ChessRun. Reload the page to continue.',
   'problems.solved': 'Solved',
   'problems.wrong': 'Not quite',
   'problems.solution': 'Solution',

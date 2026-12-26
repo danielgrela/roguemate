@@ -83,6 +83,7 @@ El APK queda en `android/app/build/outputs/apk/debug/`. Si no tienes el SDK, el 
 
 ```bash
 npm test
+npm run test:bank
 npm run typecheck
 npm run calibrate -- 40
 ```
@@ -92,7 +93,7 @@ npm run calibrate -- 40
 | `src/lib` | Reglas sin interfaz: motor, clasificación, aperturas, puntos y escalada |
 | `src/store` | Partida en curso y progreso, guardados en `localStorage` |
 | `src/screens`, `src/components` | Interfaz en React |
-| `src/problems` | Banco de problemas, en texto |
+| `src/problems` | Banco de problemas, en texto. Al compilar, `scripts/bank.ts` lo parte en trozos binarios por dificultad y la app descarga solo el que toca |
 | `scripts` | Copia del motor, calibración y problemas |
 
 Las mejoras, reliquias, condiciones y rivales están en `src/lib/rogue.ts`; añadir una reliquia nueva empieza ahí.
@@ -114,6 +115,7 @@ También puedes escribirla a mano. Es una línea por problema, y la dificultad y
 El juego lee todos los `.txt` y `.csv` de `src/problems`, y acepta tal cual las líneas de la [base de problemas de Lichess](https://database.lichess.org/#puzzles), que es de dominio público.
 
 - `npm run number` pone a los problemas nuevos su número fijo (`#123`), el que se ve en la app y va en los enlaces. Pásalo después de añadir problemas a mano y no cambies los ya publicados.
+- `npm run test:bank` comprueba en todo el banco que las jugadas son legales; `npm test` lo hace solo con una muestra.
 - `npm run problems` revisa el banco entero con Stockfish.
 - `npm run problems -- 50` saca 50 problemas nuevos de partidas entre bots.
 - `node scripts/lichess.ts ruta/a/lichess_db_puzzle.csv.zst` selecciona 601 problemas sin mate de la base de Lichess (descargada aparte, sin descomprimir) y genera `src/problems/lichess.csv`. Para filtrarlos con Stockfish, genera primero el doble de candidatos con `--factor 2`, guarda los avisos de `npm run problems` en un archivo y recorta a los cupos con `node scripts/lichess.ts --recortar avisos.txt`.

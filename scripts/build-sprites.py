@@ -957,9 +957,22 @@ def build():
     return names, rows, atlas
 
 
+def save(atlas, path):
+    """Con paleta ocupa menos de la mitad que en RGBA, sin perder nada mientras no pase de 256 colores."""
+    colors = atlas.getcolors(256)
+    if not colors:
+        return atlas.save(path, optimize=True)
+    palette = sorted(c for _, c in colors)
+    place = {c: i for i, c in enumerate(palette)}
+    indexed = Image.new('P', atlas.size)
+    indexed.putdata([place[c] for c in atlas.getdata()])
+    indexed.putpalette([v for c in palette for v in c[:3]])
+    indexed.save(path, optimize=True, transparency=bytes(c[3] for c in palette))
+
+
 if __name__ == '__main__':
     names, rows, atlas = build()
-    atlas.save(ROOT / 'public' / 'items-atlas.png', optimize=True)
+    save(atlas, ROOT / 'public' / 'items-atlas.png')
     lines = [names[i:i + 8] for i in range(0, len(names), 8)]
     body = '\n'.join('  ' + ', '.join(f"'{n}'" for n in row) + ',' for row in lines)
     (ROOT / 'src' / 'lib' / 'itemSprites.ts').write_text(

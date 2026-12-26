@@ -1,5 +1,5 @@
 import { Chess } from 'chess.js'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { Board } from '../components/Board.tsx'
 import { EloChart } from '../components/EloChart.tsx'
@@ -10,47 +10,130 @@ import { Fold, Piece, Points, Tabs } from '../components/ui.tsx'
 import { figurine, replay, sanOf, uciParts } from '../lib/chess.ts'
 import { problemThemeLabel, type I18nKey } from '../lib/i18n.ts'
 import type { ProblemTab } from '../lib/pages.ts'
-import { pickDailyProblem, pickProblem, resolveProblem, type Problem, type ProblemEntry } from '../lib/problems.ts'
+import { resolveProblem, type Problem, type ProblemEntry } from '../lib/problems.ts'
 import { THEMES } from '../lib/rogue.ts'
 import { dailyDateKey } from '../lib/roguelike.ts'
 import { shareCard, type ShareCardData } from '../lib/shareCard.ts'
 import { copyLink, DAILY_URL, problemUrl } from '../lib/shareLink.ts'
 import { play } from '../lib/sound.ts'
 import { useI18n } from '../lib/useI18n.ts'
-import { PROBLEMS } from '../problems/index.ts'
+import { BANK, OutdatedBankError } from '../problems/index.ts'
 import { currentStreak, PROBLEM_POINTS, problemElo, useProfile } from '../store/profile.ts'
 
 type Phase = 'play' | 'wrong' | 'right' | 'shown'
 
+const resolved = new WeakMap<ProblemEntry, Problem>()
+
+/** Las búsquedas se repiten al llegar cada trozo del banco, y resolver las jugadas es lo más lento de todas ellas. */
+function resolveOnce(entry: ProblemEntry): Problem {
+  const problem = resolved.get(entry) ?? resolveProblem(entry)
+  resolved.set(entry, problem)
+  return problem
+}
+
+interface Next { problem: Problem; repeated: boolean }
+
+// Las funciones que consultan BANK se ejecutan siempre con `BANK.find`, `BANK.now` o `useSearch`.
+
 /** Resuelve la siguiente línea del banco; si alguna tiene jugadas imposibles, la salta. */
-function nextProblem(): { problem: Problem; repeated: boolean } | undefined {
+function nextProblem(): Next | undefined {
   const profile = useProfile.getState()
   const { seen, repeats } = profile.problems
-  let bank = PROBLEMS
+  const skip = new Set<string>()
   for (;;) {
-    const pick = pickProblem(bank, problemElo(profile), seen, seen.length + repeats)
+    const pick = BANK.pick(problemElo(profile), seen, seen.length + repeats, skip)
     if (!pick) return undefined
     try {
-      return { problem: resolveProblem(pick.entry), repeated: pick.repeated }
+      return { problem: resolveOnce(pick.entry), repeated: pick.repeated }
     } catch (e) {
       console.warn(`Problema con errores: ${pick.entry.fen}`, e)
-      bank = bank.filter((p) => p !== pick.entry)
+      skip.add(pick.entry.id)
     }
   }
 }
 
 function dailyProblemFor(date: string): Problem | undefined {
-  let bank = PROBLEMS
+  const skip = new Set<string>()
   for (;;) {
-    const entry = pickDailyProblem(bank, date)
+    const entry = BANK.daily(date, skip)
     if (!entry) return undefined
     try {
-      return resolveProblem(entry)
+      return resolveOnce(entry)
     } catch (e) {
       console.warn(`Problema diario con errores: ${entry.fen}`, e)
-      bank = bank.filter((p) => p !== entry)
+      skip.add(entry.id)
     }
   }
+}
+
+function openProblem(entry?: ProblemEntry): Problem | undefined {
+  try {
+    return entry && resolveOnce(entry)
+  } catch {
+    return undefined
+  }
+}
+
+/** Deja listos el problema que toca y el del día para que la sección aparezca ya pintada. */
+export async function prepareProblems() {
+  await BANK.find(nextProblem)
+  await BANK.find(() => dailyProblemFor(dailyDateKey()))
+}
+
+interface Failure { outdated: boolean; retry: () => void }
+
+/**
+ * Busca en el banco desde una pantalla. Con los trozos ya descargados, `done` se llama en el acto; si no, al llegar,
+ * salvo que entretanto se haya pedido otra cosa.
+ */
+function useSearch() {
+  const [failure, setFailure] = useState<Failure>()
+  const latest = useRef(0)
+  useEffect(() => () => {
+    latest.current++
+  }, [])
+  const run = <T,>(search: () => T, done: (result: T) => void) => {
+    const turn = ++latest.current
+    setFailure(undefined)
+    const hit = BANK.now(search)
+    if (hit) return done(hit.value)
+    BANK.find(search).then(
+      (result) => {
+        if (turn === latest.current) done(result)
+      },
+      (e) => {
+        console.warn('No se ha podido cargar el banco de problemas', e)
+        if (turn !== latest.current) return
+        const outdated = e instanceof OutdatedBankError
+        setFailure({ outdated, retry: outdated ? () => location.reload() : () => run(search, done) })
+      },
+    )
+  }
+  return { failure, run }
+}
+
+/** Mientras llega un trozo del banco. Solo dice algo si tarda, para no parpadear en cada carga. */
+function Waiting() {
+  const { t } = useI18n()
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    const tmr = setTimeout(() => setSlow(true), 400)
+    return () => clearTimeout(tmr)
+  }, [])
+  return <div className="page narrow"><p role="status">{slow && t('common.loading')}</p></div>
+}
+
+function Unavailable({ failure, tab, onTab }: { failure: Failure } & TabBarProps) {
+  const { t } = useI18n()
+  return (
+    <div className="page narrow">
+      <Tabs label={t('nav.problems')} tabs={[['free', t('tab.problems.free')], ['daily', t('tab.problems.daily')]]} value={tab} onChange={onTab} />
+      <p role="alert">{t(failure.outdated ? 'problems.outdated' : 'problems.unavailable')}</p>
+      <div className="row">
+        <button className="btn primary" onClick={failure.retry}>{t(failure.outdated ? 'common.reload' : 'common.retry')}</button>
+      </div>
+    </div>
+  )
 }
 
 function useProblemKeys(active: boolean, handlers: { onNext?: () => void; onRetry?: () => void; onShow?: () => void }) {
@@ -298,10 +381,20 @@ function Solver({ problem, repeated, extra, onNext, onOlder, onNewer, active, ta
   )
 }
 
-function DailySolver({ active, tab, onTab }: { active: boolean } & TabBarProps) {
-  const { lang, t } = useI18n()
+function Daily(props: { active: boolean } & TabBarProps) {
   const today = dailyDateKey()
-  const problem = useMemo(() => dailyProblemFor(today), [today])
+  const { failure, run } = useSearch()
+  const [found, setFound] = useState<{ date: string; problem?: Problem }>()
+  useLayoutEffect(() => {
+    run(() => dailyProblemFor(today), (problem) => setFound({ date: today, problem }))
+  }, [today])
+  if (failure) return <Unavailable failure={failure} tab={props.tab} onTab={props.onTab} />
+  if (found?.date !== today) return <Waiting />
+  return <DailySolver {...props} today={today} problem={found.problem} />
+}
+
+function DailySolver({ today, problem, active, tab, onTab }: { today: string; problem?: Problem; active: boolean } & TabBarProps) {
+  const { lang, t } = useI18n()
   const { dailyProblem, recordDailyProblem } = useProfile(
     useShallow((p) => ({
       dailyProblem: p.dailyProblem,
@@ -492,42 +585,61 @@ function Progress() {
 /** Cuántos problemas ya jugados se pueden recorrer hacia atrás. */
 const HISTORY = 30
 
-function openProblem(find: (p: ProblemEntry) => boolean): Problem | undefined {
-  const entry = PROBLEMS.find(find)
-  try {
-    return entry && resolveProblem(entry)
-  } catch {
-    return undefined
-  }
-}
-
 export function ProblemsScreen({ panes, onTab, number }: SectionProps<ProblemTab> & { number?: number }) {
   const { t } = useI18n()
   const seen = useProfile((p) => p.problems.seen)
-  /** El que toca: el único que cuenta para el ELO. */
-  const [current, setCurrent] = useState(nextProblem)
+  const { failure, run } = useSearch()
+  /** El que toca: el único que cuenta para el ELO. `null` si el banco está vacío y sin definir hasta que se carga. */
+  const [current, setCurrent] = useState<Next | null>()
   const [extra, setExtra] = useState<{ problem: Problem; kind: Extra }>()
   const [round, setRound] = useState(0)
-  const [asked, setAsked] = useState<number>()
+  /** Problemas de la historia que ya no están en el banco. */
+  const [gone, setGone] = useState<readonly string[]>([])
   const currentTab = activeTab(panes)
 
-  if (number !== asked) {
-    setAsked(number)
-    // Un número que no está en el banco (quizá de una versión más nueva) deja el que toca.
-    const problem = number ? openProblem((p) => p.number === number) : undefined
-    if (problem) {
-      setExtra({ problem, kind: 'shared' })
+  // Antes de pintar: si ya está descargado, no llega a verse la espera.
+  useLayoutEffect(() => {
+    if (!number && current !== undefined) return
+    run(() => ({
+      next: current ?? nextProblem() ?? null,
+      // Un número que no está en el banco (quizá de una versión más nueva) deja el que toca.
+      shared: number ? openProblem(BANK.byNumber(number)) : undefined,
+    }), ({ next, shared }) => {
+      setCurrent(next)
+      if (!shared) return
+      setExtra({ problem: shared, kind: 'shared' })
       setRound((r) => r + 1)
-    }
-  }
+    })
+  }, [number])
 
-  const show = (next?: { problem: Problem; kind: Extra }) => {
-    // Si el que tocaba ya se ha jugado, pasa a ser historia y toca otro.
-    if (seen.at(-1) === current?.problem.id) setCurrent(nextProblem())
-    setExtra(next)
-    setRound((r) => r + 1)
-    // Sin quitar el número de la dirección, volver a abrir el mismo enlace no haría nada.
-    if (number) location.replace('#/problemas/free')
+  // Al decidirse un resultado ya se sabe cuál toca después: se trae mientras se mira la solución.
+  const played = !!current && seen.at(-1) === current.problem.id
+  useEffect(() => {
+    if (played) BANK.find(nextProblem).catch(() => {}) // Si falla, se avisa al pedirlo.
+  }, [played, seen])
+
+  /** `ids`: problemas de la historia, por orden de preferencia; sin ninguno, vuelve al que toca. */
+  const show = (ids: readonly string[] = [], back = false) => {
+    run(() => {
+      const missing: string[] = []
+      let review: Problem | undefined
+      for (const id of ids) {
+        review = openProblem(BANK.byId(id, problemElo(useProfile.getState())))
+        if (review) break
+        missing.push(id)
+      }
+      // Si el que tocaba ya se ha jugado, pasa a ser historia y toca otro.
+      return { missing, review, next: played ? nextProblem() ?? null : current }
+    }, ({ missing, review, next }) => {
+      if (missing.length) setGone([...gone, ...missing])
+      // No queda ninguno anterior que se pueda abrir: sigue el que estaba.
+      if (back && !review) return
+      setCurrent(next)
+      setExtra(review && { problem: review, kind: 'review' })
+      setRound((r) => r + 1)
+      // Sin quitar el número de la dirección, volver a abrir el mismo enlace no haría nada.
+      if (number) location.replace('#/problemas/free')
+    })
   }
 
   const history = seen.slice(-HISTORY)
@@ -535,20 +647,16 @@ export function ProblemsScreen({ panes, onTab, number }: SectionProps<ProblemTab
   // El que toca y uno compartido van detrás de toda la historia.
   const at = extra?.kind === 'shared' ? -1 : history.indexOf(shownId ?? '')
   const place = at < 0 ? history.length : at
-  const step = (side: -1 | 1): (() => void) | undefined => {
-    for (let i = place + side; i >= 0 && i < history.length; i += side) {
-      const id = history[i]
-      // Un problema retirado del banco sigue en la historia, pero ya no se puede abrir.
-      const problem = openProblem((p) => p.id === id)
-      if (problem) return () => show({ problem, kind: 'review' })
-    }
-    return side > 0 && extra ? () => show() : undefined
-  }
+  // Un problema retirado del banco sigue en la historia, pero ya no se puede abrir.
+  const older = history.slice(0, place).reverse().filter((id) => !gone.includes(id))
+  const newer = history.slice(place + 1).filter((id) => !gone.includes(id))
 
   return (
     <Panes panes={panes}>
       {(tab) => {
-        if (tab === 'daily') return <DailySolver active={currentTab === 'daily'} tab={tab} onTab={onTab} />
+        if (tab === 'daily') return <Daily active={currentTab === 'daily'} tab={tab} onTab={onTab} />
+        if (failure) return <Unavailable failure={failure} tab={tab} onTab={onTab} />
+        if (current === undefined) return <Waiting />
         if (!current) return <div className="page narrow"><p>{t('problems.empty')}</p></div>
         return (
           <Solver
@@ -560,8 +668,8 @@ export function ProblemsScreen({ panes, onTab, number }: SectionProps<ProblemTab
             tab={tab}
             onTab={onTab}
             onNext={() => show()}
-            onOlder={step(-1)}
-            onNewer={step(1)}
+            onOlder={older.length ? () => show(older, true) : undefined}
+            onNewer={newer.length || extra ? () => show(newer) : undefined}
           />
         )
       }}

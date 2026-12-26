@@ -1,13 +1,16 @@
-import { parseBank, type ProblemEntry } from '../lib/problems.ts'
+import { folder, index, names } from 'virtual:problems'
+import { ProblemBank } from '../lib/problemBank.ts'
 
-// Cualquier .txt o .csv de esta carpeta entra solo en el banco: no hay que registrarlo en ningún sitio.
-const files = import.meta.glob<string>('./*.{txt,csv}', { query: '?raw', import: 'default', eager: true })
+/** El banco publicado ya no es el de esta página: hay una versión más nueva de la app. */
+export class OutdatedBankError extends Error {}
 
-const byId = new Map<string, ProblemEntry>()
-for (const [file, text] of Object.entries(files)) {
-  const { entries, errors } = parseBank(text)
-  for (const e of entries) byId.set(e.id, e)
-  if (errors.length) console.warn(`Problemas con errores en ${file}:\n${errors.join('\n')}`)
-}
+const HASH = 8
 
-export const PROBLEMS: readonly ProblemEntry[] = [...byId.values()]
+// Cualquier .txt o .csv de esta carpeta entra solo en el banco: los compila scripts/bank.ts al arrancar Vite.
+export const BANK = new ProblemBank(index, async (part) => {
+  const name = names.slice(part * HASH, (part + 1) * HASH)
+  const response = await fetch(`${import.meta.env.BASE_URL}${folder}${name}.bin`)
+  if (response.status === 404) throw new OutdatedBankError()
+  if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  return new Uint8Array(await response.arrayBuffer())
+})

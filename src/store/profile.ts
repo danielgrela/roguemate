@@ -4,8 +4,8 @@ import type { MoveClass } from '../lib/classify.ts'
 import type { Lang } from '../lib/i18n.ts'
 import { PIECE_SETS, type PieceSetId } from '../lib/pieces.ts'
 import { newRating, type Outcome } from '../lib/points.ts'
-import { rateProblem, START_DEVIATION, type Skill } from '../lib/problemRating.ts'
-import { RECENT_PROBLEMS, type ProblemEntry } from '../lib/problems.ts'
+import { rateProblem, RECENT_PROBLEMS, START_DEVIATION, type Skill } from '../lib/problemRating.ts'
+import type { ProblemEntry } from '../lib/problems.ts'
 import {
   createResilientStorage, readEmergencySnapshot, readEmergencySnapshotAsync, requestPersistentStorage,
   runIntentionalReset, saveEmergencySnapshot, syncFromVault, type SnapshotReason,
